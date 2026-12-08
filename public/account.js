@@ -13,9 +13,40 @@ export function setupAccount({ onScope, onLocal }) {
   let queued = false;
   let authBusy = false;
   let signup = false;
+  const control = find('user-control');
+  const toggle = find('user-toggle');
+  const menu = find('user-menu');
+  const authDialog = find('account-dialog');
+
+  function showMenu(open, returnFocus = false) {
+    if (returnFocus) toggle.focus();
+    toggle.setAttribute('aria-expanded', String(open));
+    menu.hidden = !open;
+  }
+
+  toggle.addEventListener('click', () => showMenu(menu.hidden));
+  menu.addEventListener('click', event => {
+    if (event.target.closest('[data-close-user-menu]')) showMenu(false, true);
+  });
+  control.addEventListener('focusout', event => {
+    if (event.relatedTarget && !control.contains(event.relatedTarget)) showMenu(false);
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!menu.hidden && !control.contains(event.target)) showMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (!menu.hidden && event.key === 'Escape') {
+      event.preventDefault();
+      showMenu(false, true);
+    }
+  });
 
   function status(message) {
     find('account-status').textContent = message;
+  }
+
+  function authStatus(message) {
+    find('account-auth-status').textContent = message;
   }
 
   function renderAuth() {
@@ -25,7 +56,9 @@ export function setupAccount({ onScope, onLocal }) {
     password.autocomplete = signup ? 'new-password' : 'current-password';
     password.minLength = signup ? 12 : 1;
     find('account-signup-guide').hidden = !signup;
-    find('account-submit').textContent = signup ? 'Üye ol' : 'Giriş yap';
+    const action = signup ? 'Üye ol' : 'Giriş yap';
+    find('account-dialog-title').textContent = action;
+    find('account-submit').textContent = action;
     find('account-submit').disabled = authBusy;
     find('account-sign-out').disabled = authBusy;
     find('account-login-tab').disabled = authBusy;
@@ -33,9 +66,14 @@ export function setupAccount({ onScope, onLocal }) {
   }
 
   function renderSession() {
-    find('account-form-panel').hidden = Boolean(user);
+    find('account-menu-guest').hidden = Boolean(user);
     find('account-panel').hidden = !user;
+    find('account-sign-out').hidden = !user;
     find('account-email-address').textContent = user?.email ?? '';
+    const initial = Array.from(user?.email ?? '')[0]?.toLocaleUpperCase('tr-TR');
+    find('user-initial').textContent = initial ?? '';
+    find('user-initial').hidden = !initial;
+    find('user-icon').hidden = Boolean(initial);
     renderAuth();
   }
 
@@ -120,6 +158,12 @@ export function setupAccount({ onScope, onLocal }) {
       } else status('');
     }
     renderSession();
+    if (user && authDialog.open) {
+      authDialog.close();
+      showMenu(true, true);
+    } else if (previous && !user && !menu.hidden) {
+      toggle.focus();
+    }
   }
 
   function start() {
@@ -151,10 +195,24 @@ export function setupAccount({ onScope, onLocal }) {
     signup = nextSignup;
     find('account-password').value = '';
     showPassword(false);
-    status('');
+    authStatus('');
     renderAuth();
   }
 
+  function openAuth(nextSignup) {
+    if (user || authBusy) return;
+    showMenu(false, true);
+    selectTab(nextSignup);
+    authDialog.showModal();
+    find('account-email').focus();
+  }
+
+  authDialog.addEventListener('close', () => {
+    find('account-password').value = '';
+    showPassword(false);
+  });
+  find('account-menu-login').addEventListener('click', () => openAuth(false));
+  find('account-menu-signup').addEventListener('click', () => openAuth(true));
   find('account-login-tab').addEventListener('click', () => selectTab(false));
   find('account-signup-tab').addEventListener('click', () => selectTab(true));
   find('account-toggle-password').addEventListener('click', () => {
@@ -166,7 +224,7 @@ export function setupAccount({ onScope, onLocal }) {
     if (authBusy) return;
     authBusy = true;
     renderAuth();
-    status(signup ? 'Üyelik oluşturuluyor…' : 'Giriş yapılıyor…');
+    authStatus(signup ? 'Üyelik oluşturuluyor…' : 'Giriş yapılıyor…');
     const email = find('account-email').value.trim();
     const password = find('account-password').value;
     try {
@@ -176,11 +234,11 @@ export function setupAccount({ onScope, onLocal }) {
         : await connected.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
       applySession(result.data.session);
-      if (!result.data.session) status('Hesabını açmak için e-postandaki doğrulama bağlantısını kullan.');
+      if (!result.data.session) authStatus('Hesabını açmak için e-postandaki doğrulama bağlantısını kullan.');
       find('account-password').value = '';
       showPassword(false);
     } catch {
-      status(signup ? 'Üyelik açılamadı. E-posta adresini ve parolanı kontrol et.'
+      authStatus(signup ? 'Üyelik açılamadı. E-posta adresini ve parolanı kontrol et.'
         : 'Giriş yapılamadı. Bağlantını, e-posta adresini ve parolanı kontrol et.');
     } finally {
       authBusy = false;

@@ -15,6 +15,9 @@
 <body>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m14 6 4 4M5 19l4.5-1 9-9a2.8 2.8 0 0 0-4-4l-9 9L5 19Z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1.5a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4V20"/></symbol>
+    <symbol id="i-sign-in" viewBox="0 0 24 24"><path d="M13 5h5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-5m-8-7h9m-3-3 3 3-3 3"/></symbol>
+    <symbol id="i-sign-out" viewBox="0 0 24 24"><path d="M11 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5m8-7h-9m6-3 3 3-3 3"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></symbol>
@@ -37,9 +40,27 @@
         <img src="./logo.svg" width="35" height="35" alt="">
         <span>dirav<span class="brand-period">.</span></span>
       </a>
-      <button class="quiet privacy" type="button" data-dialog="settings">
-        <svg class="icon"><use href="#i-lock"/></svg> Kişisel alan
-      </button>
+      <div class="user-control" id="user-control">
+        <button id="user-toggle" class="icon-button user-toggle" type="button" aria-label="Kullanıcı menüsü" aria-expanded="false" aria-controls="user-menu">
+          <svg id="user-icon" class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+          <span id="user-initial" aria-hidden="true" hidden></span>
+        </button>
+        <nav id="user-menu" class="user-menu" aria-label="Kullanıcı işlemleri" hidden>
+          <div id="account-panel" hidden>
+            <p id="account-email-address" class="user-email"></p>
+            <button id="account-sync-now" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Verileri yenile</button>
+            <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
+            <button id="account-copy-local" class="user-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Yerel kayıtları hesaba kopyala</button>
+          </div>
+          <div id="account-menu-guest">
+            <button id="account-menu-login" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sign-in"/></svg> Giriş yap</button>
+            <button id="account-menu-signup" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Üye ol</button>
+          </div>
+          <button class="user-action" type="button" data-dialog="settings" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Yedekler</button>
+          <button id="account-sign-out" class="user-action user-sign-out" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-sign-out"/></svg> Çıkış yap</button>
+          <p id="account-status" class="user-status" role="status"></p>
+        </nav>
+      </div>
     </div>
   </header>
 
@@ -170,36 +191,28 @@
     </form>
   </dialog>
 
+  <dialog id="account-dialog" aria-labelledby="account-dialog-title">
+    <div class="dialog-heading"><h2 id="account-dialog-title">Giriş yap</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <p class="dialog-copy">Dijital Çakı hesabınla giriş yaparak birikimlerini cihazların arasında eşitle.</p>
+    <div class="segmented account-tabs" aria-label="Hesap işlemi">
+      <button type="button" id="account-login-tab" aria-pressed="true">Giriş yap</button>
+      <button type="button" id="account-signup-tab" aria-pressed="false">Üye ol</button>
+    </div>
+    <form id="account-form">
+      <label class="field">E-posta<input id="account-email" type="email" autocomplete="username" required></label>
+      <label for="account-password" class="field">Parola</label>
+      <div class="account-password">
+        <input id="account-password" type="password" autocomplete="current-password" aria-describedby="account-signup-guide" required>
+        <button type="button" id="account-toggle-password" class="quiet" aria-label="Parola görünürlüğü" aria-pressed="false">Göster</button>
+      </div>
+      <p id="account-signup-guide" class="field-note" hidden>En az 12 karakter kullan.</p>
+      <button id="account-submit" type="submit" class="button primary full">Giriş yap</button>
+    </form>
+    <p id="account-auth-status" class="field-note" role="status"></p>
+  </dialog>
+
   <dialog id="settings" aria-labelledby="settings-title">
-    <div class="dialog-heading"><h2 id="settings-title">Kişisel alan</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
-    <div id="account-form-panel">
-      <p class="dialog-copy">Dijital Çakı hesabınla giriş yaparak birikimlerini cihazların arasında eşitle.</p>
-      <div class="segmented account-tabs" aria-label="Hesap işlemi">
-        <button type="button" id="account-login-tab" aria-pressed="true">Giriş yap</button>
-        <button type="button" id="account-signup-tab" aria-pressed="false">Üye ol</button>
-      </div>
-      <form id="account-form">
-        <label class="field">E-posta<input id="account-email" type="email" autocomplete="username" required></label>
-        <label for="account-password" class="field">Parola</label>
-        <div class="account-password">
-          <input id="account-password" type="password" autocomplete="current-password" aria-describedby="account-signup-guide" required>
-          <button type="button" id="account-toggle-password" class="quiet" aria-label="Parola görünürlüğü" aria-pressed="false">Göster</button>
-        </div>
-        <p id="account-signup-guide" class="field-note" hidden>En az 12 karakter kullan.</p>
-        <button id="account-submit" type="submit" class="button primary full">Giriş yap</button>
-      </form>
-    </div>
-    <div id="account-panel" hidden>
-      <div class="account-identity">
-        <p id="account-email-address"></p>
-        <button id="account-sign-out" type="button" class="quiet">Çıkış yap</button>
-      </div>
-      <div class="account-actions">
-        <button id="account-sync-now" type="button" class="button secondary">Şimdi eşitle</button>
-        <button id="account-copy-local" type="button" class="button secondary" hidden>Yerel kayıtları hesaba kopyala</button>
-      </div>
-    </div>
-    <p id="account-status" class="field-note" role="status"></p>
+    <div class="dialog-heading"><h2 id="settings-title">Yedekler</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <div class="settings-actions">
       <button id="export" class="button secondary" type="button"><svg class="icon"><use href="#i-download"/></svg> Yedeği indir</button>
       <button id="choose-import" class="button secondary" type="button"><svg class="icon"><use href="#i-upload"/></svg> Yedeği içe aktar</button>
