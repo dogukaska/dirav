@@ -17,28 +17,112 @@ export function setupAccount({ onScope, onLocal }) {
   const toggle = find('user-toggle');
   const menu = find('user-menu');
   const authDialog = find('account-dialog');
+  const compact = window.matchMedia('(max-width: 639px)');
+  const grip = menu.querySelector('.user-grip');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let dragStart;
+  let search = '';
+  let searchTime = 0;
+
+  const items = () => [...menu.querySelectorAll('.user-action, [data-theme-choice][aria-pressed="true"]')]
+    .filter(item => !item.closest('[hidden]') && !item.disabled);
 
   function showMenu(open, returnFocus = false) {
-    if (returnFocus) toggle.focus();
+    if (open === menu.open) return;
     toggle.setAttribute('aria-expanded', String(open));
-    menu.hidden = !open;
+    if (open) {
+      search = '';
+      if (compact.matches) menu.showModal();
+      else menu.show();
+      items()[0]?.focus({ preventScroll: true });
+    } else {
+      menu.close();
+      if (returnFocus) toggle.focus({ preventScroll: true });
+    }
   }
 
-  toggle.addEventListener('click', () => showMenu(menu.hidden));
+  toggle.addEventListener('click', () => showMenu(!menu.open));
+  toggle.addEventListener('keydown', event => {
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    showMenu(true);
+    const actions = items();
+    actions[event.key === 'ArrowDown' ? 0 : actions.length - 1]?.focus();
+  });
   menu.addEventListener('click', event => {
     if (event.target.closest('[data-close-user-menu]')) showMenu(false, true);
   });
+  menu.addEventListener('cancel', event => {
+    event.preventDefault();
+    showMenu(false, true);
+  });
+  compact.addEventListener('change', () => showMenu(false, true));
   control.addEventListener('focusout', event => {
-    if (event.relatedTarget && !control.contains(event.relatedTarget)) showMenu(false);
+    if (!compact.matches && event.relatedTarget && !control.contains(event.relatedTarget)) showMenu(false);
   });
   document.addEventListener('pointerdown', event => {
-    if (!menu.hidden && !control.contains(event.target)) showMenu(false);
-  });
-  document.addEventListener('keydown', event => {
-    if (!menu.hidden && event.key === 'Escape') {
-      event.preventDefault();
+    if (!menu.open) return;
+    if (!compact.matches) {
+      if (!control.contains(event.target)) showMenu(false);
+      return;
+    }
+    const { left, right, top, bottom } = menu.getBoundingClientRect();
+    if (event.target === menu && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)) {
       showMenu(false, true);
     }
+  });
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      showMenu(false, true);
+      return;
+    }
+    const actions = items();
+    const index = actions.indexOf(document.activeElement);
+    const themeTarget = event.target.closest('[data-theme-choice]');
+    if (themeTarget && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      const options = [...menu.querySelectorAll('[data-theme-choice]')];
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      const next = options[(options.indexOf(themeTarget) + step + options.length) % options.length];
+      event.preventDefault();
+      next.focus();
+      next.click();
+      return;
+    }
+    let next;
+    if (event.key === 'ArrowDown') next = actions[(index + 1) % actions.length];
+    else if (event.key === 'ArrowUp') next = actions[index <= 0 ? actions.length - 1 : index - 1];
+    else if (event.key === 'Home') next = actions[0];
+    else if (event.key === 'End') next = actions.at(-1);
+    else if (event.key.length === 1 && event.key.trim() && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const letter = event.key.toLocaleLowerCase('tr');
+      search = performance.now() - searchTime < 500 ? search + letter : letter;
+      searchTime = performance.now();
+      next = [...actions.slice(index + 1), ...actions.slice(0, index + 1)]
+        .find(item => (item.getAttribute('aria-label') ?? item.textContent).trim().toLocaleLowerCase('tr').startsWith(search));
+    }
+    if (next) {
+      event.preventDefault();
+      next.focus();
+    }
+  });
+  grip.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') return;
+    dragStart = event.clientY;
+    grip.setPointerCapture(event.pointerId);
+  });
+  grip.addEventListener('pointermove', event => {
+    if (dragStart === undefined || reducedMotion.matches) return;
+    menu.style.setProperty('--sheet-drag', `${Math.max(0, event.clientY - dragStart)}px`);
+  });
+  grip.addEventListener('pointerup', event => {
+    if (dragStart !== undefined && event.clientY - dragStart > 55) showMenu(false, true);
+    dragStart = undefined;
+    menu.style.removeProperty('--sheet-drag');
+  });
+  grip.addEventListener('pointercancel', () => {
+    dragStart = undefined;
+    menu.style.removeProperty('--sheet-drag');
   });
 
   function status(message) {
@@ -68,8 +152,12 @@ export function setupAccount({ onScope, onLocal }) {
   function renderSession() {
     find('account-menu-guest').hidden = Boolean(user);
     find('account-panel').hidden = !user;
-    find('account-sign-out').hidden = !user;
-    find('account-email-address').textContent = user?.email ?? '';
+    find('account-exit').hidden = !user;
+    const name = user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.user_metadata?.name;
+    find('account-display-name').textContent = typeof name === 'string' && name.trim() ? name.trim() : user ? 'Hesabım' : 'Hesap';
+    const email = find('account-email-address');
+    email.hidden = !user?.email;
+    email.textContent = user?.email ?? '';
     renderAuth();
   }
 
@@ -154,8 +242,8 @@ export function setupAccount({ onScope, onLocal }) {
     if (user && authDialog.open) {
       authDialog.close();
       showMenu(true, true);
-    } else if (previous && !user && !menu.hidden) {
-      toggle.focus();
+    } else if (previous && !user) {
+      showMenu(false, true);
     }
   }
 
@@ -243,12 +331,17 @@ export function setupAccount({ onScope, onLocal }) {
     if (!user || authBusy) return;
     authBusy = true;
     renderAuth();
+    const button = find('account-sign-out');
+    button.setAttribute('aria-busy', 'true');
+    find('account-sign-out-label').textContent = 'Çıkış yapılıyor…';
     try {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
       applySession(null);
     } catch { status('Oturum kapatılamadı. Tekrar dene.'); }
     finally {
+      button.removeAttribute('aria-busy');
+      find('account-sign-out-label').textContent = 'Çıkış yap';
       authBusy = false;
       renderAuth();
     }

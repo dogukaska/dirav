@@ -29,11 +29,11 @@ Codex Cloud önizlemesi için sunucuyu `HOST=0.0.0.0 PORT=3000 npm start` komutu
 
 Gram altın, dolar, gram gümüş, sterlin, euro, Bitcoin ve Ethereum için miktar kaydedebilirsin. Bir alış tarihi seçtiğinde Dirav, veri varsa o güne ait referans fiyatı doldurur. Ödediğin birim alış fiyatını yazarsan hesapta o tutar kullanılır. Geçmiş kurlar Frankfurter’dan gelir. Altın ve gümüşün ons fiyatları grama çevrilir. Geçmiş kripto fiyatı, İstanbul saatiyle günün ilk saatindeki Coinbase açılış fiyatı ve o gün için bulunan USD/TL kuru üzerinden hesaplanır. [Frankfurter](https://frankfurter.dev/) · [Coinbase](https://exchange.coinbase.com/)
 
-**Toplam Birikim** kartında TL ve USD arasında geçiş yapabilirsin. **Varlık dağılımı** grafiği, her varlığın toplam içindeki güncel payını gösterir. **Birikim hedefi** kartında TL veya USD cinsinden hedef belirleyip ilerlemeni takip edebilirsin.
+**Toplam Birikim** kartında TL ve USD arasında geçiş yapabilirsin. **Varlık dağılımı** halkasına veya yanındaki varlık listesine dokunarak bir varlığın tutarını ve güncel payını görebilirsin. **Birikim hedefi** kartında TL veya USD cinsinden hedef belirleyip ilerlemeni takip edebilirsin.
 
 **Birikim grafiği**, son 30 gün, 90 gün veya 1 yıl için piyasa değerini ve tahmini net eklenen tutarı TL cinsinden gösterir. Bir tarihe dokunarak veya kaydırıcıyı kullanarak o günün tutarlarına bakabilirsin. Net tutarda kayıtlı alış fiyatı kullanılır. Alış fiyatı boş olan eklemeler ve çıkarma işlemleri için ilgili tarihin referans fiyatı kullanılır. Gerekli fiyatlar eksikse grafikte boşluk görünür. Geçmiş döviz ve metal fiyatları Frankfurter’dan, kripto kapanışları Coinbase’den gelir.
 
-Kâr veya zarar, kalan birikimin TL değeriyle maliyeti arasındaki farkı ve yüzde değişimini gösterir. Çıkarmalar kalan maliyeti ortalama alış fiyatıyla azaltır. Eksik maliyet verileri kısmi hesap olarak işaretlenir. **Son hareketler** bölümünden eski işlemlerin alış bilgilerini tamamlayabilir, miktarını düzeltebilir veya işlemi silebilirsin.
+Kâr veya zarar, kalan birikimin TL değeriyle maliyeti arasındaki farkı ve yüzde değişimini gösterir. Çıkarmalar kalan maliyeti ortalama alış fiyatıyla azaltır. Eksik maliyet verileri kısmi hesap olarak işaretlenir. **Son hareketler** bölümünde işlemler kayıt gününe göre gruplanır. İşlemin adına dokunarak alış ayrıntılarını, kalem simgesine dokunarak miktar düzenleme ve silme seçeneklerini açabilirsin.
 
 Oturum açmadan kullanılan kayıtlar bu tarayıcıda saklanır. Kullanıcı menüsündeki **Yedekler** bölümünden JSON yedeği indirip başka bir tarayıcıya aktarabilirsin.
 

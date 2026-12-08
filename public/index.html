@@ -9,6 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.frankfurter.dev https://api.exchange.coinbase.com https://fipnkknquezczlohssms.supabase.co; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Dirav — Birikimlerim</title>
   <link rel="icon" href="./logo.svg" type="image/svg+xml">
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -16,6 +17,11 @@
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m14 6 4 4M5 19l4.5-1 9-9a2.8 2.8 0 0 0-4-4l-9 9L5 19Z"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1.5a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4V20"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 1 0 20.5 15Z"/></symbol>
+    <symbol id="i-system" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/><path d="M8 14h.01m4 0h.01m4 0h.01M8 17h.01m4 0h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
     <symbol id="i-sign-in" viewBox="0 0 24 24"><path d="M13 5h5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-5m-8-7h9m-3-3 3 3-3 3"/></symbol>
     <symbol id="i-sign-out" viewBox="0 0 24 24"><path d="M11 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5m8-7h-9m6-3 3 3-3 3"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -41,12 +47,16 @@
         <span>dirav<span class="brand-period">.</span></span>
       </a>
       <div class="user-control" id="user-control">
-        <button id="user-toggle" class="icon-button user-toggle" type="button" aria-label="Kullanıcı menüsü" aria-expanded="false" aria-controls="user-menu">
+        <button id="user-toggle" class="icon-button user-toggle" type="button" aria-label="Kullanıcı menüsü" aria-haspopup="dialog" aria-expanded="false" aria-controls="user-menu" data-tooltip>
           <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
         </button>
-        <nav id="user-menu" class="user-menu" aria-label="Kullanıcı işlemleri" hidden>
+        <dialog id="user-menu" class="user-menu" aria-label="Kullanıcı işlemleri">
+          <button class="user-grip" type="button" aria-label="Menüyü kapat" data-close-user-menu></button>
+          <div class="user-identity">
+            <span class="user-avatar" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
+            <div><p id="account-display-name">Hesap</p><p id="account-email-address" class="user-email" hidden></p></div>
+          </div>
           <div id="account-panel" hidden>
-            <p id="account-email-address" class="user-email"></p>
             <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
             <button id="account-copy-local" class="user-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Yerel kayıtları hesaba kopyala</button>
           </div>
@@ -56,9 +66,19 @@
           </div>
           <button id="reload-page" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Yenile</button>
           <button class="user-action" type="button" data-dialog="settings" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Yedekler</button>
-          <button id="account-sign-out" class="user-action user-sign-out" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-sign-out"/></svg> Çıkış yap</button>
+          <div class="user-theme" role="group" aria-label="Tema">
+            <span>Tema</span>
+            <div class="user-theme-options">
+              <button type="button" data-theme-choice="light" aria-label="Açık tema" data-tooltip aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
+              <button type="button" data-theme-choice="dark" aria-label="Koyu tema" data-tooltip aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+              <button type="button" data-theme-choice="system" aria-label="Sistem teması" data-tooltip aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-system"/></svg></button>
+            </div>
+          </div>
+          <div id="account-exit" class="user-exit" hidden>
+            <button id="account-sign-out" class="user-action user-sign-out" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sign-out"/></svg><span id="account-sign-out-label">Çıkış yap</span></button>
+          </div>
           <p id="account-status" class="user-status" role="status"></p>
-        </nav>
+        </dialog>
       </div>
     </div>
   </header>
@@ -73,11 +93,12 @@
       <section class="summary" aria-labelledby="total-label">
         <div class="summary-top">
           <h2 id="total-label">TOPLAM BİRİKİM</h2>
-          <button id="visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+          <button class="icon-button reveal metric-help" type="button" aria-label="Toplam birikim hesabı" aria-describedby="valuation" aria-expanded="false" data-tooltip-source="valuation"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+          <button id="visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false" data-tooltip><svg class="icon"><use href="#i-eye"/></svg></button>
         </div>
         <p id="total" class="total">₺0<span class="total-decimals">,00</span></p>
         <div class="summary-valuation">
-          <p id="valuation" class="valuation">Alış fiyatlarıyla TL karşılığı</p>
+          <p id="valuation" class="valuation" hidden>Alış fiyatlarıyla TL karşılığı</p>
           <div id="total-currency" class="currency-switch" role="group" aria-label="Toplam birikim para birimi">
             <button type="button" data-currency="TRY" aria-pressed="true">TL</button>
             <button type="button" data-currency="USD" aria-pressed="false">USD</button>
@@ -102,7 +123,6 @@
           <h2 id="goal-title">Birikim hedefi</h2>
           <button id="edit-goal" class="quiet" type="button">Hedef belirle</button>
         </div>
-        <p id="goal-empty" class="insight-note">TL veya USD cinsinden bir hedef belirle.</p>
         <div id="goal-details" hidden>
           <p class="goal-amounts"><strong id="goal-current"></strong><span id="goal-target"></span></p>
           <progress id="goal-progress" max="1" value="0" aria-label="Hedefe ilerleme"></progress>
@@ -112,7 +132,20 @@
 
       <section class="card panel allocation" aria-labelledby="allocation-title">
         <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
-        <ul id="allocation-bars" class="rows allocation-bars"></ul>
+        <div id="allocation-layout" class="allocation-layout" hidden>
+          <div class="allocation-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100" focusable="false">
+              <circle class="allocation-track" cx="50" cy="50" r="41"/>
+              <g id="allocation-segments" transform="rotate(-90 50 50)"></g>
+            </svg>
+            <div class="allocation-center">
+              <span id="allocation-label">Toplam</span>
+              <strong id="allocation-amount"></strong>
+              <span id="allocation-share"></span>
+            </div>
+          </div>
+          <ul id="allocation-bars" class="rows allocation-legend" aria-label="Varlık payları"></ul>
+        </div>
         <p id="allocation-note" class="insight-note">Birikim eklediğinde dağılım burada görünecek.</p>
       </section>
 
@@ -137,13 +170,17 @@
         </div>
         <div class="market-footer">
           <p id="market-source" aria-live="polite">Fiyatlar yükleniyor…</p>
-          <button class="icon-button" type="button" id="refresh" aria-label="Kurları yenile" title="Kurları yenile"><svg class="icon"><use href="#i-refresh"/></svg></button>
+          <button class="icon-button" type="button" id="refresh" aria-label="Kurları yenile" data-tooltip><svg class="icon"><use href="#i-refresh"/></svg></button>
         </div>
       </section>
 
       <section class="card panel trend" aria-labelledby="trend-title">
         <div class="panel-heading">
-          <h2 id="trend-title">Birikim grafiği</h2>
+          <div class="panel-title-with-help">
+            <h2 id="trend-title">Birikim grafiği</h2>
+            <button class="icon-button metric-help" type="button" aria-label="Grafik hesabı" aria-describedby="trend-help" aria-expanded="false" data-tooltip-source="trend-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+            <span id="trend-help" hidden>Net tutar, alış maliyetinden tahmini çıkarma değerleri düşülerek hesaplanır.</span>
+          </div>
           <select id="trend-range" aria-label="Grafik aralığı" disabled>
             <option value="30">30 gün</option><option value="90">90 gün</option><option value="365">1 yıl</option>
           </select>
@@ -156,7 +193,6 @@
           </dl>
           <canvas id="trend-chart" role="img" aria-label="Piyasa değeri ve net eklenen tutarın TL cinsinden zaman grafiği"></canvas>
           <input id="trend-day" type="range" min="0" max="0" value="0" aria-label="Grafikte gösterilecek günü seç">
-          <p class="insight-note">Net tutar, alış maliyetinden tahmini çıkarma değerleri düşülerek hesaplanır.</p>
         </div>
         <p id="trend-note" class="insight-note" role="status">İlk işlemini eklediğinde grafik burada görünecek.</p>
       </section>
@@ -166,7 +202,7 @@
           <h2 id="history-title" tabindex="-1">Son hareketler</h2>
           <button type="button" class="quiet" id="history-toggle" aria-expanded="false" aria-controls="history-rows" hidden>Tümünü gör <svg class="icon"><use href="#i-chevron"/></svg></button>
         </div>
-        <ul id="history-rows" class="rows"></ul>
+        <div id="history-rows" class="history-days"></div>
         <div id="history-empty" class="empty">
           <span class="empty-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
           <div><strong>Henüz hareket yok</strong><p>İlk birikimini eklediğinde burada görünecek.</p></div>
@@ -192,15 +228,29 @@
         </label>
         <div id="amount-label">
           <label class="field">Miktar
-            <span class="amount-field"><input id="amount" name="amount" inputmode="decimal" maxlength="28" placeholder="0,00" aria-describedby="available transaction-error" autocomplete="off" required><span id="amount-unit"></span></span>
+            <span class="amount-field"><input id="amount" name="amount" inputmode="decimal" maxlength="28" placeholder="0,00" aria-describedby="available transaction-error" autocomplete="off" required><span id="amount-unit" aria-hidden="true"></span></span>
           </label>
           <p id="available" class="field-note"></p>
         </div>
       </div>
       <div id="purchase-fields" class="purchase-fields">
-        <label class="field date-field">Alış tarihi
-          <input id="purchase-date" type="date" aria-describedby="purchase-hint" required>
-        </label>
+        <div class="field date-field">
+          <label for="purchase-date">Alış tarihi</label>
+          <div id="purchase-date-field" class="date-control">
+            <input id="purchase-date" type="date" aria-describedby="purchase-hint" required>
+            <button id="purchase-calendar-button" class="icon-button date-trigger" type="button" aria-label="Takvimi aç" aria-haspopup="dialog" aria-expanded="false" aria-controls="purchase-calendar" popovertarget="purchase-calendar" hidden><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></button>
+          </div>
+          <div id="purchase-calendar" class="date-calendar" popover="auto" role="dialog" aria-label="Alış tarihi seç" hidden>
+            <div class="calendar-head">
+              <button id="purchase-calendar-previous" class="icon-button" type="button" aria-label="Önceki ay"><svg class="icon calendar-back" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+              <strong id="purchase-calendar-title" aria-live="polite"></strong>
+              <button id="purchase-calendar-next" class="icon-button" type="button" aria-label="Sonraki ay"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            </div>
+            <div id="purchase-calendar-weekdays" class="calendar-grid calendar-weekdays" aria-hidden="true"></div>
+            <div id="purchase-calendar-days" class="calendar-grid" role="group" aria-label="Ayın günleri"></div>
+            <button id="purchase-calendar-today" class="quiet calendar-today" type="button">Bugün</button>
+          </div>
+        </div>
         <label class="field">Birim alış fiyatı
           <span class="amount-field"><input id="purchase-price" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="purchase-hint" aria-label="Birim alış fiyatı (TL)"><span aria-hidden="true">TL</span></span>
         </label>
@@ -239,9 +289,10 @@
     <div class="dialog-heading"><h2 id="goal-dialog-title">Birikim hedefi</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="goal-form">
       <div class="goal-fields">
-        <label class="field">Hedef tutarı<input id="goal-amount" inputmode="decimal" maxlength="24" placeholder="Örn. 10.000" autocomplete="off" aria-describedby="goal-error" required></label>
+        <label class="field">Hedef tutarı<span class="amount-field"><input id="goal-amount" inputmode="decimal" maxlength="24" placeholder="0,00" autocomplete="off" aria-describedby="goal-error" required><span id="goal-unit" aria-hidden="true">TL</span></span></label>
         <label class="field">Para birimi<select id="goal-currency"><option value="TRY">TL</option><option value="USD">USD</option></select></label>
       </div>
+      <div id="goal-presets" class="money-presets" role="group" aria-label="Hedefe hızlı tutar ekle"></div>
       <p id="goal-error" class="error" role="alert" hidden></p>
       <div class="movement-actions">
         <button id="remove-goal" type="button" class="quiet danger-text" hidden>Hedefi kaldır</button>

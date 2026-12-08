@@ -4,6 +4,10 @@ import {
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
 import { exportMovements, importMovements, planMovements, sampleMovements } from './movements-csv.js';
+import { setupGoalPresets, setupMoneyInput } from './money-input.js';
+import { setupPurchaseCalendar } from './date-picker.js';
+import { setupTooltips } from './tooltip.js';
+import { setupAllocation } from './allocation.js';
 import { setupAccount } from './account.js';
 import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
@@ -19,6 +23,7 @@ const editableNumber = new Intl.NumberFormat('tr-TR', { useGrouping: false, maxi
 const priceFormat = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+const clockFormat = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 const transactionForm = select('transaction-form');
 const transactionDialog = select('transaction');
 const transactionAsset = select('transaction-asset');
@@ -59,10 +64,15 @@ let updating = false;
 let toastTimer;
 let hiddenAmounts = false;
 let totalCurrency = 'TRY';
-let allocationKey = '';
+const paintAllocation = setupAllocation();
+const expandedHistory = new Set();
+let lastHistory = new Set();
 let savingGoal = false;
 let csvPreview;
 let csvRead = 0;
+let totalDisplay;
+let totalFrame;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 try {
   hiddenAmounts = localStorage.getItem('dirav-mask') === 'true';
   if (localStorage.getItem('dirav-total-currency') === 'USD') totalCurrency = 'USD';
@@ -183,7 +193,6 @@ function portfolioValue(currency) {
 function renderGoal(portfolio) {
   const goal = state.goal;
   const hasGoal = Boolean(goal?.units);
-  select('goal-empty').hidden = hasGoal;
   select('goal-details').hidden = !hasGoal;
   setText('edit-goal', hasGoal ? 'Hedefi düzenle' : 'Hedef belirle');
   if (!hasGoal) return;
@@ -210,26 +219,48 @@ function renderGoal(portfolio) {
 
 function renderAllocation(portfolio) {
   const { positions, total, missing, stale } = portfolio;
-  const rows = hiddenAmounts ? [] : positions.sort((a, b) => b.value - a.value).map(({ code, value }) => {
-    const share = value / total;
-    return { code, share, label: share < .001 ? '<' + percent.format(.001) : percent.format(share) };
-  });
-  const key = rows.map(({ code, label }) => code + label).join(',');
-  if (key !== allocationKey) {
-    allocationKey = key;
-    select('allocation-bars').replaceChildren(...rows.map(({ code, share, label }) => {
-      const item = element('li');
-      const meter = element('meter');
-      meter.max = 1;
-      meter.value = share;
-      meter.setAttribute('aria-hidden', 'true');
-      item.append(element('span', '', assets.get(code).name), element('strong', '', label), meter);
-      return item;
-    }));
-  }
+  const formatter = totalCurrency === 'USD' ? dollars : money;
+  const rows = hiddenAmounts ? [] : positions.map(({ code, value }) => ({ code, value, label: assets.get(code).name }));
+  paintAllocation(rows, formatter.format);
   setText('allocation-note', hiddenAmounts ? 'Tutarlar gizli.'
     : missing ? (total ? 'Dağılım, fiyatı bulunan varlıkları gösterir.' : 'Dağılım için piyasa fiyatı bekleniyor.')
     : stale ? 'Son alınan fiyatlarla hesaplandı.' : total ? '' : 'Birikim eklediğinde dağılım burada görünecek.');
+}
+
+function renderTotal(value, currency) {
+  const formatter = currency === 'USD' ? dollars : money;
+  const node = select('total');
+  const target = typeof value === 'number' ? formatter.format(value) : value;
+  if (totalDisplay?.text === target && totalDisplay.currency === currency) return;
+  cancelAnimationFrame(totalFrame);
+  const previous = totalDisplay;
+  totalDisplay = { text: target, currency, value };
+
+  function draw(text) {
+    if (text === node.textContent) return;
+    const split = text.lastIndexOf(',');
+    if (split < 0) node.textContent = text;
+    else node.replaceChildren(text.slice(0, split), element('span', 'total-decimals', text.slice(split)));
+  }
+
+  if (typeof value !== 'number' || !previous || typeof previous.value !== 'number' || reduceMotion.matches) {
+    draw(target);
+    return;
+  }
+  if (previous.currency !== currency) {
+    draw(target);
+    node.animate([{ opacity: .55, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' });
+    return;
+  }
+  const start = performance.now();
+  function count(now) {
+    const progress = Math.min(1, (now - start) / 290);
+    const next = previous.value + (value - previous.value) * (1 - (1 - progress) ** 3);
+    totalDisplay.value = next;
+    draw(progress < 1 ? formatter.format(next) : target);
+    if (progress < 1) totalFrame = requestAnimationFrame(count);
+  }
+  totalFrame = requestAnimationFrame(count);
 }
 
 function renderAmounts() {
@@ -257,24 +288,14 @@ function renderAmounts() {
     } else partial = true;
   }
 
-  const totalNode = select('total');
-  if (hiddenAmounts) {
-    setText('total', isDollar ? '$••••' : '₺••••');
-  } else if (totalMissing && total === 0) {
-    setText('total', '—');
-  } else {
-    const formatted = (isDollar ? dollars : money).format(total);
-    const split = formatted.lastIndexOf(',');
-    if (totalNode.textContent !== formatted) {
-      totalNode.replaceChildren(formatted.slice(0, split), element('span', 'total-decimals', formatted.slice(split)));
-    }
-  }
+  renderTotal(hiddenAmounts ? (isDollar ? '$••••' : '₺••••') : totalMissing && total === 0 ? '—' : total, totalCurrency);
   const currencyLabel = isDollar ? 'USD' : 'TL';
   const caption = missingDollarRate ? 'USD/TL kuru eksik' + (total > 0 ? ' · Kısmi toplam' : '')
     : totalMissing ? `Kuru olan varlıkların ${currencyLabel} karşılığı`
     : stale ? `Son alınan alış fiyatlarıyla ${currencyLabel} karşılığı`
     : `Alış fiyatlarıyla ${currencyLabel} karşılığı`;
   setText('valuation', caption);
+  select('valuation').hidden = !totalMissing && !stale;
   renderGoal(state.goal?.units && state.goal.currency !== totalCurrency ? portfolioValue(state.goal.currency) : portfolio);
   renderAllocation(portfolio);
 
@@ -308,9 +329,18 @@ function renderHistory() {
   toggle.hidden = all.length <= 5;
   select('history-empty').hidden = all.length > 0;
   const rows = showHistory ? all.slice().reverse() : all.slice(-5).reverse();
-  select('history-rows').replaceChildren(...rows.map(record => {
+  const groups = new Map();
+  const today = dayInIstanbul();
+  const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
+  for (const record of rows) {
+    const day = dayInIstanbul(record.at);
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day).push(record);
+  }
+  function movementRow(record) {
     const row = element('li', 'history-row');
-    const stamp = timeFormat.format(record.at);
+    if (!lastHistory.has(record.id)) row.classList.add('history-new');
+    const stamp = clockFormat.format(record.at);
     const movement = element('span', 'movement');
     movement.dataset.mode = record.mode;
     movement.append(icon(record.mode === 'add' ? 'in' : 'arrow'));
@@ -320,28 +350,53 @@ function renderHistory() {
     const meta = element('small');
     meta.append(time);
     if (record.note && !hiddenAmounts) meta.append(' · ' + record.note);
-    detail.append(element('strong', '', assets.get(record.code).name + (record.mode === 'add' ? ' eklendi' : ' çıkarıldı')), meta);
+    const title = assets.get(record.code).name + (record.mode === 'add' ? ' eklendi' : ' çıkarıldı');
     if (record.mode === 'add' && record.code !== 'TRY') {
+      const handle = element('button', 'history-disclosure', title);
+      handle.type = 'button';
+      handle.append(icon('chevron'));
+      const purchaseDetails = element('div', 'history-purchase');
+      purchaseDetails.id = 'history-purchase-' + record.id;
+      handle.setAttribute('aria-controls', purchaseDetails.id);
+      const setExpanded = open => {
+        handle.setAttribute('aria-expanded', String(open));
+        purchaseDetails.hidden = !open;
+        if (open) expandedHistory.add(record.id);
+        else expandedHistory.delete(record.id);
+      };
+      setExpanded(expandedHistory.has(record.id));
+      handle.addEventListener('click', () => setExpanded(purchaseDetails.hidden));
       const purchase = record.purchase;
       const edit = element('button', 'edit-purchase', purchase ? 'Alış: ' + displayDate(purchase.date) : 'Alış bilgisi ekle');
       edit.type = 'button';
       edit.dataset.purchase = record.id;
       if (purchase?.price && !hiddenAmounts) {
         edit.append(' · ' + priceFormat.format(purchase.price) + '/' + assets.get(record.code).unit);
-        edit.title = purchaseSources[purchase.source];
+        edit.dataset.tooltip = purchaseSources[purchase.source];
       }
-      detail.append(edit);
-    }
+      purchaseDetails.append(edit);
+      detail.append(handle, meta, purchaseDetails);
+    } else detail.append(element('strong', '', title), meta);
     const display = hiddenAmounts ? '••••' : (record.mode === 'add' ? '+' : '−') + quantity(record.code, record.units);
     const edit = element('button', 'icon-button history-edit');
     edit.type = 'button';
     edit.dataset.editMovement = record.id;
     edit.setAttribute('aria-label', assets.get(record.code).name + ' işlemini düzenle');
-    edit.title = 'İşlemi düzenle';
+    edit.dataset.tooltip = 'İşlemi düzenle';
     edit.append(icon('pencil'));
     row.append(movement, detail, element('span', 'history-amount', display), edit);
     return row;
+  }
+  select('history-rows').replaceChildren(...[...groups].map(([day, records]) => {
+    const section = element('section', 'history-day');
+    const title = element('h3', 'history-day-heading', day === today ? 'Bugün' : day === yesterday ? 'Dün' : dateFormat.format(records[0].at));
+    const list = element('ol', 'rows history-track');
+    list.append(...records.map(movementRow));
+    section.append(title, list);
+    return section;
   }));
+  lastHistory = new Set(all.map(record => record.id));
+  for (const id of expandedHistory) if (!lastHistory.has(id)) expandedHistory.delete(id);
 }
 
 function renderMarket() {
@@ -427,6 +482,7 @@ function switchScope(key) {
   if (movementDialog.open) movementDialog.close();
   if (goalDialog.open) goalDialog.close();
   if (settingsDialog.open) settingsDialog.close();
+  expandedHistory.clear();
   updateLedger(newLedger());
   loadLedger();
 }
@@ -555,6 +611,8 @@ function setMode(nextMode, preferred = transactionAsset.value) {
 function openTransaction(nextMode, code, record = null) {
   editingPurchase = record;
   transactionForm.reset();
+  amount.removeAttribute('aria-invalid');
+  purchasePrice.removeAttribute('aria-invalid');
   const today = dayInIstanbul();
   purchaseDate.max = today;
   purchaseDate.value = record?.purchase?.date ?? (record ? dayInIstanbul(record.at) : today);
@@ -575,6 +633,7 @@ function showDeleteConfirmation(show) {
 
 function openMovement(record) {
   editingMovement = record;
+  movementAmount.removeAttribute('aria-invalid');
   const asset = assets.get(record.code);
   setText('movement-description', [asset.name, record.mode === 'add' ? 'Ekleme' : 'Çıkarma', timeFormat.format(record.at)].join(' · '));
   setText('movement-unit', asset.unit);
@@ -643,8 +702,10 @@ document.addEventListener('click', event => {
 
 select('edit-goal').addEventListener('click', () => {
   const goal = state.goal;
+  goalAmount.removeAttribute('aria-invalid');
   goalAmount.value = goal?.units ? editableNumber.format(goal.units / scale) : '';
   goalCurrency.value = goal?.units ? goal.currency : totalCurrency;
+  updateGoalInput();
   select('remove-goal').hidden = !goal?.units;
   warn('goal-error', '');
   goalDialog.showModal();
@@ -679,11 +740,13 @@ select('goal-form').addEventListener('submit', event => {
   const units = parseUnits(goalAmount.value, { groupThousands: true });
   if (units === null) {
     warn('goal-error', 'Geçerli bir hedef tutarı gir.');
+    goalAmount.setAttribute('aria-invalid', 'true');
     goalAmount.focus();
     return;
   }
   if (units % (scale / 100)) {
     warn('goal-error', 'En fazla iki ondalık basamak kullan.');
+    goalAmount.setAttribute('aria-invalid', 'true');
     goalAmount.focus();
     return;
   }
@@ -709,6 +772,7 @@ movementForm.addEventListener('submit', event => {
   const units = parseUnits(movementAmount.value, { code });
   if (units === null) {
     warn('movement-error', `Geçerli bir miktar gir (en çok ${cryptoAssets.includes(code) ? 8 : 6} ondalık basamak).`);
+    movementAmount.setAttribute('aria-invalid', 'true');
     movementAmount.focus();
     return;
   }
@@ -740,6 +804,7 @@ transactionForm.addEventListener('submit', async event => {
   const units = prior?.units ?? parseUnits(amount.value, { code });
   if (units === null) {
     warn('transaction-error', `Geçerli bir miktar gir (en çok ${cryptoAssets.includes(code) ? 8 : 6} ondalık basamak).`);
+    amount.setAttribute('aria-invalid', 'true');
     amount.focus();
     return;
   }
@@ -758,6 +823,7 @@ transactionForm.addEventListener('submit', async event => {
     const manual = purchasePrice.value.trim() ? parseUnits(purchasePrice.value, { groupThousands: true }) : undefined;
     if (manual === null) {
       warn('transaction-error', 'Geçerli bir birim alış fiyatı gir.');
+      purchasePrice.setAttribute('aria-invalid', 'true');
       purchasePrice.focus();
       return;
     }
@@ -805,6 +871,17 @@ select('history-toggle').addEventListener('click', event => {
   event.currentTarget.setAttribute('aria-expanded', String(showHistory));
   event.currentTarget.replaceChildren(showHistory ? 'Daha az göster ' : 'Tümünü gör ', icon('chevron'));
   renderHistory();
+});
+
+select('history-rows').addEventListener('keydown', event => {
+  if (!event.target.matches('.history-disclosure, .history-edit') || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const rows = [...select('history-rows').querySelectorAll('.history-row')];
+  const index = rows.indexOf(event.target.closest('.history-row'));
+  const step = event.key === 'ArrowDown' ? 1 : -1;
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : Math.min(rows.length - 1, Math.max(0, index + step));
+  event.preventDefault();
+  const row = rows[next];
+  (row.querySelector('.history-disclosure') ?? row.querySelector('.history-edit')).focus();
 });
 
 select('visibility').addEventListener('click', () => {
@@ -951,6 +1028,22 @@ select('confirm-csv').addEventListener('click', async event => {
     if (preview === csvPreview) button.disabled = false;
   }
 });
+
+goalAmount.addEventListener('input', () => warn('goal-error', ''));
+purchasePrice.addEventListener('input', () => warn('transaction-error', ''));
+setupMoneyInput(amount, { code: () => transactionAsset.value, unit: () => select('amount-unit').textContent, error: select('transaction-error') });
+setupMoneyInput(movementAmount, { code: () => editingMovement?.code, unit: () => select('movement-unit').textContent, error: select('movement-error') });
+setupMoneyInput(purchasePrice, { currency: () => 'TRY', money: true, unit: () => 'TL', error: select('transaction-error') });
+const goalField = setupMoneyInput(goalAmount, { currency: () => goalCurrency.value, money: true, unit: () => select('goal-unit').textContent, error: select('goal-error') });
+const renderGoalPresets = setupGoalPresets(select('goal-presets'), goalCurrency, goalField);
+function updateGoalInput() {
+  setText('goal-unit', goalCurrency.value === 'USD' ? 'USD' : 'TL');
+  goalField.update();
+  renderGoalPresets();
+}
+goalCurrency.addEventListener('change', updateGoalInput);
+setupPurchaseCalendar(purchaseDate);
+setupTooltips();
 
 const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });
 channel?.addEventListener('message', event => {

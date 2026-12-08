@@ -5,7 +5,6 @@ const lira = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY'
 const axisNumber = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const longDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' });
-const legend = { value: '#23614d', net: '#735690' };
 
 function draw(canvas, points, selected) {
   const ctx = canvas.getContext('2d');
@@ -24,8 +23,9 @@ function draw(canvas, points, selected) {
   const y = value => bottom - (bottom - top) * (value - min) / (max - min);
   ctx.font = '11px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#58675e';
-  ctx.strokeStyle = '#e1e8e1';
+  const colors = getComputedStyle(canvas);
+  ctx.fillStyle = colors.getPropertyValue('--muted').trim();
+  ctx.strokeStyle = colors.getPropertyValue('--line').trim();
   for (const value of [min, (min + max) / 2, max]) {
     const py = y(value);
     ctx.beginPath();
@@ -38,14 +38,14 @@ function draw(canvas, points, selected) {
   ctx.textAlign = 'right';
   ctx.fillText(shortDate.format(new Date(dateAt(points.at(-1).day))), right, height - 7);
 
-  ctx.strokeStyle = '#a7b6ac';
+  ctx.strokeStyle = colors.getPropertyValue('--trend-cursor').trim();
   ctx.beginPath();
   ctx.moveTo(x(selected), top);
   ctx.lineTo(x(selected), bottom);
   ctx.stroke();
 
   for (const field of ['net', 'value']) {
-    ctx.strokeStyle = ctx.fillStyle = legend[field];
+    ctx.strokeStyle = ctx.fillStyle = colors.getPropertyValue(`--trend-${field}`).trim();
     ctx.lineWidth = 2;
     ctx.setLineDash(field === 'net' ? [5, 4] : []);
     ctx.beginPath();
@@ -157,6 +157,7 @@ export function setupTrend(getLivePrice) {
     updateReadout();
   });
   new ResizeObserver(() => { if (points.length && !details.hidden) draw(canvas, points, selected); }).observe(canvas);
+  window.addEventListener('dirav-themechange', updateReadout);
   window.addEventListener('online', reload);
 
   return {
