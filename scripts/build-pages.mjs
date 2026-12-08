@@ -1,29 +1,38 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { readFile, writeFile } from 'node:fs/promises';
 
-const source = new URL('../public/', import.meta.url);
-const destination = new URL('../dist/pages/', import.meta.url);
+const root = new URL('../', import.meta.url);
+const source = new URL('public/', root);
 const assets = [
-  'style.css', 'app.js', 'model.js', 'market.js', 'quote-feed.js', 'logo.svg', 'manifest.webmanifest',
+  'style.css', 'app.js', 'model.js', 'market.js', 'quote-feed.js', 'logo.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
-const files = new Map(await Promise.all(assets.map(async path => [path, await readFile(new URL(path, source))])));
+const assetPaths = assets.map(path => './public/' + path);
+const shellPaths = ['./', './index.html', './manifest.webmanifest', ...assetPaths];
+
 const html = (await readFile(new URL('index.html', source), 'utf8'))
   .replace('<html lang="tr">', '<html lang="tr" data-market="direct">')
   .replace("connect-src 'self';", "connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com;")
+  .replace(/(["'])\.\/(logo\.svg|style\.css|app\.js)\1/g, '$1./public/$2$1')
   .replace('  <title>', [
     '  <link rel="manifest" href="./manifest.webmanifest">',
-    '  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">',
+    '  <link rel="apple-touch-icon" href="./public/icons/apple-touch-icon.png">',
     '  <title>',
   ].join('\n'));
-files.set('index.html', html);
 
-const worker = await readFile(new URL('sw.js', source), 'utf8');
-const hash = createHash('sha256').update(worker);
-for (const [name, bytes] of files) hash.update(name).update(bytes);
-files.set('sw.js', worker.replace('%%DIRAV_RELEASE%%', hash.digest('hex').slice(0, 16)));
+const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', source), 'utf8'));
+for (const icon of manifest.icons) icon.src = icon.src.replace('./', './public/');
+const manifestText = JSON.stringify(manifest, null, 2) + '\n';
 
-await mkdir(new URL('icons/', destination), { recursive: true });
-await Promise.all([...files].map(([path, bytes]) => writeFile(new URL(path, destination), bytes)));
-console.log('GitHub Pages: ' + fileURLToPath(destination));
+const worker = (await readFile(new URL('sw.js', source), 'utf8'))
+  .replace("JSON.parse('%%DIRAV_SHELL%%')", JSON.stringify(shellPaths, null, 2));
+const hash = createHash('sha256').update(worker).update(html).update(manifestText);
+for (const path of assets) hash.update(path).update(await readFile(new URL(path, source)));
+const workerText = worker.replace('%%DIRAV_RELEASE%%', hash.digest('hex').slice(0, 16));
+
+await Promise.all([
+  writeFile(new URL('index.html', root), html),
+  writeFile(new URL('manifest.webmanifest', root), manifestText),
+  writeFile(new URL('sw.js', root), workerText),
+]);
+console.log('GitHub Pages dosyaları hazır.');

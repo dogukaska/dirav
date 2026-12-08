@@ -20,4 +20,4 @@ Kalıcı sürüm [GitHub Pages’te](https://dogukaska.github.io/dirav/) çalı�
 
 İlk açılıştan sonra uygulama çevrimdışı da açılır. Birikimlerini kaydedebilir ve önceden alınan fiyatları görebilirsin. Cloud önizlemesinden veya başka bir tarayıcıdan geçerken **Kişisel alan** bölümündeki JSON yedeğini yeni adrese içe aktar.
 
-GitHub Pages için `npm run build:pages` ile `dist/pages/` oluştur. Bu dizinin içeriğini `dogukaska/dogukaska.github.io` deposundaki `dirav/` dizinine yayınla. Statik sürüm piyasa bağlantılarını tarayıcıdan kurar.
+GitHub Pages için `npm run build:pages` ile depo kökündeki yayın dosyalarını yenile ve ilgili değişiklikleri `main` dalına gönder. Statik sürüm piyasa bağlantılarını tarayıcıdan kurar.

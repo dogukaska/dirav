@@ -2,10 +2,8 @@ const prefix = 'dirav-app-shell-';
 const version = '%%DIRAV_RELEASE%%';
 const cacheName = prefix + version;
 const scope = new URL(self.registration.scope);
-const shell = new Set([
-  './', './index.html', './style.css', './app.js', './model.js', './market.js', './quote-feed.js',
-  './logo.svg', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
-].map(path => new URL(path, scope).href));
+const files = JSON.parse('%%DIRAV_SHELL%%');
+const shell = new Set(files.map(path => new URL(path, scope).href));
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
