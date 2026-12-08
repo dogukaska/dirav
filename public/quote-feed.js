@@ -1,4 +1,4 @@
-import { assets, defaultMarket } from './public/model.js';
+import { assets, defaultMarket } from './model.js';
 
 const stream = 'wss://hrmsocketonly.haremaltin.com/socket.io/?EIO=4&transport=websocket';
 const fallback = 'https://finans.truncgil.com/v4/today.json';
@@ -65,9 +65,11 @@ function truncgilQuotes(data) {
   return results;
 }
 
-export function startMarket(update) {
+export function createMarket(update, { headers } = {}) {
   const quotes = { harem: {}, truncgil: {} };
   let socket, retryTimer, watchdog, firstPacket;
+  let pollTimer, clockTimer, request;
+  let running = false;
   let retryDelay = 1_500;
   let connected = false;
   let pending = true;
@@ -103,7 +105,7 @@ export function startMarket(update) {
     update(snapshot());
   }
 
-  function reconnect() {
+  function disconnect() {
     clearTimeout(retryTimer);
     clearTimeout(watchdog);
     clearTimeout(firstPacket);
@@ -111,6 +113,11 @@ export function startMarket(update) {
     const previous = socket;
     socket = undefined;
     previous?.close();
+  }
+
+  function reconnect() {
+    disconnect();
+    if (!running) return;
     pending = false;
     update(snapshot());
     retryTimer = setTimeout(connect, retryDelay);
@@ -118,7 +125,14 @@ export function startMarket(update) {
   }
 
   function connect() {
-    const connection = socket = new WebSocket(stream);
+    if (!running || socket) return;
+    let connection;
+    try {
+      connection = socket = new WebSocket(stream);
+    } catch {
+      reconnect();
+      return;
+    }
     firstPacket = setTimeout(reconnect, 12_000);
     connection.addEventListener('close', () => {
       if (socket === connection) reconnect();
@@ -145,26 +159,60 @@ export function startMarket(update) {
   }
 
   async function poll() {
+    if (!running || request) return;
+    const controller = request = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8_000);
     try {
       const url = fallback + '?dirav=' + Math.floor(Date.now() / 60_000);
       const response = await fetch(url, {
         cache: 'no-store',
-        headers: { 'Accept-Encoding': 'gzip' },
-        signal: AbortSignal.timeout(8_000),
+        credentials: 'omit',
+        headers,
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error('Fiyat kaynağına ulaşılamadı.');
-      publish('truncgil', truncgilQuotes(await response.json()));
+      const rows = truncgilQuotes(await response.json());
+      if (request === controller) publish('truncgil', rows);
     } catch {
       // Keep the last published quotes and their original timestamps.
     } finally {
-      pending = false;
-      update(snapshot());
+      clearTimeout(timeout);
+      if (request === controller) {
+        request = undefined;
+        pending = false;
+        update(snapshot());
+      }
     }
   }
 
-  connect();
-  poll();
-  setInterval(poll, 60_000);
-  setInterval(() => update(snapshot()), 15_000);
-  return snapshot;
+  function start() {
+    if (running) return;
+    running = true;
+    connect();
+    poll();
+    pollTimer = setInterval(poll, 60_000);
+    clockTimer = setInterval(() => update(snapshot()), 15_000);
+  }
+
+  function stop() {
+    running = false;
+    disconnect();
+    clearInterval(pollTimer);
+    clearInterval(clockTimer);
+    const previous = request;
+    request = undefined;
+    previous?.abort();
+  }
+
+  function refresh() {
+    if (!running) return;
+    if (!connected) {
+      disconnect();
+      retryDelay = 1_500;
+      connect();
+    }
+    return poll();
+  }
+
+  return { start, stop, refresh, snapshot };
 }

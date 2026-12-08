@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { startMarket } from './market-source.mjs';
+import { createMarket } from './public/quote-feed.js';
 
 const host = process.env.HOST ?? '127.0.0.1';
 const port = Number(process.env.PORT ?? 3000);
@@ -8,21 +8,22 @@ const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/logo.svg', ['logo.svg', 'image/svg+xml']],
-  ...['app', 'model', 'market'].map(name => ['/' + name + '.js', [name + '.js', 'text/javascript; charset=utf-8']]),
+  ...['app', 'model', 'market', 'quote-feed'].map(name => ['/' + name + '.js', [name + '.js', 'text/javascript; charset=utf-8']]),
 ]);
 const files = new Map(await Promise.all([...staticFiles].map(async ([path, [name, type]]) => [
   path, { type, data: await readFile(new URL('./public/' + name, import.meta.url)) },
 ])));
 
 const subscribers = new Set();
-const snapshot = startMarket(data => {
+const { start, snapshot } = createMarket(data => {
   if (!subscribers.size) return;
   const packet = 'data: ' + JSON.stringify(data) + '\n\n';
   for (const subscriber of subscribers) {
     if (subscriber.writableLength < 65_536) subscriber.write(packet);
     else subscriber.end();
   }
-});
+}, { headers: { 'Accept-Encoding': 'gzip' } });
+start();
 
 const server = createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');

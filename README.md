@@ -13,3 +13,11 @@ TL, dolar, euro, sterlin, gram altın ve takip listesine eklenen diğer döviz v
 Kayıtlar tarayıcının IndexedDB deposunda kalır. GitHub deposu uygulamanın kaynak kodunu tutar. **Kişisel alan** bölümünden JSON yedeği indirilebilir ve başka bir tarayıcıda içe aktarılabilir. İçe aktarma mevcut kayıtlarla birleştirir ve aynı işlemleri ikinci kez eklemez.
 
 Dirav, [Dijital Çakı’nın döviz aracında](https://dogukaska.github.io/doviz/) kullanılan [Harem Altın](https://canlipiyasalar.haremaltin.com/) akışından canlı alış ve satış fiyatlarını alır. [Truncgil Finans](https://finans.truncgil.com/) ek varlıkları ve yedek fiyatları sağlar. Ekranda kullanılan fiyatın kaynağı ve zamanı görülür. Bağlantı kesildiğinde son alınan fiyatlar işaretlenir.
+
+## GitHub Pages ve ana ekran
+
+Kalıcı sürüm [GitHub Pages’te](https://dogukaska.github.io/dirav/) çalışır. iPhone’da Safari’nin Paylaş menüsünden **Ana Ekrana Ekle** seçeneğini kullan. Android’de Chrome menüsündeki **Uygulamayı yükle** veya **Ana ekrana ekle** seçeneğini kullan.
+
+İlk açılıştan sonra uygulama çevrimdışı da açılır. Birikimlerini kaydedebilir ve önceden alınan fiyatları görebilirsin. Cloud önizlemesinden veya başka bir tarayıcıdan geçerken **Kişisel alan** bölümündeki JSON yedeğini yeni adrese içe aktar.
+
+GitHub Pages için `npm run build:pages` ile `dist/pages/` oluştur. Bu dizinin içeriğini `dogukaska/dogukaska.github.io` deposundaki `dirav/` dizinine yayınla. Statik sürüm piyasa bağlantılarını tarayıcıdan kurar.

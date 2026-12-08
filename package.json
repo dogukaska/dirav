@@ -5,6 +5,7 @@
   "type": "module",
   "engines": { "node": ">=24.5" },
   "scripts": {
-    "start": "node --use-system-ca --use-env-proxy server.mjs"
+    "start": "node --use-system-ca --use-env-proxy server.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
   }
 }

@@ -1,3 +1,5 @@
+import { createMarket } from './quote-feed.js';
+
 const cacheKey = 'dirav-quotes-2';
 
 export function watchMarket(update) {
@@ -10,13 +12,9 @@ export function watchMarket(update) {
 
   function show(data, cached = false) {
     snapshot = data;
-    const prices = new Map(Object.entries(data.prices));
-    if (cached) {
-      for (const price of prices.values()) {
-        price.fresh = false;
-        price.live = false;
-      }
-    }
+    const prices = new Map(Object.entries(data.prices).map(([code, price]) => [
+      code, cached ? { ...price, fresh: false, live: false } : price,
+    ]));
     update({ ...data, prices, status: cached && prices.size ? 'stale' : data.status });
   }
 
@@ -76,14 +74,30 @@ export function watchMarket(update) {
     refresh();
   }
 
-  document.addEventListener('visibilitychange', sync);
-  window.addEventListener('online', sync);
-  window.addEventListener('offline', sync);
-  window.addEventListener('pageshow', sync);
-  window.addEventListener('pagehide', stop);
+  function watch(syncConnection, stopConnection) {
+    document.addEventListener('visibilitychange', syncConnection);
+    window.addEventListener('online', syncConnection);
+    window.addEventListener('offline', syncConnection);
+    window.addEventListener('pageshow', syncConnection);
+    window.addEventListener('pagehide', stopConnection);
+    syncConnection();
+  }
+
+  if (document.documentElement.dataset.market === 'direct') {
+    const feed = createMarket(store);
+    watch(() => {
+      if (active()) feed.start();
+      else {
+        feed.stop();
+        if (snapshot) show(snapshot, true);
+      }
+    }, feed.stop);
+    return feed.refresh;
+  }
+
+  watch(sync, stop);
   setInterval(() => {
     if (Date.now() - lastReceived > 8_000) refresh();
   }, 5_000);
-  sync();
   return refresh;
 }

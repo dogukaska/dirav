@@ -471,3 +471,7 @@ select('refresh').addEventListener('click', async event => {
   button.disabled = true;
   try { await refresh(); } finally { button.disabled = false; }
 });
+
+if (document.documentElement.dataset.market === 'direct' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
