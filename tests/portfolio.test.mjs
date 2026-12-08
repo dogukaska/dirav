@@ -68,3 +68,19 @@ test('known assets still show their change when a different asset has no price',
   assert.deepEqual(trendByAsset(open, end), [['USD', 10], ['EUR', null]]);
   assert.equal(summarizeTrend(open, [end]).change, null);
 });
+
+test('goal segments group assets, preserve a known remainder and mark incomplete prices', async () => {
+  const { goalSegments } = await import('../public/goal-meter.js');
+  const positions = [{ code: 'GRA', value: 45 }, { code: 'GUMUS', value: 5 },
+    { code: 'USD', value: 20 }, { code: 'ETH', value: 5 }, { code: 'TRY', value: 10 }];
+  assert.deepEqual(goalSegments(positions, 100, false).map(({ key, share }) => [key, share]), [
+    ['metals', .5], ['currency', .2], ['crypto', .05], ['lira', .1], ['remaining', .15],
+  ]);
+  assert.deepEqual(goalSegments(positions, 100, true).at(-1), {
+    key: 'unpriced', label: 'Kuru eksik', share: .15, value: null,
+  });
+  const over = goalSegments(positions, 50, false);
+  assert.equal(over.length, 4);
+  assert.ok(Math.abs(over.reduce((sum, row) => sum + row.share, 0) - 1) < 1e-12);
+  assert.deepEqual(goalSegments([], 100, false).map(({ key, value }) => [key, value]), [['remaining', 100]]);
+});

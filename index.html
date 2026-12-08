@@ -105,7 +105,7 @@
           <button class="icon-button reveal metric-help" type="button" aria-label="Toplam birikim hesabı" aria-describedby="valuation" aria-expanded="false" data-tooltip-source="valuation"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
           <button id="visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false" data-tooltip><svg class="icon"><use href="#i-eye"/></svg></button>
         </div>
-        <p id="total" class="total">₺0<span class="total-decimals">,00</span></p>
+        <p id="total" class="total"><span id="total-readout" class="sr-only">₺0,00</span><span id="total-visual" aria-hidden="true">₺0<span class="total-decimals">,00</span></span></p>
         <div class="summary-valuation">
           <p id="valuation" class="valuation" hidden>Alış fiyatlarıyla TL karşılığı</p>
           <div id="total-currency" class="currency-switch" role="group" aria-label="Toplam birikim para birimi">
@@ -158,7 +158,11 @@
         </div>
         <div id="goal-details" hidden>
           <p class="goal-amounts"><strong id="goal-current"></strong><span id="goal-target"></span></p>
-          <progress id="goal-progress" max="1" value="0" aria-label="Hedefe ilerleme"></progress>
+          <div id="goal-meter" hidden>
+            <div id="goal-track" class="goal-track" aria-hidden="true"></div>
+            <div id="goal-legend" class="goal-legend" role="group" aria-label="Hedefin varlık dağılımı"></div>
+            <p id="goal-readout" class="insight-note"></p>
+          </div>
           <p id="goal-note" class="insight-note"></p>
           <p id="goal-plan" class="insight-note"></p>
         </div>

@@ -154,6 +154,10 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 .reveal .icon { width: 16px; height: 16px; }
 .total { position: relative; font-size: clamp(1.7rem, 6.1vw, 3.8rem); font-weight: 630; letter-spacing: -.058em; line-height: 1.05; margin: 8px 0 9px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .total-decimals { font-size: .65em; color: #b6d0c3; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.total-digit { position: relative; display: inline-block; overflow: hidden; vertical-align: bottom; letter-spacing: 0; margin-inline-end: -.058em; }
+.total-digit-in { display: block; }
+.total-digit-out { position: absolute; inset: 0; }
 .summary-valuation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; }
 .valuation { color: #d0e2d7; font-size: .8rem; }
 .currency-switch { display: flex; gap: 2px; margin-inline-start: auto; padding: 2px; border: 1px solid #ffffff2b; border-radius: 9px; background: #ffffff0a; }
@@ -245,7 +249,21 @@ tbody td:last-child { color: var(--green); font-weight: 670; }
 .goal-amounts strong { font-size: 1.18rem; letter-spacing: -.035em; }
 .goal-amounts span, .insight-note { font-size: .81rem; color: var(--muted); }
 .insight-note:empty { display: none; }
-.goal progress { display: block; width: 100%; height: 9px; margin: 10px 0 8px; accent-color: var(--green); }
+.goal-track { display: flex; height: 12px; margin: 10px 0 7px; border-radius: 8px; overflow: hidden; background: var(--soft); }
+.goal-segment { flex: 0 0 0; min-width: 0; background: var(--goal-color, var(--soft)); cursor: pointer; }
+.goal-segment + .goal-segment { box-shadow: inset 1px 0 var(--white); }
+.goal-segment.is-selected { box-shadow: inset 0 0 0 2px var(--ink); }
+#goal-meter [data-group="metals"] { --goal-color: #ad7830; }
+#goal-meter [data-group="currency"] { --goal-color: #3c8369; }
+#goal-meter [data-group="crypto"] { --goal-color: #8865aa; }
+#goal-meter [data-group="lira"] { --goal-color: #5a7ea4; }
+#goal-meter [data-group="remaining"] { --goal-color: var(--line); }
+#goal-meter [data-group="unpriced"] { --goal-color: var(--muted); }
+.goal-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.goal-legend button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; max-width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--white); color: var(--ink); font-size: .73rem; overflow-wrap: anywhere; }
+.goal-legend button[aria-pressed="true"] { border-color: var(--ink); background: var(--soft); }
+.goal-legend button::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--goal-color); }
+#goal-readout:not(:empty) { margin-top: 5px; }
 .goal-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
 .allocation-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: 10px; align-items: center; }
 .allocation-layout + .insight-note { margin-top: 6px; }

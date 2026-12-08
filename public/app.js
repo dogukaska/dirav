@@ -8,6 +8,8 @@ import { setupGoalPresets, setupMoneyInput } from './money-input.js';
 import { setupPurchaseCalendar } from './date-picker.js';
 import { setupTooltips } from './tooltip.js';
 import { setupAllocation } from './allocation.js';
+import { goalSegments, setupGoalMeter } from './goal-meter.js';
+import { setupTotalCounter } from './total-counter.js';
 import { setupAccount } from './account.js';
 import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
@@ -78,9 +80,8 @@ let historyRecords;
 let savingGoal = false;
 let csvPreview;
 let csvRead = 0;
-let totalDisplay;
-let totalFrame;
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const paintTotal = setupTotalCounter(select('total-visual'), select('total-readout'));
+const paintGoalMeter = setupGoalMeter(select('goal-meter'), select('goal-track'), select('goal-legend'), select('goal-readout'));
 try {
   hiddenAmounts = localStorage.getItem('dirav-mask') === 'true';
   if (localStorage.getItem('dirav-total-currency') === 'USD') totalCurrency = 'USD';
@@ -203,16 +204,17 @@ function renderGoal(portfolio) {
   const hasGoal = Boolean(goal?.units);
   select('goal-details').hidden = !hasGoal;
   setText('edit-goal', hasGoal ? 'Hedefi düzenle' : 'Hedef belirle');
-  if (!hasGoal) return;
+  if (!hasGoal) {
+    paintGoalMeter([], money);
+    return;
+  }
 
   const { total, missing, stale } = portfolio;
   const formatter = goal.currency === 'USD' ? dollars : money;
   const target = goal.units / scale;
   const ratio = Math.min(total / target, 1);
   const available = !missing || Boolean(portfolio.positions.length);
-  const bar = select('goal-progress');
-  bar.hidden = hiddenAmounts || !available;
-  bar.value = bar.hidden ? 0 : ratio;
+  paintGoalMeter(hiddenAmounts || !available ? [] : goalSegments(portfolio.positions, target, missing), formatter);
   setText('goal-current', hiddenAmounts ? '••••' : available ? formatter.format(total) : '—');
   setText('goal-target', hiddenAmounts ? ' / ••••' : ' / ' + formatter.format(target));
   if (hiddenAmounts) {
@@ -220,7 +222,8 @@ function renderGoal(portfolio) {
     setText('goal-plan', '');
     return;
   }
-  const progress = total >= target ? 'Hedefe ulaştın'
+  const progress = total > target ? formatter.format(total - target) + ' hedefin üzerinde'
+    : total === target ? 'Hedefe ulaştın'
     : available && !missing ? percent.format(Math.min(ratio, .999)) + ' · Kalan ' + formatter.format(target - total) : '';
   const quality = missing ? 'Eksik kur' + (available ? ' · Kısmi toplam' : '') : stale ? 'Son alınan fiyatlarla' : '';
   setText('goal-note', [progress, quality].filter(Boolean).join(' · '));
@@ -251,43 +254,7 @@ function renderAllocation(portfolio) {
     : stale ? 'Son alınan fiyatlarla hesaplandı.' : total ? '' : 'Birikim eklediğinde dağılım burada görünecek.');
 }
 
-function renderTotal(value, currency) {
-  const formatter = currency === 'USD' ? dollars : money;
-  const node = select('total');
-  const target = typeof value === 'number' ? formatter.format(value) : value;
-  if (totalDisplay?.text === target && totalDisplay.currency === currency) return;
-  cancelAnimationFrame(totalFrame);
-  const previous = totalDisplay;
-  totalDisplay = { text: target, currency, value };
-
-  function draw(text) {
-    if (text === node.textContent) return;
-    const split = text.lastIndexOf(',');
-    if (split < 0) node.textContent = text;
-    else node.replaceChildren(text.slice(0, split), element('span', 'total-decimals', text.slice(split)));
-  }
-
-  if (typeof value !== 'number' || !previous || typeof previous.value !== 'number' || reduceMotion.matches) {
-    draw(target);
-    return;
-  }
-  if (previous.currency !== currency) {
-    draw(target);
-    node.animate([{ opacity: .55, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' });
-    return;
-  }
-  const start = performance.now();
-  function count(now) {
-    const progress = Math.min(1, (now - start) / 290);
-    const next = previous.value + (value - previous.value) * (1 - (1 - progress) ** 3);
-    totalDisplay.value = next;
-    draw(progress < 1 ? formatter.format(next) : target);
-    if (progress < 1) totalFrame = requestAnimationFrame(count);
-  }
-  totalFrame = requestAnimationFrame(count);
-}
-
-function renderAmounts() {
+function renderAmounts(animateTotal = false) {
   const isDollar = totalCurrency === 'USD';
   const portfolio = portfolioValue(totalCurrency);
   const { total, missing: totalMissing, stale, missingDollarRate } = portfolio;
@@ -312,7 +279,8 @@ function renderAmounts() {
     } else partial = true;
   }
 
-  renderTotal(hiddenAmounts ? (isDollar ? '$••••' : '₺••••') : totalMissing && total === 0 ? '—' : total, totalCurrency);
+  const display = hiddenAmounts ? (isDollar ? '$••••' : '₺••••') : totalMissing && total === 0 ? '—' : total;
+  paintTotal(display, totalCurrency, isDollar ? dollars : money, animateTotal);
   const currencyLabel = isDollar ? 'USD' : 'TL';
   const caption = missingDollarRate ? 'USD/TL kuru eksik' + (total > 0 ? ' · Kısmi toplam' : '')
     : totalMissing ? `Kuru olan varlıkların ${currencyLabel} karşılığı`
@@ -538,23 +506,23 @@ function renderMarket() {
   }
 }
 
-function updateLedger(data) {
+function updateLedger(data, animateTotal = false) {
   state = data;
   balances = balancesFor(state.transactions);
   activity = new Map();
   costs = costsFor(state.transactions, activity);
   renderHoldings();
-  renderAmounts();
+  renderAmounts(animateTotal);
   renderHistory();
   renderMarket();
   trend.update(state.transactions, hiddenAmounts);
   if (transactionDialog.open) syncAvailable();
 }
 
-function announceLedger(key, data) {
+function announceLedger(key, data, animateTotal = false) {
   if (key === scope) {
     ledgerLoad++;
-    updateLedger(data);
+    updateLedger(data, animateTotal);
   }
   channel?.postMessage({ key });
 }
@@ -572,10 +540,10 @@ function switchScope(key) {
   loadLedger();
 }
 
-async function changeLedger(update, key = scope) {
+async function changeLedger(update, key = scope, { animateTotal = false } = {}) {
   if (key !== scope) throw new Error('Hesap değişti. Bu işlemi tekrar aç.');
   const committed = await ledger(update, key);
-  announceLedger(key, committed);
+  announceLedger(key, committed, animateTotal);
   account.requestSync(key, true);
 }
 
@@ -766,7 +734,7 @@ async function saveMovement(units, errorId, sale) {
   savingMovement = true;
   for (const button of actions) button.disabled = true;
   try {
-    await changeLedger(current => changeMovement(current, original, units, sale));
+    await changeLedger(current => changeMovement(current, original, units, sale), scope, { animateTotal: true });
     movementDialog.close();
     const target = document.querySelector('[data-edit-movement="' + original.id + '"]') ?? select('history-title');
     target.focus({ preventScroll: true });
@@ -982,7 +950,7 @@ transactionForm.addEventListener('submit', async event => {
       const transactions = [...current.transactions, entry];
       balancesFor(transactions);
       return { ...current, transactions, watched: [...new Set([...current.watched, code])] };
-    });
+    }, scope, { animateTotal: true });
     transactionDialog.close();
     say(prior ? 'Alış bilgisi güncellendi.' : record.mode === 'add' ? 'Birikim eklendi.' : 'Birikim çıkarıldı.');
   } catch (error) {
