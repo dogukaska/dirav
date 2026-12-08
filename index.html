@@ -125,22 +125,24 @@
         </div>
         <section class="period-summary" id="period-summary" aria-labelledby="period-title" hidden>
           <div class="period-heading">
-            <h3 id="period-title">Dönem özeti</h3>
+            <h3 id="period-title"><button type="button" id="period-toggle" aria-expanded="false" aria-controls="period-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Dönem özeti</button></h3>
             <button class="icon-button reveal metric-help" type="button" aria-label="Dönem özeti nasıl hesaplanır?" aria-describedby="period-help" aria-expanded="false" data-tooltip-source="period-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
             <span id="period-help" hidden>Aralık, Birikim grafiği seçimine bağlıdır. Toplam değişim, dönem sonu ile dönem başındaki piyasa değerinin farkıdır. Net etki, eklemelerden tahmini çıkarma tutarlarını düşer. Kalan fark, fiyat ve kur etkisinin tahminidir.</span>
             <span id="period-range"></span>
           </div>
-          <dl class="period-values">
-            <div><dt>Toplam değişim</dt><dd id="period-change"></dd></div>
-            <div><dt>Ekleme ve çıkarmaların net etkisi</dt><dd id="period-net"></dd></div>
-            <div><dt>Tahmini fiyat ve kur etkisi</dt><dd id="period-effect"></dd></div>
-          </dl>
-          <p class="period-note" id="period-note" role="status"></p>
-          <details class="period-assets">
-            <summary>Varlık bazında değişim</summary>
-            <dl class="period-values" id="period-assets"></dl>
-            <p class="period-note" id="period-assets-note"></p>
-          </details>
+          <div id="period-body" hidden>
+            <dl class="period-values">
+              <div><dt>Toplam değişim</dt><dd id="period-change"></dd></div>
+              <div><dt>Ekleme ve çıkarmaların net etkisi</dt><dd id="period-net"></dd></div>
+              <div><dt>Tahmini fiyat ve kur etkisi</dt><dd id="period-effect"></dd></div>
+            </dl>
+            <p class="period-note" id="period-note" role="status"></p>
+            <details class="period-assets">
+              <summary>Varlık bazında değişim</summary>
+              <dl class="period-values" id="period-assets"></dl>
+              <p class="period-note" id="period-assets-note"></p>
+            </details>
+          </div>
         </section>
         <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       </section>

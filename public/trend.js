@@ -80,6 +80,8 @@ export function setupTrend(getLivePrice) {
   const slider = select('trend-day');
   const note = select('trend-note');
   const period = select('period-summary');
+  const periodToggle = select('period-toggle');
+  const periodBody = select('period-body');
   const periodNote = select('period-note');
   const periodRange = select('period-range');
   const assetList = select('period-assets');
@@ -180,6 +182,10 @@ export function setupTrend(getLivePrice) {
     render();
   }
 
+  periodToggle.addEventListener('click', () => {
+    periodBody.hidden = !periodBody.hidden;
+    periodToggle.setAttribute('aria-expanded', String(!periodBody.hidden));
+  });
   range.addEventListener('change', reload);
   slider.addEventListener('input', () => { selected = Number(slider.value); updateReadout(); });
   canvas.addEventListener('pointerdown', event => {
