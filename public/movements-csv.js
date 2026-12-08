@@ -1,7 +1,7 @@
 import { assets, balancesFor, dayInIstanbul, parseUnits, purchaseSources, scale, scaleFor, validDate, validateBackup } from './model.js';
 
 const columns = ['tarih', 'varlik', 'islem', 'miktar', 'birim_fiyat_tl', 'not', 'id', 'kayit_zamani',
-  'alis_tarihi', 'fiyat_tarihi', 'fiyat_kaynagi', 'fiyat_guncelleme', 'miktar_guncelleme'];
+  'alis_tarihi', 'fiyat_tarihi', 'fiyat_kaynagi', 'fiyat_guncelleme', 'miktar_guncelleme', 'satis_fiyati_tl', 'komisyon_tl', 'satis_guncelleme'];
 const formula = /^(?:[\s\uFEFF]*[=+\-@]|[\t\r\n'])/u;
 const nameToCode = new Map([...assets].map(([code, asset]) => [asset.name.toLocaleLowerCase('tr-TR'), code]));
 for (const [name, code] of [['dolar', 'USD'], ['altın', 'GRA'], ['gümüş', 'GUMUS'], ['tl', 'TRY']]) nameToCode.set(name, code);
@@ -24,7 +24,8 @@ export function exportMovements(transactions) {
     const note = formula.test(row.note) ? "'" + row.note : row.note;
     return [date, row.code, row.mode === 'add' ? 'Ekle' : 'Çıkar', quantity(row),
       purchase?.price ? decimal(purchase.price) : '', note, row.id, row.at, purchase?.date, purchase?.priceDate,
-      purchase?.source, purchase?.updatedAt, row.unitsUpdatedAt];
+      purchase?.source, purchase?.updatedAt, row.unitsUpdatedAt, row.sale?.price == null ? '' : decimal(row.sale.price),
+      row.sale?.fee ? decimal(row.sale.fee) : '', row.sale?.updatedAt];
   });
   return '\uFEFF' + [columns, ...rows].map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
 }
@@ -163,8 +164,20 @@ export async function importMovements(text, today) {
       }
       row.purchase = { date: purchaseDate, price, priceDate, source, updatedAt };
     }
+    if (raw.satis_fiyati_tl || raw.komisyon_tl || raw.satis_guncelleme) {
+      const price = raw.satis_fiyati_tl ? asPrice(raw.satis_fiyati_tl, exported) : null;
+      const fee = raw.komisyon_tl && !/^0(?:[.,]0+)?$/.test(raw.komisyon_tl) ? asPrice(raw.komisyon_tl, exported) : 0;
+      const updatedAt = raw.satis_guncelleme ? asTimestamp(raw.satis_guncelleme) : at;
+      if (mode !== 'subtract' || code === 'TRY' || (raw.satis_fiyati_tl && price === null)
+          || fee === null || (fee > 0 && price === null) || updatedAt === null) {
+        throw fail('Satış fiyatı veya komisyon geçersiz.');
+      }
+      row.sale = { price, fee, updatedAt };
+    }
     if (!id) {
-      const key = JSON.stringify([date, code, mode, units, row.purchase?.price ?? null, note]);
+      const identity = [date, code, mode, units, row.purchase?.price ?? null, note];
+      if (row.sale?.price) identity.push(row.sale.price, row.sale.fee);
+      const key = JSON.stringify(identity);
       const occurrence = (seen.get(key) ?? 0) + 1;
       seen.set(key, occurrence);
       id = await generatedId(JSON.stringify([key, occurrence]));

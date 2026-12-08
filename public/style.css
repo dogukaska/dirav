@@ -509,3 +509,12 @@ dialog::backdrop { background: #13251c68; }
 :root[data-scheme="dark"] .button.secondary { background: var(--soft); color: var(--ink); }
 :root[data-scheme="dark"] .button.secondary:hover { background: var(--line); }
 .account-password button { position: absolute; inset-inline-end: 5px; top: 50%; transform: translateY(-50%); }
+
+.realized-summary { border: 0; margin-top: 6px; padding-top: 0; }
+.realized-summary small { flex-basis: 100%; }
+.period-assets { margin-top: 6px; }
+.period-assets summary, .sale-fields summary { cursor: pointer; font-size: .82rem; font-weight: 660; }
+.period-assets summary { width: fit-content; max-width: 100%; padding-block: 4px; }
+.period-assets:not([open]) .period-values { display: none; }
+.sale-fields { margin-top: 12px; }
+.sale-fields summary { padding-block: 4px; }

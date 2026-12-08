@@ -44,6 +44,7 @@ const currencyButtons = select('total-currency').querySelectorAll('button');
 const goalDialog = select('goal-dialog');
 const goalAmount = select('goal-amount');
 const goalCurrency = select('goal-currency');
+const goalDate = select('goal-date');
 const settingsDialog = select('settings');
 const lira = { buy: 1, fresh: true };
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dirav-ledger') : null;
@@ -52,6 +53,7 @@ let scope = 'main';
 let ledgerLoad = 0;
 let balances = new Map();
 let costs = new Map();
+let activity = new Map();
 let editingPurchase = null;
 let editingMovement = null;
 let savingMovement = false;
@@ -215,12 +217,28 @@ function renderGoal(portfolio) {
   setText('goal-target', hiddenAmounts ? ' / ••••' : ' / ' + formatter.format(target));
   if (hiddenAmounts) {
     setText('goal-note', '');
+    setText('goal-plan', '');
     return;
   }
   const progress = total >= target ? 'Hedefe ulaştın'
     : available && !missing ? percent.format(Math.min(ratio, .999)) + ' · Kalan ' + formatter.format(target - total) : '';
   const quality = missing ? 'Eksik kur' + (available ? ' · Kısmi toplam' : '') : stale ? 'Son alınan fiyatlarla' : '';
   setText('goal-note', [progress, quality].filter(Boolean).join(' · '));
+  const date = goal.date;
+  if (!date) {
+    setText('goal-plan', '');
+    return;
+  }
+  const today = dayInIstanbul();
+  const [year, month, day] = date.split('-').map(Number);
+  const [thisYear, thisMonth, thisDay] = today.split('-').map(Number);
+  const months = Math.max(1, (year - thisYear) * 12 + month - thisMonth + Number(day > thisDay));
+  const plan = missing ? 'Aylık plan için kur bilgisi eksik'
+    : total >= target ? 'Aylık katkı gerekmiyor'
+    : date < today ? 'Hedef tarihi geçti'
+    : date === today ? 'Bugün kalan ' + formatter.format(target - total)
+    : 'Ayda ' + formatter.format(Math.ceil((target - total) * 100 / months) / 100) + ' · ' + months + ' ay';
+  setText('goal-plan', displayDate(date) + ' · ' + plan);
 }
 
 function renderAllocation(portfolio) {
@@ -311,6 +329,23 @@ function renderAmounts() {
   setText('profit-note', hiddenAmounts || !partial ? ''
     : accountedCost ? 'Kısmi hesap' : missing ? 'Kur veya alış fiyatı eksik' : 'Alış fiyatı eksik');
 
+  let realized = 0;
+  let sales = 0;
+  let unknown = 0;
+  for (const row of activity.values()) {
+    if (row.realized === undefined) continue;
+    if (row.realized === null) unknown++;
+    else {
+      realized += row.realized;
+      sales++;
+    }
+  }
+  select('realized-summary').hidden = !sales && !unknown;
+  select('realized-total').dataset.tone = hiddenAmounts ? 'neutral' : profitTone(realized);
+  setText('realized-total', hiddenAmounts ? '••••' : sales ? signedMoney.format(realized) : '—');
+  setText('realized-note', hiddenAmounts || !unknown ? ''
+    : (sales ? 'Kısmi hesap · ' : '') + unknown + ' işlemde satış fiyatı veya alış maliyeti eksik');
+
   for (const row of select('holdings').querySelectorAll('[data-holding]')) {
     const code = row.dataset.holding;
     const units = balances.get(code) ?? 0;
@@ -390,21 +425,23 @@ function renderHistory() {
     meta.append(time);
     if (record.note && !hiddenAmounts) meta.append(' · ' + record.note);
     const title = assets.get(record.code).name + (record.mode === 'add' ? ' eklendi' : ' çıkarıldı');
+    const handle = element('button', 'history-disclosure', title);
+    handle.type = 'button';
+    handle.append(icon('chevron'));
+    const details = element('div', 'history-purchase');
+    details.id = 'history-details-' + record.id;
+    handle.setAttribute('aria-controls', details.id);
+    const setExpanded = open => {
+      handle.setAttribute('aria-expanded', String(open));
+      details.hidden = !open;
+      if (open) expandedHistory.add(record.id);
+      else expandedHistory.delete(record.id);
+    };
+    setExpanded(expandedHistory.has(record.id));
+    handle.addEventListener('click', () => setExpanded(details.hidden));
+    const { balance, realized } = activity.get(record.id);
+    details.append(element('small', '', 'İşlem sonrası bakiye: ' + (hiddenAmounts ? '••••' : quantity(record.code, balance))));
     if (record.mode === 'add' && record.code !== 'TRY') {
-      const handle = element('button', 'history-disclosure', title);
-      handle.type = 'button';
-      handle.append(icon('chevron'));
-      const purchaseDetails = element('div', 'history-purchase');
-      purchaseDetails.id = 'history-purchase-' + record.id;
-      handle.setAttribute('aria-controls', purchaseDetails.id);
-      const setExpanded = open => {
-        handle.setAttribute('aria-expanded', String(open));
-        purchaseDetails.hidden = !open;
-        if (open) expandedHistory.add(record.id);
-        else expandedHistory.delete(record.id);
-      };
-      setExpanded(expandedHistory.has(record.id));
-      handle.addEventListener('click', () => setExpanded(purchaseDetails.hidden));
       const purchase = record.purchase;
       const edit = element('button', 'edit-purchase', purchase ? 'Alış: ' + displayDate(purchase.date) : 'Alış bilgisi ekle');
       edit.type = 'button';
@@ -413,9 +450,17 @@ function renderHistory() {
         edit.append(' · ' + priceFormat.format(purchase.price) + '/' + assets.get(record.code).unit);
         edit.dataset.tooltip = purchaseSources[purchase.source];
       }
-      purchaseDetails.append(edit);
-      detail.append(handle, meta, purchaseDetails);
-    } else detail.append(element('strong', '', title), meta);
+      details.append(edit);
+    }
+    if (realized !== undefined && !hiddenAmounts) {
+      const sale = record.sale;
+      if (sale?.price) {
+        details.append(element('small', '', 'Birim satış: ' + priceFormat.format(sale.price) + ' · Komisyon: ' + money.format(sale.fee)));
+      }
+      details.append(element('small', '', realized === null ? 'Satış fiyatı veya alış maliyeti eksik'
+        : 'Gerçekleşen kâr / zarar: ' + signedMoney.format(realized)));
+    }
+    detail.append(handle, meta, details);
     const display = hiddenAmounts ? '••••' : (record.mode === 'add' ? '+' : '−') + quantity(record.code, record.units);
     const edit = element('button', 'icon-button history-edit');
     edit.type = 'button';
@@ -496,7 +541,8 @@ function renderMarket() {
 function updateLedger(data) {
   state = data;
   balances = balancesFor(state.transactions);
-  costs = costsFor(state.transactions);
+  activity = new Map();
+  costs = costsFor(state.transactions, activity);
   renderHoldings();
   renderAmounts();
   renderHistory();
@@ -551,6 +597,7 @@ function syncAvailable() {
   const code = transactionAsset.value;
   if (!assets.has(code)) return;
   transactionAmountInput.update();
+  select('transaction-sale').hidden = mode !== 'subtract' || code === 'TRY';
   const held = hiddenAmounts ? '••••' : quantity(code, balances.get(code) ?? 0);
   setText('available', 'Mevcut miktar: ' + held);
 }
@@ -628,6 +675,7 @@ function setMode(nextMode, preferred = transactionAsset.value) {
     : mode === 'add' ? defaultAssets : held.length ? held : defaultAssets;
   transactionAsset.replaceChildren(...options.map(code => new Option(assets.get(code).name, code)));
   transactionAsset.value = options.includes(preferred) ? preferred : options[0];
+  if (transactionAsset.value !== preferred) resetSale('transaction');
 
   for (const button of transactionForm.querySelectorAll('[data-mode]')) {
     button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
@@ -649,9 +697,34 @@ function setMode(nextMode, preferred = transactionAsset.value) {
   refreshPurchaseQuote();
 }
 
+function resetSale(prefix, sale) {
+  select(prefix + '-sale').open = Boolean(sale?.price);
+  select(prefix + '-sale-price').value = sale?.price ? editableNumber.format(sale.price) : '';
+  select(prefix + '-sale-fee').value = sale?.fee ? editableNumber.format(sale.fee) : '';
+}
+
+function readSale(prefix, errorId) {
+  if (select(prefix + '-sale').hidden) return undefined;
+  const priceField = select(prefix + '-sale-price');
+  const feeField = select(prefix + '-sale-fee');
+  const price = priceField.value.trim() ? parseUnits(priceField.value, { groupThousands: true }) : null;
+  const feeText = feeField.value.trim();
+  const fee = !feeText || /^0(?:[.,]0+)?$/.test(feeText) ? 0 : parseUnits(feeText, { groupThousands: true });
+  const invalidPrice = priceField.value.trim() && price === null;
+  if (invalidPrice || fee === null || (!price && fee)) {
+    warn(errorId, invalidPrice ? 'Geçerli bir birim satış fiyatı gir.'
+      : fee === null ? 'Geçerli bir komisyon gir.' : 'Komisyonla birlikte satış fiyatını da gir.');
+    select(prefix + '-sale').open = true;
+    (invalidPrice || fee !== null ? priceField : feeField).focus();
+    return false;
+  }
+  return { price: price === null ? null : price / scale, fee: fee / scale };
+}
+
 function openTransaction(nextMode, code, record = null) {
   editingPurchase = record;
   transactionForm.reset();
+  resetSale('transaction');
   amount.removeAttribute('aria-invalid');
   purchasePrice.removeAttribute('aria-invalid');
   const today = dayInIstanbul();
@@ -678,24 +751,26 @@ function openMovement(record) {
   setText('movement-description', [asset.name, record.mode === 'add' ? 'Ekleme' : 'Çıkarma', timeFormat.format(record.at)].join(' · '));
   setText('movement-unit', asset.unit);
   movementAmount.value = editableNumber.format(record.units / scaleFor(record.code));
+  select('movement-sale').hidden = record.mode !== 'subtract' || record.code === 'TRY';
+  resetSale('movement', record.sale);
   showDeleteConfirmation(false);
   movementDialog.showModal();
   movementAmount.focus();
   movementAmount.select();
 }
 
-async function saveMovement(units, errorId) {
+async function saveMovement(units, errorId, sale) {
   if (savingMovement || !editingMovement) return;
   const original = editingMovement;
   const actions = movementDialog.querySelectorAll('button');
   savingMovement = true;
   for (const button of actions) button.disabled = true;
   try {
-    await changeLedger(current => changeMovement(current, original, units));
+    await changeLedger(current => changeMovement(current, original, units, sale));
     movementDialog.close();
     const target = document.querySelector('[data-edit-movement="' + original.id + '"]') ?? select('history-title');
     target.focus({ preventScroll: true });
-    say(units === null ? 'İşlem silindi.' : 'Miktar güncellendi.');
+    say(units === null ? 'İşlem silindi.' : 'İşlem güncellendi.');
   } catch (error) {
     warn(errorId, error.message || 'İşlem kaydedilemedi.');
   } finally {
@@ -745,6 +820,7 @@ select('edit-goal').addEventListener('click', () => {
   goalAmount.removeAttribute('aria-invalid');
   goalAmount.value = goal?.units ? editableNumber.format(goal.units / scale) : '';
   goalCurrency.value = goal?.units ? goal.currency : totalCurrency;
+  goalDate.value = goal?.date ?? '';
   updateGoalInput();
   select('remove-goal').hidden = !goal?.units;
   warn('goal-error', '');
@@ -752,7 +828,7 @@ select('edit-goal').addEventListener('click', () => {
   goalAmount.select();
 });
 
-async function saveGoal(units) {
+async function saveGoal(units, date) {
   if (savingGoal) return;
   const currency = goalCurrency.value;
   const key = scope;
@@ -760,7 +836,7 @@ async function saveGoal(units) {
   select('save-goal').disabled = select('remove-goal').disabled = true;
   try {
     await changeLedger(current => ({ ...current, goal: {
-      currency, units, updatedAt: Math.max(Date.now(), (current.goal?.updatedAt ?? 0) + 1),
+      currency, units, updatedAt: Math.max(Date.now(), (current.goal?.updatedAt ?? 0) + 1), ...(date ? { date } : {}),
     } }), key);
     if (key === scope) {
       goalDialog.close();
@@ -790,8 +866,13 @@ select('goal-form').addEventListener('submit', event => {
     goalAmount.focus();
     return;
   }
+  if (goalDate.value && !validDate(goalDate.value)) {
+    warn('goal-error', 'Geçerli bir hedef tarihi gir.');
+    goalDate.focus();
+    return;
+  }
   warn('goal-error', '');
-  saveGoal(units);
+  saveGoal(units, goalDate.value);
 });
 select('remove-goal').addEventListener('click', () => saveGoal(0));
 
@@ -816,7 +897,8 @@ movementForm.addEventListener('submit', event => {
     movementAmount.focus();
     return;
   }
-  saveMovement(units, 'movement-error');
+  const sale = readSale('movement', 'movement-error');
+  if (sale !== false) saveMovement(units, 'movement-error', sale);
 });
 movementDeleteForm.addEventListener('submit', event => {
   event.preventDefault();
@@ -827,6 +909,7 @@ transactionDialog.addEventListener('close', stopPurchaseRequest);
 transactionDialog.addEventListener('cancel', event => { if (updating) event.preventDefault(); });
 transactionAsset.addEventListener('change', () => {
   purchasePrice.value = '';
+  resetSale('transaction');
   syncAvailable();
   refreshPurchaseQuote();
   warn('transaction-error', '');
@@ -876,6 +959,10 @@ transactionForm.addEventListener('submit', async event => {
       updatedAt: now,
     };
   }
+
+  const sale = readSale('transaction', 'transaction-error');
+  if (sale === false) return;
+  if (sale?.price) record.sale = { ...sale, updatedAt: now };
 
   updating = true;
   syncSubmit();

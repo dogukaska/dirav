@@ -1,5 +1,5 @@
-import { dayInIstanbul } from './model.js';
-import { dateAt, dayNumber, loadTrendRates, summarizeTrend, trendMovements, trendPoints } from './trend-data.js';
+import { assets, dayInIstanbul } from './model.js';
+import { dateAt, dayNumber, loadTrendRates, summarizeTrend, trendByAsset, trendMovements, trendPoints } from './trend-data.js';
 
 const lira = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 const signedLira = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', signDisplay: 'exceptZero' });
@@ -82,6 +82,8 @@ export function setupTrend(getLivePrice) {
   const period = select('period-summary');
   const periodNote = select('period-note');
   const periodRange = select('period-range');
+  const assetList = select('period-assets');
+  const assetNote = select('period-assets-note');
   let movements = [];
   let movementsKey = '';
   let masked = false;
@@ -92,13 +94,25 @@ export function setupTrend(getLivePrice) {
   let selected;
   let lastDraw = 0;
 
-  function paintPeriod(summary, status) {
+  function paintPeriod(summary, status, rows = []) {
     periodRange.textContent = range.selectedOptions[0].textContent + ' · TL';
     for (const field of ['change', 'net', 'effect']) {
       const value = summary?.[field];
       select('period-' + field).textContent = masked ? '••••' : value == null ? '—' : signedLira.format(value);
     }
     periodNote.textContent = status;
+    const entries = rows.sort(([code], [other]) => assets.get(code).name.localeCompare(assets.get(other).name, 'tr'));
+    assetList.replaceChildren(...entries.map(([code, amount]) => {
+      const row = document.createElement('div');
+      const name = document.createElement('dt');
+      const value = document.createElement('dd');
+      name.textContent = assets.get(code).name;
+      value.textContent = amount === null ? '—' : signedLira.format(amount);
+      row.append(name, value);
+      return row;
+    }));
+    assetList.parentElement.hidden = !entries.length;
+    assetNote.textContent = entries.some(([, amount]) => amount === null) ? 'Bazı varlıkların dönem fiyatı eksik.' : '';
     period.hidden = !masked && !movements.length;
   }
 
@@ -126,7 +140,7 @@ export function setupTrend(getLivePrice) {
     const summary = summarizeTrend(opening, points);
     const summaryStatus = summary.partial ? 'Net etki kısmi. Bazı hareketlerin fiyatı eksik.'
       : Object.values(summary).includes(null) ? 'Bazı tutarlar için fiyat bilgisi eksik.' : '';
-    paintPeriod(summary, summaryStatus);
+    paintPeriod(summary, summaryStatus, trendByAsset(opening, points.at(-1)));
     selected = last ? points.length - 1 : Math.min(selected, points.length - 1);
     details.hidden = false;
     range.disabled = false;

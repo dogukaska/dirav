@@ -151,16 +151,18 @@ export function trendPoints(movements, first, today, history, livePrice) {
       }
     }
     let value = 0;
+    const byAsset = day === first || day === today ? new Map() : undefined;
     for (const [code, units] of holdings) {
       if (units === 0) continue;
       const rate = valueAt(code, day);
-      if (rate === undefined || units < 0) {
+      const worth = rate === undefined || units < 0 ? null : units / scaleFor(code) * rate;
+      byAsset?.set(code, worth);
+      if (worth === null) {
         value = null;
-        break;
-      }
-      value += units / scaleFor(code) * rate;
+        if (!byAsset) break;
+      } else if (value !== null) value += worth;
     }
-    points.push({ day, value, net: netKnown ? net : null, flow, priced, unpriced });
+    points.push({ day, value, net: netKnown ? net : null, flow, priced, unpriced, byAsset });
   }
   return points;
 }
@@ -182,4 +184,13 @@ export function summarizeTrend(opening, points) {
     effect: change === null || unpriced ? null : change - net,
     partial: Boolean(unpriced && priced),
   };
+}
+
+export function trendByAsset(opening, closing) {
+  const codes = new Set([...opening.byAsset.keys(), ...closing.byAsset.keys()]);
+  return [...codes].map(code => {
+    const before = opening.byAsset.has(code) ? opening.byAsset.get(code) : 0;
+    const after = closing.byAsset.has(code) ? closing.byAsset.get(code) : 0;
+    return [code, before === null || after === null ? null : after - before];
+  });
 }

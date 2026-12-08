@@ -114,9 +114,14 @@
           </div>
         </div>
         <div class="profit-summary" id="profit-summary">
-          <span>Kâr / zarar</span>
+          <span>Eldeki varlıkların kârı / zararı</span>
           <strong id="profit-total">—</strong>
           <small id="profit-note"></small>
+        </div>
+        <div class="profit-summary realized-summary" id="realized-summary" hidden>
+          <span>Satıştan gerçekleşen kâr / zarar</span>
+          <strong id="realized-total">—</strong>
+          <small id="realized-note"></small>
         </div>
         <section class="period-summary" id="period-summary" aria-labelledby="period-title" hidden>
           <div class="period-heading">
@@ -131,6 +136,11 @@
             <div><dt>Tahmini fiyat ve kur etkisi</dt><dd id="period-effect"></dd></div>
           </dl>
           <p class="period-note" id="period-note" role="status"></p>
+          <details class="period-assets">
+            <summary>Varlık bazında değişim</summary>
+            <dl class="period-values" id="period-assets"></dl>
+            <p class="period-note" id="period-assets-note"></p>
+          </details>
         </section>
         <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       </section>
@@ -150,6 +160,7 @@
           <p class="goal-amounts"><strong id="goal-current"></strong><span id="goal-target"></span></p>
           <progress id="goal-progress" max="1" value="0" aria-label="Hedefe ilerleme"></progress>
           <p id="goal-note" class="insight-note"></p>
+          <p id="goal-plan" class="insight-note"></p>
         </div>
       </section>
 
@@ -294,6 +305,11 @@
         </label>
         <p id="purchase-hint" class="field-note" role="status"></p>
       </div>
+      <details id="transaction-sale" class="sale-fields" hidden>
+        <summary>Satış bilgisi (isteğe bağlı)</summary>
+        <label class="field">Birim satış fiyatı (TL)<input id="transaction-sale-price" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="transaction-error"></label>
+        <label class="field">Toplam komisyon (TL)<input id="transaction-sale-fee" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="transaction-error"></label>
+      </details>
       <label id="note-field" class="field">Not <span class="optional">(isteğe bağlı)</span><input name="note" maxlength="140" placeholder="Örn. Aralık birikimi" autocomplete="off"></label>
       <p id="transaction-error" class="error" role="alert" hidden></p>
       <button id="save-transaction" type="submit" class="button primary full">Birikim ekle</button>
@@ -307,10 +323,15 @@
       <label class="field">Miktar
         <span class="amount-field"><input id="movement-amount" inputmode="decimal" maxlength="28" autocomplete="off" required aria-describedby="movement-error"><span id="movement-unit" aria-hidden="true"></span></span>
       </label>
+      <details id="movement-sale" class="sale-fields" hidden>
+        <summary>Satış bilgisi (isteğe bağlı)</summary>
+        <label class="field">Birim satış fiyatı (TL)<input id="movement-sale-price" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="movement-error"></label>
+        <label class="field">Toplam komisyon (TL)<input id="movement-sale-fee" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="movement-error"></label>
+      </details>
       <p id="movement-error" class="error" role="alert" hidden></p>
       <div class="movement-actions">
         <button id="show-movement-delete" type="button" class="quiet danger-text">İşlemi sil</button>
-        <button type="submit" class="button primary">Miktarı kaydet</button>
+        <button type="submit" class="button primary">Değişiklikleri kaydet</button>
       </div>
     </form>
     <form id="movement-delete-form" hidden>
@@ -330,6 +351,7 @@
         <label class="field">Hedef tutarı<span class="amount-field"><input id="goal-amount" inputmode="decimal" maxlength="24" placeholder="0,00" autocomplete="off" aria-describedby="goal-error" required><span id="goal-unit" aria-hidden="true">TL</span></span></label>
         <label class="field">Para birimi<select id="goal-currency"><option value="TRY">TL</option><option value="USD">USD</option></select></label>
       </div>
+      <label class="field date-field">Hedef tarihi <span class="optional">(isteğe bağlı)</span><input id="goal-date" type="date" max="9999-12-31" aria-describedby="goal-error"></label>
       <div id="goal-presets" class="money-presets" role="group" aria-label="Hedefe hızlı tutar ekle"></div>
       <p id="goal-error" class="error" role="alert" hidden></p>
       <div class="movement-actions">

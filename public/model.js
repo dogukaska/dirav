@@ -83,10 +83,11 @@ export function validDate(value) {
   return Number.isFinite(+time) && time.toISOString().slice(0, 10) === value;
 }
 
-export function costsFor(transactions) {
+export function costsFor(transactions, activity) {
   const positions = new Map();
-  for (const { code, units, mode, purchase } of transactions) {
+  for (const { id, code, units, mode, purchase, sale } of transactions) {
     const position = positions.get(code) ?? { units: 0, known: 0, cost: 0 };
+    let realized;
     if (mode === 'add') {
       const price = code === 'TRY' ? 1 : purchase?.price;
       position.units += units;
@@ -97,11 +98,17 @@ export function costsFor(transactions) {
     } else {
       const remaining = position.units - units;
       const share = remaining / position.units;
+      if (code !== 'TRY') {
+        realized = sale?.price && position.known === position.units
+          ? units / scaleFor(code) * sale.price - sale.fee - position.cost * (units / position.units)
+          : null;
+      }
       position.known = position.known === position.units ? remaining : position.known * share;
       position.cost *= share;
       position.units = remaining;
     }
     positions.set(code, position);
+    activity?.set(id, { balance: position.units, realized });
   }
   return positions;
 }
@@ -126,11 +133,11 @@ function parsePurchase(value) {
 
 const validId = id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
 
-export function changeMovement(current, original, units) {
+export function changeMovement(current, original, units, sale) {
   const index = current.transactions.findIndex(row => row.id === original.id);
   if (index === -1) throw new Error('İşlem artık kayıtlı değil.');
   const entry = current.transactions[index];
-  if (entry.units !== original.units || entry.unitsUpdatedAt !== original.unitsUpdatedAt) {
+  if (entry.units !== original.units || entry.unitsUpdatedAt !== original.unitsUpdatedAt || entry.sale?.updatedAt !== original.sale?.updatedAt) {
     throw new Error('İşlem başka bir sekmede değişti. Bu ekranı kapatıp tekrar aç.');
   }
 
@@ -139,9 +146,16 @@ export function changeMovement(current, original, units) {
     transactions.splice(index, 1);
   } else {
     if (!Number.isSafeInteger(units) || units < 1 || units > maxUnitsFor(entry.code)) throw new Error('Geçerli bir miktar gir.');
-    if (entry.units === units) return current;
-    const unitsUpdatedAt = Math.max(Date.now(), (entry.unitsUpdatedAt ?? 0) + 1);
-    transactions[index] = { ...entry, units, unitsUpdatedAt };
+    const next = { ...entry };
+    if (entry.units !== units) {
+      next.units = units;
+      next.unitsUpdatedAt = Math.max(Date.now(), (entry.unitsUpdatedAt ?? 0) + 1);
+    }
+    if (sale && (sale.price !== (entry.sale?.price ?? null) || sale.fee !== (entry.sale?.fee ?? 0))) {
+      next.sale = { ...sale, updatedAt: Math.max(Date.now(), (entry.sale?.updatedAt ?? 0) + 1) };
+    }
+    if (next.units === entry.units && next.sale === entry.sale) return current;
+    transactions[index] = next;
   }
   balancesFor(transactions, 'Bu değişiklik bir işlemin bakiyesini eksiye düşürüyor.');
   if (units === null) {
@@ -174,16 +188,25 @@ export function validateBackup(value) {
       if (mode !== 'add' || !purchase) throw invalid();
       transaction.purchase = purchase;
     }
+    if (row.sale !== undefined) {
+      const { price, fee, updatedAt } = row.sale ?? {};
+      if (mode !== 'subtract' || code === 'TRY'
+          || (price !== null && !(typeof price === 'number' && price > 0 && price <= 1_000_000_000))
+          || !(typeof fee === 'number' && fee >= 0 && fee <= 1_000_000_000) || (price === null && fee !== 0)
+          || !Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > 8_640_000_000_000_000) throw invalid();
+      transaction.sale = { price, fee, updatedAt };
+    }
     return transaction;
   });
   balancesFor(transactions);
   const data = { version: 1, watched: [...new Set(value.watched)], transactions };
   if (deleted.length) data.deleted = [...new Set(deleted)];
   if (value.goal !== undefined) {
-    const { currency, units, updatedAt } = value.goal ?? {};
+    const { currency, units, updatedAt, date } = value.goal ?? {};
     if (!['TRY', 'USD'].includes(currency) || !Number.isSafeInteger(units) || units < 0 || units > maxUnits || units % (scale / 100)
         || !Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > 8_640_000_000_000_000) throw invalid();
-    data.goal = { currency, units, updatedAt };
+    if (date !== undefined && !validDate(date)) throw invalid();
+    data.goal = { currency, units, updatedAt, ...(date ? { date } : {}) };
   }
   return data;
 }
@@ -210,6 +233,8 @@ export function mergeBackup(current, backup) {
     const purchase = (row.purchase?.updatedAt ?? -1) > (existing.purchase?.updatedAt ?? -1)
       ? row.purchase : existing.purchase;
     if (purchase) merged.purchase = purchase;
+    const sale = (row.sale?.updatedAt ?? -1) > (existing.sale?.updatedAt ?? -1) ? row.sale : existing.sale;
+    if (sale) merged.sale = sale;
     rows.set(row.id, merged);
   }
   const transactions = [...rows.values()].sort((a, b) => a.at - b.at);
@@ -218,7 +243,7 @@ export function mergeBackup(current, backup) {
   const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions };
   if (deleted.size) data.deleted = [...deleted];
   const [goal] = [current.goal, backup.goal].filter(Boolean).sort((a, b) =>
-    b.updatedAt - a.updatedAt || a.units - b.units || a.currency.localeCompare(b.currency));
+    b.updatedAt - a.updatedAt || a.units - b.units || a.currency.localeCompare(b.currency) || (a.date ?? '').localeCompare(b.date ?? ''));
   if (goal) data.goal = goal;
   return data;
 }
