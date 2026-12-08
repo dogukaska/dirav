@@ -1,0 +1,143 @@
+export const scale = 1_000_000;
+export const maxUnits = 1_000_000_000 * scale;
+export const defaultAssets = ['TRY', 'USD', 'EUR', 'GBP', 'GRA'];
+export const defaultMarket = ['USD', 'EUR', 'GBP', 'GRA'];
+
+const currencyNames = new Intl.DisplayNames(['tr'], { type: 'currency', fallback: 'none' });
+const currencies = [
+  'TRY', 'USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'JPY', 'CNY', 'SAR', 'AED', 'RUB',
+  'ALL', 'ARS', 'AZN', 'BAM', 'BHD', 'BRL', 'CLP', 'COP', 'CRC', 'CZK', 'DKK', 'DZD',
+  'EGP', 'GEL', 'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'ISK', 'JOD', 'KRW', 'KWD',
+  'KZT', 'LBP', 'LKR', 'LYD', 'MAD', 'MDL', 'MKD', 'MXN', 'MYR', 'NOK', 'NZD', 'OMR',
+  'PEN', 'PHP', 'PKR', 'PLN', 'QAR', 'RON', 'RSD', 'SEK', 'SGD', 'SYP', 'THB', 'TND',
+  'TWD', 'UAH', 'UYU', 'VND', 'ZAR',
+];
+const marks = { TRY: '₺', USD: '$', EUR: '€', GBP: '£', JPY: '¥', CNY: '¥' };
+const commonNames = { TRY: 'Türk lirası', USD: 'ABD doları', EUR: 'Euro', GBP: 'Sterlin' };
+const families = { TRY: 'lira', USD: 'usd', EUR: 'eur', GBP: 'gbp' };
+const metals = [
+  ['GRA', 'Gram altın', 'g'],
+  ['CEYREKALTIN', 'Çeyrek altın', 'adet'],
+  ['YARIMALTIN', 'Yarım altın', 'adet'],
+  ['TAMALTIN', 'Tam altın', 'adet'],
+  ['CUMHURIYETALTINI', 'Cumhuriyet altını', 'adet'],
+  ['ATAALTIN', 'Ata altın', 'adet'],
+  ['GREMSEALTIN', 'Gremse altın', 'adet'],
+  ['RESATALTIN', 'Reşat altın', 'adet'],
+  ['HAMITALTIN', 'Hamit altın', 'adet'],
+  ['BESLIALTIN', 'Beşli altın', 'adet'],
+  ['14AYARALTIN', '14 ayar altın', 'g'],
+  ['18AYARALTIN', '18 ayar altın', 'g'],
+  ['GUMUS', 'Gram gümüş', 'g'],
+];
+
+export const assets = new Map([
+  ...currencies.map(code => [code, {
+    code, name: commonNames[code] ?? currencyNames.of(code) ?? code,
+    mark: marks[code] ?? code.slice(0, 2), family: families[code] ?? 'currency', unit: code,
+  }]),
+  ...metals.map(([code, name, unit]) => [code, { code, name, unit, family: 'gold' }]),
+]);
+
+export function parseUnits(value) {
+  let text = value.trim().replace(/[\u00a0\u202f]/g, ' ');
+  if (/^\d{1,3}( \d{3})+(?:[.,]\d{1,6})?$/.test(text)) text = text.replaceAll(' ', '');
+  if (/^\d{1,3}(\.\d{3})+,\d{1,6}$/.test(text)) text = text.replaceAll('.', '');
+  if (/^\d{1,3}(\.\d{3}){2,}$/.test(text)) text = text.replaceAll('.', '');
+  const match = text.match(/^(\d+)(?:[.,](\d{1,6}))?$/);
+  if (!match) return null;
+  const units = Number(match[1]) * scale + Number((match[2] ?? '').padEnd(6, '0'));
+  return Number.isSafeInteger(units) && units > 0 && units <= maxUnits ? units : null;
+}
+
+export function newLedger() {
+  return { version: 1, watched: [...defaultAssets], transactions: [] };
+}
+
+export function balancesFor(transactions) {
+  const balances = new Map();
+  for (const { code, units, mode } of transactions) {
+    const balance = (balances.get(code) ?? 0) + (mode === 'add' ? units : -units);
+    if (balance < 0) throw new Error('Çıkarılacak miktar mevcut bakiyeyi aşıyor.');
+    if (balance > maxUnits) throw new Error('Bu varlığın bakiyesi en fazla 1 milyar olabilir.');
+    balances.set(code, balance);
+  }
+  return balances;
+}
+
+export function validateBackup(value) {
+  const invalid = () => new Error('Geçerli bir Dirav yedek dosyası seç.');
+  if (value?.version !== 1 || !Array.isArray(value.watched) || !Array.isArray(value.transactions)) throw invalid();
+  if (value.watched.some(code => !assets.has(code))) throw invalid();
+  const ids = new Set();
+  const transactions = value.transactions.map(row => {
+    const { id, code, units, mode, note, at } = row ?? {};
+    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || ids.has(id)
+        || !assets.has(code) || !Number.isSafeInteger(units) || units < 1 || units > maxUnits
+        || !['add', 'subtract'].includes(mode) || typeof note !== 'string' || note.length > 140
+        || !Number.isSafeInteger(at) || at < 0 || at > 8_640_000_000_000_000) throw invalid();
+    ids.add(id);
+    return { id, code, units, mode, note, at };
+  });
+  balancesFor(transactions);
+  return { version: 1, watched: [...new Set(value.watched)], transactions };
+}
+
+export function mergeBackup(current, backup) {
+  const rows = new Map(current.transactions.map(row => [row.id, row]));
+  for (const row of backup.transactions) {
+    const existing = rows.get(row.id);
+    if (existing && ['id', 'code', 'units', 'mode', 'note', 'at'].some(key => row[key] !== existing[key])) {
+      throw new Error('Yedekte mevcut bir işlemle çakışan kayıt var.');
+    }
+    if (!existing) rows.set(row.id, row);
+  }
+  const transactions = [...rows.values()].sort((a, b) => a.at - b.at);
+  const balances = balancesFor(transactions);
+  const active = [...balances].filter(([, balance]) => balance > 0).map(([code]) => code);
+  return { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions };
+}
+
+let database;
+function openDatabase() {
+  database ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open('dirav', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('ledger');
+    request.onsuccess = () => {
+      const connection = request.result;
+      connection.onversionchange = () => { connection.close(); database = undefined; };
+      resolve(connection);
+    };
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Dirav’ın diğer sekmelerini kapatıp tekrar dene.'));
+  }).catch(error => {
+    database = undefined;
+    throw error;
+  });
+  return database;
+}
+
+export async function ledger(update) {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('ledger', update ? 'readwrite' : 'readonly');
+    const store = transaction.objectStore('ledger');
+    const read = store.get('main');
+    let data;
+    let failure;
+
+    read.onsuccess = () => {
+      data = read.result ?? newLedger();
+      if (!update) return;
+      try {
+        data = update(data);
+        store.put(data, 'main');
+      } catch (error) {
+        failure = error;
+        transaction.abort();
+      }
+    };
+    transaction.oncomplete = () => resolve(data);
+    transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('Kayıt tamamlanamadı.'));
+  });
+}
