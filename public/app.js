@@ -39,6 +39,7 @@ const purchaseDate = select('purchase-date');
 const purchasePrice = select('purchase-price');
 const saveTransaction = select('save-transaction');
 const movementDialog = select('movement-edit');
+const assetDetail = select('asset-detail');
 const movementForm = select('movement-form');
 const movementDeleteForm = select('movement-delete-form');
 const movementAmount = select('movement-amount');
@@ -58,6 +59,7 @@ let costs = new Map();
 let activity = new Map();
 let editingPurchase = null;
 let editingMovement = null;
+let assetDetailCode;
 let savingMovement = false;
 let purchaseQuote;
 let priceRequest;
@@ -150,15 +152,14 @@ function renderHoldings() {
     const button = element('button', 'holding');
     button.type = 'button';
     button.dataset.holding = code;
-    button.setAttribute('aria-label', assets.get(code).name + ' için işlem yap');
-    const amount = element('span', 'quantity');
-    const numbers = element('span', 'holding-numbers');
+    button.setAttribute('aria-label', assets.get(code).name + ' ayrıntıları');
+    button.setAttribute('aria-haspopup', 'dialog');
     const value = element('span', 'holding-value');
-    numbers.append(value, element('small', 'holding-profit'));
-    amount.id = 'held-' + code;
-    numbers.id = 'value-' + code;
-    button.setAttribute('aria-describedby', amount.id + ' ' + numbers.id);
-    button.append(assetName(assets.get(code)), amount, numbers);
+    const amount = element('span');
+    value.append(amount, icon('chevron'));
+    amount.id = 'value-' + code;
+    button.setAttribute('aria-describedby', amount.id);
+    button.append(assetName(assets.get(code)), value);
     const item = element('li');
     item.append(button);
     return item;
@@ -172,6 +173,41 @@ function formatProfit(profit, cost) {
 
 function profitTone(profit) {
   return profit >= 0.005 ? 'gain' : profit <= -0.005 ? 'loss' : 'neutral';
+}
+
+function holdingGain(code, price, position) {
+  if (!price || !position?.cost) return;
+  return position.known / scaleFor(code) * price.buy - position.cost;
+}
+
+function holdingValue(code, units, price) {
+  return hiddenAmounts ? '••••' : !units ? money.format(0)
+    : price ? money.format(units / scaleFor(code) * price.buy) : '—';
+}
+
+function renderAssetDetail() {
+  const code = assetDetailCode;
+  if (!assetDetail.open || !code) return;
+  const asset = assets.get(code);
+  const units = balances.get(code) ?? 0;
+  const cost = costs.get(code);
+  const price = code === 'TRY' ? lira : market.prices.get(code);
+  const gain = holdingGain(code, price, cost);
+  setText('asset-detail-quantity', hiddenAmounts ? '••••' : quantity(code, units));
+  setText('asset-detail-value', holdingValue(code, units, price));
+  setText('asset-detail-cost', hiddenAmounts ? '••••' : cost?.known
+    ? priceFormat.format(cost.cost / (cost.known / scaleFor(code))) + '/' + asset.unit : '—');
+  setText('asset-detail-profit', hiddenAmounts ? '••••' : gain === undefined ? '—' : formatProfit(gain, cost.cost));
+  const notes = [];
+  if (units && !hiddenAmounts) {
+    if (!price) notes.push('Kur bilgisi eksik');
+    else if (!price.fresh) notes.push('Son alınan fiyatla hesaplandı');
+    if (!cost?.known) notes.push('Alış fiyatı eksik');
+    else if (units - cost.known > .001) notes.push('Alış maliyeti kısmi');
+  }
+  setText('asset-detail-note', notes.join(' · '));
+  assetDetail.querySelector('[data-asset-transaction="add"]').hidden = !defaultAssets.includes(code);
+  assetDetail.querySelector('[data-asset-transaction="subtract"]').disabled = !units;
 }
 
 function portfolioValue(currency) {
@@ -262,17 +298,15 @@ function renderAmounts(animateTotal = false) {
   let accountedCost = 0;
   let accountedGain = 0;
   let partial = false;
-  const perAsset = new Map();
   for (const [code, units] of balances) {
     if (!units) continue;
     const price = code === 'TRY' ? lira : market.prices.get(code);
     missing ||= !price;
 
     const position = costs.get(code);
-    if (price && position.cost > 0) {
-      const gain = position.known / scaleFor(code) * price.buy - position.cost;
+    const gain = holdingGain(code, price, position);
+    if (gain !== undefined) {
       const incomplete = units - position.known > 0.001;
-      perAsset.set(code, { gain, cost: position.cost, incomplete });
       accountedCost += position.cost;
       accountedGain += gain;
       partial ||= incomplete;
@@ -286,8 +320,12 @@ function renderAmounts(animateTotal = false) {
     : totalMissing ? `Kuru olan varlıkların ${currencyLabel} karşılığı`
     : stale ? `Son alınan alış fiyatlarıyla ${currencyLabel} karşılığı`
     : `Alış fiyatlarıyla ${currencyLabel} karşılığı`;
+  const status = select('total-status');
+  status.hidden = hiddenAmounts || !(totalMissing || stale || portfolio.positions.some(({ code }) => code !== totalCurrency));
+  status.dataset.state = totalMissing || stale ? 'warning' : 'current';
+  setText('total-status', totalMissing ? (total > 0 ? 'Kısmi toplam' : 'Kur eksik')
+    : stale ? 'Son alınan fiyatlarla' : 'Güncel');
   setText('valuation', caption);
-  select('valuation').hidden = !totalMissing && !stale;
   renderGoal(state.goal?.units && state.goal.currency !== totalCurrency ? portfolioValue(state.goal.currency) : portfolio);
   renderAllocation(portfolio);
 
@@ -318,18 +356,9 @@ function renderAmounts(animateTotal = false) {
     const code = row.dataset.holding;
     const units = balances.get(code) ?? 0;
     const price = code === 'TRY' ? lira : market.prices.get(code);
-    const value = row.querySelector('.holding-value');
-    row.querySelector('.quantity').textContent = hiddenAmounts ? '••••' : quantity(code, units);
-    value.textContent = hiddenAmounts ? '••••' : !units ? money.format(0)
-      : price ? money.format(units / scaleFor(code) * price.buy) : '—';
-    value.title = !hiddenAmounts && units && price && !price.fresh ? 'Son alınan fiyatla hesaplandı' : '';
-    const gain = perAsset.get(code);
-    const profit = row.querySelector('.holding-profit');
-    profit.hidden = !units || hiddenAmounts;
-    profit.textContent = gain ? formatProfit(gain.gain, gain.cost) + (gain.incomplete ? ' · Kısmi' : '')
-      : price ? 'Alış fiyatı eksik' : 'Kur eksik';
-    profit.dataset.tone = profitTone(gain?.gain ?? 0);
+    setText('value-' + code, holdingValue(code, units, price));
   }
+  renderAssetDetail();
 }
 
 function searchText(text) {
@@ -533,6 +562,7 @@ function switchScope(key) {
   ledgerLoad++;
   if (transactionDialog.open) transactionDialog.close();
   if (movementDialog.open) movementDialog.close();
+  if (assetDetail.open) assetDetail.close();
   if (goalDialog.open) goalDialog.close();
   if (settingsDialog.open) settingsDialog.close();
   expandedHistory.clear();
@@ -761,14 +791,23 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || (updating && button.closest('dialog') === transactionDialog)
       || (savingGoal && button.closest('dialog') === goalDialog)) return;
-  const { close, dialog, transaction, holding, mode: nextMode, purchase, editMovement } = button.dataset;
+  const { close, dialog, transaction, holding, assetTransaction, mode: nextMode, purchase, editMovement } = button.dataset;
   if (close !== undefined) button.closest('dialog').close();
   if (dialog === 'settings') {
     setText('settings-status', '');
     settingsDialog.showModal();
   }
   if (transaction) openTransaction(transaction);
-  if (holding) openTransaction(defaultAssets.includes(holding) ? 'add' : 'subtract', holding);
+  if (holding) {
+    assetDetailCode = holding;
+    setText('asset-detail-title', assets.get(holding).name);
+    assetDetail.showModal();
+    renderAssetDetail();
+  }
+  if (assetTransaction) {
+    assetDetail.close();
+    openTransaction(assetTransaction, assetDetailCode);
+  }
   if (nextMode) {
     purchasePrice.value = '';
     setMode(nextMode);

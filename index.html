@@ -107,7 +107,8 @@
         </div>
         <p id="total" class="total"><span id="total-readout" class="sr-only">₺0,00</span><span id="total-visual" aria-hidden="true">₺0<span class="total-decimals">,00</span></span></p>
         <div class="summary-valuation">
-          <p id="valuation" class="valuation" hidden>Alış fiyatlarıyla TL karşılığı</p>
+          <span id="total-status" class="total-status" hidden></span>
+          <p id="valuation" hidden>Alış fiyatlarıyla TL karşılığı</p>
           <div id="total-currency" class="currency-switch" role="group" aria-label="Toplam birikim para birimi">
             <button type="button" data-currency="TRY" aria-pressed="true">TL</button>
             <button type="button" data-currency="USD" aria-pressed="false">USD</button>
@@ -170,48 +171,12 @@
         </div>
       </section>
 
-      <section class="card panel allocation" aria-labelledby="allocation-title">
-        <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
-        <div id="allocation-layout" class="allocation-layout" hidden>
-          <div class="allocation-ring" aria-hidden="true">
-            <svg viewBox="0 0 100 100" focusable="false">
-              <circle class="allocation-track" cx="50" cy="50" r="41"/>
-              <g id="allocation-segments" transform="rotate(-90 50 50)"></g>
-            </svg>
-            <div class="allocation-center">
-              <span id="allocation-label">Toplam</span>
-              <strong id="allocation-amount"></strong>
-              <span id="allocation-share"></span>
-            </div>
-          </div>
-          <ul id="allocation-bars" class="rows allocation-legend" aria-label="Varlık payları"></ul>
-        </div>
-        <p id="allocation-note" class="insight-note">Birikim eklediğinde dağılım burada görünecek.</p>
-      </section>
-
       <section class="card panel assets" aria-labelledby="assets-title">
         <div class="panel-heading">
           <h2 id="assets-title">Varlıklarım</h2>
         </div>
-        <div class="asset-columns" aria-hidden="true"><span>Varlık</span><span>Miktar</span><span>TL değeri</span></div>
+        <div class="asset-columns" aria-hidden="true"><span>Varlık</span><span>TL değeri</span></div>
         <ul id="holdings" class="rows holdings" aria-label="Varlık bakiyeleri"></ul>
-      </section>
-
-      <section class="card panel market" aria-labelledby="market-title">
-        <div class="panel-heading">
-          <h2 id="market-title">Piyasa</h2>
-          <span id="market-badge" class="market-badge" data-state="pending"><i></i> Bağlanıyor</span>
-        </div>
-        <div class="market-table">
-          <table>
-            <thead><tr><th scope="col">Varlık</th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
-            <tbody id="market-rows"></tbody>
-          </table>
-        </div>
-        <div class="market-footer">
-          <p id="market-source" aria-live="polite">Fiyatlar yükleniyor…</p>
-          <button class="icon-button" type="button" id="refresh" aria-label="Kurları yenile" data-tooltip><svg class="icon"><use href="#i-refresh"/></svg></button>
-        </div>
       </section>
 
       <section class="card panel trend" aria-labelledby="trend-title">
@@ -228,8 +193,8 @@
         <div id="trend-details" hidden>
           <p class="trend-date"><time id="trend-date"></time> <span>TL</span></p>
           <dl class="trend-legend">
-            <div><dt>Piyasa değeri</dt><dd id="trend-value"></dd></div>
-            <div><dt>Net eklenen (tahmini)</dt><dd id="trend-net"></dd></div>
+            <div><dt><button type="button" data-trend-series="value" aria-pressed="true">Piyasa değeri</button></dt><dd id="trend-value"></dd></div>
+            <div><dt><button type="button" data-trend-series="net" aria-pressed="true">Net eklenen (tahmini)</button></dt><dd id="trend-net"></dd></div>
           </dl>
           <canvas id="trend-chart" role="img" aria-label="Piyasa değeri ve net eklenen tutarın TL cinsinden zaman grafiği"></canvas>
           <input id="trend-day" type="range" min="0" max="0" value="0" aria-label="Grafikte gösterilecek günü seç">
@@ -267,6 +232,42 @@
           </div>
         </div>
       </section>
+      <section class="card panel allocation" aria-labelledby="allocation-title">
+        <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
+        <div id="allocation-layout" class="allocation-layout" hidden>
+          <div class="allocation-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100" focusable="false">
+              <circle class="allocation-track" cx="50" cy="50" r="41"/>
+              <g id="allocation-segments" transform="rotate(-90 50 50)"></g>
+            </svg>
+            <div class="allocation-center">
+              <span id="allocation-label">Toplam</span>
+              <strong id="allocation-amount"></strong>
+              <span id="allocation-share"></span>
+            </div>
+          </div>
+          <ul id="allocation-bars" class="rows allocation-legend" aria-label="Varlık payları"></ul>
+        </div>
+        <p id="allocation-note" class="insight-note">Birikim eklediğinde dağılım burada görünecek.</p>
+      </section>
+
+      <section class="card panel market" aria-labelledby="market-title">
+        <div class="panel-heading">
+          <h2 id="market-title">Piyasa</h2>
+          <span id="market-badge" class="market-badge" data-state="pending"><i></i> Bağlanıyor</span>
+        </div>
+        <div class="market-table">
+          <table>
+            <thead><tr><th scope="col">Varlık</th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
+            <tbody id="market-rows"></tbody>
+          </table>
+        </div>
+        <div class="market-footer">
+          <p id="market-source" aria-live="polite">Fiyatlar yükleniyor…</p>
+          <button class="icon-button" type="button" id="refresh" aria-label="Kurları yenile" data-tooltip><svg class="icon"><use href="#i-refresh"/></svg></button>
+        </div>
+      </section>
+
     </div>
     <footer class="footer"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a></footer>
   </main>
@@ -322,6 +323,21 @@
       <p id="transaction-error" class="error" role="alert" hidden></p>
       <button id="save-transaction" type="submit" class="button primary full">Birikim ekle</button>
     </form>
+  </dialog>
+
+  <dialog id="asset-detail" aria-labelledby="asset-detail-title">
+    <div class="dialog-heading"><h2 id="asset-detail-title"></h2><button class="icon-button" data-close type="button" aria-label="Kapat" autofocus><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <dl class="asset-detail-values">
+      <div><dt>Miktar</dt><dd id="asset-detail-quantity"></dd></div>
+      <div><dt>Güncel değer</dt><dd id="asset-detail-value"></dd></div>
+      <div><dt>Ortalama alış fiyatı</dt><dd id="asset-detail-cost"></dd></div>
+      <div><dt>Eldeki varlığın kârı / zararı</dt><dd id="asset-detail-profit"></dd></div>
+    </dl>
+    <p class="insight-note" id="asset-detail-note"></p>
+    <div class="movement-actions">
+      <button class="button secondary" type="button" data-asset-transaction="subtract">Çıkar</button>
+      <button class="button primary" type="button" data-asset-transaction="add">Ekle</button>
+    </div>
   </dialog>
 
   <dialog id="movement-edit" aria-labelledby="movement-edit-title">

@@ -7,7 +7,7 @@ const axisNumber = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximum
 const shortDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const longDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' });
 
-function draw(canvas, points, selected) {
+function draw(canvas, points, selected, fields) {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas.getBoundingClientRect();
   if (!ctx || !width || !height) return;
@@ -16,7 +16,7 @@ function draw(canvas, points, selected) {
   canvas.height = Math.round(height * density);
   ctx.setTransform(density, 0, 0, density, 0, 0);
 
-  const numbers = points.flatMap(point => [point.value, point.net]).filter(value => value !== null);
+  const numbers = points.flatMap(point => fields.map(field => point[field])).filter(value => value !== null);
   const min = Math.min(0, ...numbers);
   const max = Math.max(min + 1, ...numbers);
   const top = 13, bottom = height - 26, left = 55, right = width - 7;
@@ -45,7 +45,7 @@ function draw(canvas, points, selected) {
   ctx.lineTo(x(selected), bottom);
   ctx.stroke();
 
-  for (const field of ['net', 'value']) {
+  for (const field of fields) {
     ctx.strokeStyle = ctx.fillStyle = colors.getPropertyValue(`--trend-${field}`).trim();
     ctx.lineWidth = 2;
     ctx.setLineDash(field === 'net' ? [5, 4] : []);
@@ -79,6 +79,9 @@ export function setupTrend(getLivePrice) {
   const details = select('trend-details');
   const slider = select('trend-day');
   const note = select('trend-note');
+  const switches = [...details.querySelectorAll('[data-trend-series]')];
+  const seriesNames = { value: 'Piyasa değeri', net: 'Tahmini net eklenen' };
+  let shownSeries = ['value', 'net'];
   const period = select('period-summary');
   const periodToggle = select('period-toggle');
   const periodBody = select('period-body');
@@ -125,12 +128,19 @@ export function setupTrend(getLivePrice) {
     const label = longDate.format(date);
     select('trend-date').textContent = label;
     select('trend-date').dateTime = dateAt(point.day);
-    const value = point.value === null ? '—' : lira.format(point.value);
-    const net = point.net === null ? '—' : lira.format(point.net);
-    select('trend-value').textContent = value;
-    select('trend-net').textContent = net;
-    slider.setAttribute('aria-valuetext', `${label}. Piyasa değeri ${value}. Tahmini net eklenen ${net}.`);
-    draw(canvas, points, selected);
+    for (const field of Object.keys(seriesNames)) {
+      const item = select('trend-' + field);
+      item.hidden = !shownSeries.includes(field);
+      item.textContent = point[field] === null ? '—' : lira.format(point[field]);
+    }
+    const labels = shownSeries.map(field => seriesNames[field] + ' ' + select('trend-' + field).textContent);
+    slider.setAttribute('aria-valuetext', [label, ...labels].join('. '));
+    canvas.hidden = slider.hidden = !shownSeries.length;
+    canvas.setAttribute('aria-label', shownSeries.map(field => seriesNames[field]).join(' ve ') + ' · TL zaman grafiği');
+    const missing = points.some(point => shownSeries.some(field => point[field] === null));
+    note.textContent = !shownSeries.length ? 'Grafikte göstermek için bir çizgi seç.'
+      : missing ? 'Fiyatı eksik günler veya hareketler grafikte boş kalır.' : '';
+    if (shownSeries.length) draw(canvas, points, selected, shownSeries);
   }
 
   function render() {
@@ -149,9 +159,6 @@ export function setupTrend(getLivePrice) {
     slider.max = points.length - 1;
     slider.value = selected;
     slider.disabled = points.length <= 1;
-    const missingValues = points.some(point => point.value === null);
-    const missingFlows = points.some(point => point.net === null);
-    note.textContent = missingValues || missingFlows ? 'Fiyatı eksik günler veya hareketler grafikte boş kalır.' : '';
     updateReadout();
   }
 
@@ -186,6 +193,13 @@ export function setupTrend(getLivePrice) {
     periodBody.hidden = !periodBody.hidden;
     periodToggle.setAttribute('aria-expanded', String(!periodBody.hidden));
   });
+  for (const button of switches) {
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+      shownSeries = switches.filter(item => item.getAttribute('aria-pressed') === 'true').map(item => item.dataset.trendSeries);
+      updateReadout();
+    });
+  }
   range.addEventListener('change', reload);
   slider.addEventListener('input', () => { selected = Number(slider.value); updateReadout(); });
   canvas.addEventListener('pointerdown', event => {
@@ -196,7 +210,7 @@ export function setupTrend(getLivePrice) {
     slider.value = selected;
     updateReadout();
   });
-  new ResizeObserver(() => { if (points.length && !details.hidden) draw(canvas, points, selected); }).observe(canvas);
+  new ResizeObserver(() => { if (points.length && !details.hidden) draw(canvas, points, selected, shownSeries); }).observe(canvas);
   window.addEventListener('dirav-themechange', updateReadout);
   window.addEventListener('online', reload);
 
