@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const source = new URL('public/', root);
 const assets = [
-  'style.css', 'app.js', 'model.js', 'market.js', 'quote-feed.js', 'logo.svg',
+  'style.css', 'app.js', 'model.js', 'market.js', 'quote-feed.js', 'purchase-prices.js', 'logo.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 const assetPaths = assets.map(path => './public/' + path);
@@ -12,7 +12,7 @@ const shellPaths = ['./', './index.html', './manifest.webmanifest', ...assetPath
 
 const html = (await readFile(new URL('index.html', source), 'utf8'))
   .replace('<html lang="tr">', '<html lang="tr" data-market="direct">')
-  .replace("connect-src 'self';", "connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com;")
+  .replace("connect-src 'self' ", "connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com ")
   .replace(/(["'])\.\/(logo\.svg|style\.css|app\.js)\1/g, '$1./public/$2$1')
   .replace('  <title>', [
     '  <link rel="manifest" href="./manifest.webmanifest">',

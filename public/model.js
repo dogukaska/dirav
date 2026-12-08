@@ -1,7 +1,7 @@
 export const scale = 1_000_000;
 export const maxUnits = 1_000_000_000 * scale;
-export const defaultAssets = ['TRY', 'USD', 'EUR', 'GBP', 'GRA'];
-export const defaultMarket = ['USD', 'EUR', 'GBP', 'GRA'];
+export const defaultAssets = ['GRA', 'USD', 'GUMUS', 'GBP', 'EUR'];
+export const defaultMarket = defaultAssets;
 
 const currencyNames = new Intl.DisplayNames(['tr'], { type: 'currency', fallback: 'none' });
 const currencies = [
@@ -39,11 +39,12 @@ export const assets = new Map([
   ...metals.map(([code, name, unit]) => [code, { code, name, unit, family: 'gold' }]),
 ]);
 
-export function parseUnits(value) {
+export function parseUnits(value, { groupThousands = false } = {}) {
   let text = value.trim().replace(/[\u00a0\u202f]/g, ' ');
   if (/^\d{1,3}( \d{3})+(?:[.,]\d{1,6})?$/.test(text)) text = text.replaceAll(' ', '');
   if (/^\d{1,3}(\.\d{3})+,\d{1,6}$/.test(text)) text = text.replaceAll('.', '');
-  if (/^\d{1,3}(\.\d{3}){2,}$/.test(text)) text = text.replaceAll('.', '');
+  if (/^\d{1,3}(\.\d{3}){2,}$/.test(text)
+      || (groupThousands && /^[1-9]\d{0,2}\.\d{3}$/.test(text))) text = text.replaceAll('.', '');
   const match = text.match(/^(\d+)(?:[.,](\d{1,6}))?$/);
   if (!match) return null;
   const units = Number(match[1]) * scale + Number((match[2] ?? '').padEnd(6, '0'));
@@ -65,6 +66,56 @@ export function balancesFor(transactions) {
   return balances;
 }
 
+const istanbulDate = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Istanbul',
+});
+export const dayInIstanbul = (time = Date.now()) => istanbulDate.format(time);
+
+export function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(+time) && time.toISOString().slice(0, 10) === value;
+}
+
+export function costsFor(transactions) {
+  const positions = new Map();
+  for (const { code, units, mode, purchase } of transactions) {
+    const position = positions.get(code) ?? { units: 0, known: 0, cost: 0 };
+    if (mode === 'add') {
+      const price = code === 'TRY' ? 1 : purchase?.price;
+      position.units += units;
+      if (price) {
+        position.known += units;
+        position.cost += units / scale * price;
+      }
+    } else {
+      const remaining = position.units - units;
+      const share = remaining / position.units;
+      position.known = position.known === position.units ? remaining : position.known * share;
+      position.cost *= share;
+      position.units = remaining;
+    }
+    positions.set(code, position);
+  }
+  return positions;
+}
+
+export const purchaseSources = {
+  manual: 'Girilen fiyat',
+  history: 'Frankfurter',
+  harem: 'Harem Altın',
+  truncgil: 'Truncgil Finans',
+};
+
+function parsePurchase(value) {
+  if (!value || !validDate(value.date) || !Number.isSafeInteger(value.updatedAt) || value.updatedAt < 0) return;
+  const { date, price, source, priceDate, updatedAt } = value;
+  if (price === null && source === null && priceDate === null) return { date, price, source, priceDate, updatedAt };
+  if (typeof price !== 'number' || !(price > 0 && price <= 1_000_000_000)
+      || !Object.hasOwn(purchaseSources, source) || !validDate(priceDate) || priceDate > date) return;
+  return { date, price, source, priceDate, updatedAt };
+}
+
 export function validateBackup(value) {
   const invalid = () => new Error('Geçerli bir Dirav yedek dosyası seç.');
   if (value?.version !== 1 || !Array.isArray(value.watched) || !Array.isArray(value.transactions)) throw invalid();
@@ -77,7 +128,13 @@ export function validateBackup(value) {
         || !['add', 'subtract'].includes(mode) || typeof note !== 'string' || note.length > 140
         || !Number.isSafeInteger(at) || at < 0 || at > 8_640_000_000_000_000) throw invalid();
     ids.add(id);
-    return { id, code, units, mode, note, at };
+    const transaction = { id, code, units, mode, note, at };
+    if (row.purchase !== undefined) {
+      const purchase = parsePurchase(row.purchase);
+      if (mode !== 'add' || !purchase) throw invalid();
+      transaction.purchase = purchase;
+    }
+    return transaction;
   });
   balancesFor(transactions);
   return { version: 1, watched: [...new Set(value.watched)], transactions };
@@ -90,7 +147,9 @@ export function mergeBackup(current, backup) {
     if (existing && ['id', 'code', 'units', 'mode', 'note', 'at'].some(key => row[key] !== existing[key])) {
       throw new Error('Yedekte mevcut bir işlemle çakışan kayıt var.');
     }
-    if (!existing) rows.set(row.id, row);
+    if (!existing || (row.purchase && row.purchase.updatedAt > (existing.purchase?.updatedAt ?? -1))) {
+      rows.set(row.id, row);
+    }
   }
   const transactions = [...rows.values()].sort((a, b) => a.at - b.at);
   const balances = balancesFor(transactions);

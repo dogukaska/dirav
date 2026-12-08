@@ -1,9 +1,16 @@
-import { assets, balancesFor, defaultMarket, ledger, mergeBackup, newLedger, parseUnits, scale, validateBackup } from './model.js';
+import {
+  assets, balancesFor, costsFor, dayInIstanbul, defaultAssets, defaultMarket,
+  ledger, mergeBackup, newLedger, parseUnits, purchaseSources, scale, validDate, validateBackup,
+} from './model.js';
+import { historicalQuote } from './purchase-prices.js';
 import { watchMarket } from './market.js';
 
 const select = id => document.getElementById(id);
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+const signedMoney = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', signDisplay: 'exceptZero' });
+const signedPercent = new Intl.NumberFormat('tr-TR', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 2 });
 const quantityFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
+const editablePrice = new Intl.NumberFormat('tr-TR', { useGrouping: false, maximumFractionDigits: 6 });
 const priceFormat = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
@@ -11,10 +18,16 @@ const transactionForm = select('transaction-form');
 const transactionDialog = select('transaction');
 const transactionAsset = select('transaction-asset');
 const amount = select('amount');
-const assetSearch = select('asset-search');
+const purchaseDate = select('purchase-date');
+const purchasePrice = select('purchase-price');
+const saveTransaction = select('save-transaction');
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dirav-ledger') : null;
 let state = newLedger();
 let balances = new Map();
+let costs = new Map();
+let editingPurchase = null;
+let purchaseQuote;
+let priceRequest;
 let market = { prices: new Map(), status: 'pending', sources: {} };
 let mode = 'add';
 let showHistory = false;
@@ -80,32 +93,44 @@ function quantity(code, units) {
 function renderHoldings() {
   const rows = select('holdings');
   const current = [...rows.querySelectorAll('[data-holding]')].map(row => row.dataset.holding);
-  if (current.length && current.join(',') === state.watched.join(',')) return;
-  const items = state.watched.map(code => {
+  const visible = [...new Set([...defaultAssets, ...[...balances].filter(([, units]) => units > 0).map(([code]) => code)])];
+  if (current.join(',') === visible.join(',')) return;
+  const items = visible.map(code => {
     const button = element('button', 'holding');
     button.type = 'button';
     button.dataset.holding = code;
     button.setAttribute('aria-label', assets.get(code).name + ' için işlem yap');
     const amount = element('span', 'quantity');
+    const numbers = element('span', 'holding-numbers');
     const value = element('span', 'holding-value');
+    numbers.append(value, element('small', 'holding-profit'));
     amount.id = 'held-' + code;
-    value.id = 'value-' + code;
-    button.setAttribute('aria-describedby', amount.id + ' ' + value.id);
-    button.append(assetName(assets.get(code)), amount, value);
+    numbers.id = 'value-' + code;
+    button.setAttribute('aria-describedby', amount.id + ' ' + numbers.id);
+    button.append(assetName(assets.get(code)), amount, numbers);
     const item = element('li');
     item.append(button);
     return item;
   });
   rows.replaceChildren(...items);
-  if (!items.length) {
-    rows.append(element('li', 'empty', 'Takip etmek istediğin varlığı ekle.'));
-  }
+}
+
+function formatProfit(profit, cost) {
+  return signedMoney.format(profit) + ' (' + signedPercent.format(profit / cost) + ')';
+}
+
+function profitTone(profit) {
+  return profit >= 0.005 ? 'gain' : profit <= -0.005 ? 'loss' : 'neutral';
 }
 
 function renderAmounts() {
   let total = 0;
   let missing = false;
   let stale = false;
+  let accountedCost = 0;
+  let accountedGain = 0;
+  let partial = false;
+  const perAsset = new Map();
   for (const [code, units] of balances) {
     if (!units) continue;
     const price = code === 'TRY' ? { buy: 1, fresh: true } : market.prices.get(code);
@@ -115,6 +140,16 @@ function renderAmounts() {
     } else {
       missing = true;
     }
+
+    const position = costs.get(code);
+    if (price && position.cost > 0) {
+      const gain = position.known / scale * price.buy - position.cost;
+      const incomplete = units - position.known > 0.001;
+      perAsset.set(code, { gain, cost: position.cost, incomplete });
+      accountedCost += position.cost;
+      accountedGain += gain;
+      partial ||= incomplete;
+    } else partial = true;
   }
 
   const totalNode = select('total');
@@ -137,6 +172,12 @@ function renderAmounts() {
     valuation.replaceChildren(element('span', '', 'TRY'), ' ' + caption);
   }
 
+  const profit = select('profit-total');
+  setText('profit-total', hiddenAmounts ? '••••' : accountedCost ? formatProfit(accountedGain, accountedCost) : '—');
+  profit.dataset.tone = hiddenAmounts ? 'neutral' : profitTone(accountedGain);
+  setText('profit-note', hiddenAmounts || !partial ? ''
+    : accountedCost ? 'Kısmi hesap' : missing ? 'Kur veya alış fiyatı eksik' : 'Alış fiyatı eksik');
+
   for (const row of select('holdings').querySelectorAll('[data-holding]')) {
     const code = row.dataset.holding;
     const units = balances.get(code) ?? 0;
@@ -146,6 +187,12 @@ function renderAmounts() {
     value.textContent = hiddenAmounts ? '••••' : !units ? money.format(0)
       : price ? money.format(units / scale * price.buy) : '—';
     value.title = !hiddenAmounts && units && price && !price.fresh ? 'Son alınan fiyatla hesaplandı' : '';
+    const gain = perAsset.get(code);
+    const profit = row.querySelector('.holding-profit');
+    profit.hidden = !units || hiddenAmounts;
+    profit.textContent = gain ? formatProfit(gain.gain, gain.cost) + (gain.incomplete ? ' · Kısmi' : '')
+      : price ? 'Alış fiyatı eksik' : 'Kur eksik';
+    profit.dataset.tone = profitTone(gain?.gain ?? 0);
   }
 }
 
@@ -168,6 +215,17 @@ function renderHistory() {
     meta.append(time);
     if (record.note && !hiddenAmounts) meta.append(' · ' + record.note);
     detail.append(element('strong', '', assets.get(record.code).name + (record.mode === 'add' ? ' eklendi' : ' çıkarıldı')), meta);
+    if (record.mode === 'add' && record.code !== 'TRY') {
+      const purchase = record.purchase;
+      const edit = element('button', 'edit-purchase', purchase ? 'Alış: ' + displayDate(purchase.date) : 'Alış bilgisi ekle');
+      edit.type = 'button';
+      edit.dataset.purchase = record.id;
+      if (purchase?.price && !hiddenAmounts) {
+        edit.append(' · ' + priceFormat.format(purchase.price) + '/' + assets.get(record.code).unit);
+        edit.title = purchaseSources[purchase.source];
+      }
+      detail.append(edit);
+    }
     const display = hiddenAmounts ? '••••' : (record.mode === 'add' ? '+' : '−') + quantity(record.code, record.units);
     row.append(movement, detail, element('span', 'history-amount', display));
     return row;
@@ -176,13 +234,13 @@ function renderHistory() {
 
 function renderMarket() {
   const { prices, status, sources } = market;
-  const ordered = new Set([...defaultMarket, ...state.watched.filter(code => code !== 'TRY')]);
+  const ordered = defaultMarket;
   const body = select('market-rows');
   if ([...body.children].map(row => row.dataset.code).join(',') !== [...ordered].join(',')) {
     body.replaceChildren(...[...ordered].map(code => {
       const row = element('tr');
       row.dataset.code = code;
-      const name = element('th', '', code.length === 3 && code !== 'GRA' ? code : assets.get(code).name);
+      const name = element('th', '', ['USD', 'EUR', 'GBP'].includes(code) ? code : assets.get(code).name);
       name.scope = 'row';
       row.append(name, element('td'), element('td'));
       return row;
@@ -232,12 +290,12 @@ function renderMarket() {
 function updateLedger(data) {
   state = data;
   balances = balancesFor(state.transactions);
+  costs = costsFor(state.transactions);
   renderHoldings();
   renderAmounts();
   renderHistory();
   renderMarket();
   if (transactionDialog.open) syncAvailable();
-  if (select('asset-list').open) renderCatalog();
 }
 
 async function changeLedger(update) {
@@ -263,56 +321,108 @@ function syncAvailable() {
   setText('available', 'Mevcut miktar: ' + held);
 }
 
-function setMode(nextMode) {
+function displayDate(date) {
+  return dateFormat.format(new Date(date + 'T12:00:00Z'));
+}
+
+function syncSubmit() {
+  saveTransaction.disabled = updating || Boolean(priceRequest && !purchasePrice.value.trim());
+}
+
+function setPurchaseQuote(quote) {
+  purchaseQuote = quote ? { ...quote, code: transactionAsset.value, date: purchaseDate.value } : undefined;
+  const estimated = quote && quote.source !== 'manual';
+  purchasePrice.placeholder = quote ? quantityFormat.format(quote.price) : 'Örn. 52,00';
+  setText('purchase-hint', quote
+    ? (estimated ? 'Referans fiyat: ' : 'Kayıtlı fiyat: ') + priceFormat.format(quote.price)
+      + ' · ' + displayDate(quote.priceDate) + ' · ' + purchaseSources[quote.source]
+    : 'Geçmiş fiyat bulunamadı. Kâr ve zararı görmek için birim alış fiyatını girebilirsin.');
+  syncSubmit();
+}
+
+function stopPurchaseRequest() {
+  const previous = priceRequest;
+  priceRequest = undefined;
+  previous?.abort();
+}
+
+function livePurchaseQuote(code, date) {
+  const price = market.prices.get(code);
+  if (date === dayInIstanbul() && price?.fresh && dayInIstanbul(price.time) === date) {
+    return { price: price.sell, source: price.source, priceDate: date };
+  }
+}
+
+async function refreshPurchaseQuote() {
+  stopPurchaseRequest();
+  purchaseQuote = undefined;
+  purchasePrice.placeholder = '';
+  setText('purchase-hint', '');
+  const date = purchaseDate.value;
+  const code = transactionAsset.value;
+  if (mode !== 'add' || !validDate(date) || date > dayInIstanbul() || !code) {
+    syncSubmit();
+    return;
+  }
+  const previous = editingPurchase?.purchase;
+  if (previous?.date === date && previous.price && previous.source !== 'manual') {
+    setPurchaseQuote(previous);
+    return;
+  }
+  const live = livePurchaseQuote(code, date);
+  if (live) {
+    setPurchaseQuote(live);
+    return;
+  }
+  const controller = priceRequest = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8_000);
+  setText('purchase-hint', 'Geçmiş fiyat aranıyor…');
+  syncSubmit();
+  let quote;
+  try { quote = await historicalQuote(code, date, controller.signal); } catch {}
+  clearTimeout(timeout);
+  if (priceRequest === controller) {
+    priceRequest = undefined;
+    setPurchaseQuote(quote);
+  }
+}
+
+function setMode(nextMode, preferred = transactionAsset.value) {
   mode = nextMode;
+  const held = [...balances].filter(([, units]) => units > 0).map(([code]) => code);
+  const options = editingPurchase ? [editingPurchase.code]
+    : mode === 'add' ? defaultAssets : held.length ? held : defaultAssets;
+  transactionAsset.replaceChildren(...options.map(code => new Option(assets.get(code).name, code)));
+  transactionAsset.value = options.includes(preferred) ? preferred : options[0];
+
   for (const button of transactionForm.querySelectorAll('[data-mode]')) {
     button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
   }
-  const name = mode === 'add' ? 'Birikim ekle' : 'Birikim çıkar';
-  setText('transaction-title', name);
-  setText('save-transaction', name);
+  const label = editingPurchase ? 'Alış bilgisini düzenle' : mode === 'add' ? 'Birikim ekle' : 'Birikim çıkar';
+  setText('transaction-title', label);
+  setText('save-transaction', editingPurchase ? 'Alış bilgisini kaydet' : label);
+  select('transaction-modes').hidden = Boolean(editingPurchase);
+  for (const id of ['amount-label', 'available', 'note-field']) select(id).hidden = Boolean(editingPurchase);
+  amount.disabled = Boolean(editingPurchase);
+  transactionAsset.disabled = Boolean(editingPurchase);
+  select('purchase-fields').hidden = mode !== 'add';
+  purchaseDate.disabled = mode !== 'add';
+  purchasePrice.disabled = mode !== 'add';
   warn('transaction-error', '');
-}
-
-function openTransaction(nextMode, code) {
-  transactionForm.reset();
-  const byName = (a, b) => assets.get(a).name.localeCompare(assets.get(b).name, 'tr');
-  const watched = new Set(state.watched);
-  const options = [...watched, ...[...assets.keys()].filter(key => !watched.has(key)).sort(byName)];
-  const held = options.filter(key => (balances.get(key) ?? 0) > 0);
-  transactionAsset.replaceChildren(...options.map(key => new Option(assets.get(key).name, key)));
-  transactionAsset.value = code ?? (nextMode === 'subtract' ? held[0] : undefined) ?? options[0];
-  setMode(nextMode);
   syncAvailable();
-  transactionDialog.showModal();
-  (code ? amount : transactionAsset).focus();
+  refreshPurchaseQuote();
 }
 
-function renderCatalog() {
-  const term = assetSearch.value.trim().toLocaleLowerCase('tr');
-  const rows = [...assets.values()].filter(asset => [asset.name, asset.code, asset.unit].some(value => (
-    value.toLocaleLowerCase('tr').includes(term) || value.toLowerCase().includes(term.toLowerCase())
-  )));
-  const catalog = select('catalog');
-  if (!rows.length) {
-    catalog.replaceChildren(element('li', 'empty', 'Aramana uygun varlık bulunamadı.'));
-    return;
-  }
-  const focused = catalog.contains(document.activeElement) ? document.activeElement.dataset.watch : null;
-  catalog.replaceChildren(...rows.map(asset => {
-    const item = element('li');
-    const button = element('button', 'catalog-button');
-    button.type = 'button';
-    button.dataset.watch = asset.code;
-    const watched = state.watched.includes(asset.code);
-    button.setAttribute('aria-pressed', String(watched));
-    button.setAttribute('aria-label', asset.name + ' takibi');
-    button.title = watched ? 'Takipten çıkar' : 'Takibe ekle';
-    button.append(assetName(asset), icon(watched ? 'check' : 'plus'));
-    item.append(button);
-    return item;
-  }));
-  if (focused) catalog.querySelector('[data-watch="' + focused + '"]')?.focus({ preventScroll: true });
+function openTransaction(nextMode, code, record = null) {
+  editingPurchase = record;
+  transactionForm.reset();
+  const today = dayInIstanbul();
+  purchaseDate.max = today;
+  purchaseDate.value = record?.purchase?.date ?? (record ? dayInIstanbul(record.at) : today);
+  purchasePrice.value = record?.purchase?.source === 'manual' ? editablePrice.format(record.purchase.price) : '';
+  setMode(nextMode, code);
+  transactionDialog.showModal();
+  (record ? purchaseDate : code ? amount : transactionAsset).focus();
 }
 
 function renderVisibility() {
@@ -324,73 +434,92 @@ function renderVisibility() {
   renderHistory();
 }
 
-document.addEventListener('click', async event => {
+document.addEventListener('click', event => {
   const button = event.target.closest('button');
-  if (!button) return;
-  const { close, dialog, transaction, holding, mode: nextMode, watch } = button.dataset;
+  if (!button || (updating && button.closest('dialog') === transactionDialog)) return;
+  const { close, dialog, transaction, holding, mode: nextMode, purchase } = button.dataset;
   if (close !== undefined) button.closest('dialog').close();
   if (dialog === 'settings') {
     setText('settings-status', '');
     select('settings').showModal();
   }
-  if (dialog === 'assets') {
-    assetSearch.value = '';
-    warn('catalog-error', '');
-    renderCatalog();
-    select('asset-list').showModal();
-    assetSearch.focus();
-  }
   if (transaction) openTransaction(transaction);
-  if (holding) openTransaction('add', holding);
+  if (holding) openTransaction(defaultAssets.includes(holding) ? 'add' : 'subtract', holding);
   if (nextMode) {
+    purchasePrice.value = '';
     setMode(nextMode);
-    syncAvailable();
   }
-  if (watch) {
-    warn('catalog-error', '');
-    try {
-      await changeLedger(current => {
-        const watched = new Set(current.watched);
-        if (watched.has(watch)) {
-          if (balancesFor(current.transactions).get(watch) > 0) {
-            throw new Error('Bakiyesi olan bir varlığı takipten çıkaramazsın.');
-          }
-          watched.delete(watch);
-        } else watched.add(watch);
-        return { ...current, watched: [...watched] };
-      });
-    } catch (error) {
-      warn('catalog-error', error.message || 'Takip listesi güncellenemedi.');
-    }
+  if (purchase) {
+    const record = state.transactions.find(row => row.id === purchase);
+    if (record?.mode === 'add') openTransaction('add', record.code, record);
   }
 });
 
+transactionDialog.addEventListener('close', stopPurchaseRequest);
+transactionDialog.addEventListener('cancel', event => { if (updating) event.preventDefault(); });
 transactionAsset.addEventListener('change', () => {
+  purchasePrice.value = '';
   syncAvailable();
+  refreshPurchaseQuote();
   warn('transaction-error', '');
 });
+purchaseDate.addEventListener('change', refreshPurchaseQuote);
+purchasePrice.addEventListener('input', syncSubmit);
 amount.addEventListener('input', () => warn('transaction-error', ''));
-assetSearch.addEventListener('input', renderCatalog);
 
 transactionForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (updating) return;
-  const units = parseUnits(amount.value);
+  if (saveTransaction.disabled) return;
+  const prior = editingPurchase;
+  const code = transactionAsset.value;
+  if (!assets.has(code)) return;
+  const units = prior?.units ?? parseUnits(amount.value);
   if (units === null) {
     warn('transaction-error', 'Geçerli bir miktar gir. Örn. 250,50 (en çok 6 ondalık basamak).');
     amount.focus();
     return;
   }
-  const code = transactionAsset.value;
-  if (!assets.has(code)) return;
+
+  const now = Date.now();
   const record = {
-    id: crypto.randomUUID(), code, units, mode,
-    note: transactionForm.elements.note.value.trim(), at: Date.now(),
+    id: prior?.id ?? crypto.randomUUID(), code, units, mode,
+    note: prior?.note ?? transactionForm.elements.note.value.trim(), at: prior?.at ?? now,
   };
+  if (mode === 'add') {
+    const date = purchaseDate.value;
+    if (!validDate(date) || date > dayInIstanbul()) {
+      warn('transaction-error', 'Geçerli bir alış tarihi gir.');
+      return;
+    }
+    const manual = purchasePrice.value.trim() ? parseUnits(purchasePrice.value, { groupThousands: true }) : undefined;
+    if (manual === null) {
+      warn('transaction-error', 'Geçerli bir birim alış fiyatı gir.');
+      purchasePrice.focus();
+      return;
+    }
+    const reference = purchaseQuote?.code === code && purchaseQuote.date === date ? purchaseQuote : {};
+    record.purchase = {
+      date,
+      price: manual ? manual / scale : reference.price ?? null,
+      source: manual ? 'manual' : reference.source ?? null,
+      priceDate: manual ? date : reference.priceDate ?? null,
+      updatedAt: now,
+    };
+  }
+
   updating = true;
-  select('save-transaction').disabled = true;
+  syncSubmit();
   try {
     await changeLedger(current => {
+      if (prior) {
+        const index = current.transactions.findIndex(row => row.id === prior.id);
+        if (index === -1) throw new Error('Alış kaydı bulunamadı.');
+        const previous = current.transactions[index];
+        const purchase = { ...record.purchase, updatedAt: Math.max(now, (previous.purchase?.updatedAt ?? -1) + 1) };
+        const transactions = [...current.transactions];
+        transactions[index] = { ...previous, purchase };
+        return { ...current, transactions };
+      }
       const previous = current.transactions.at(-1);
       const entry = { ...record, at: Math.max(record.at, previous?.at ?? 0) };
       const transactions = [...current.transactions, entry];
@@ -398,12 +527,12 @@ transactionForm.addEventListener('submit', async event => {
       return { ...current, transactions, watched: [...new Set([...current.watched, code])] };
     });
     transactionDialog.close();
-    say(record.mode === 'add' ? 'Birikim eklendi.' : 'Birikim çıkarıldı.');
+    say(prior ? 'Alış bilgisi güncellendi.' : record.mode === 'add' ? 'Birikim eklendi.' : 'Birikim çıkarıldı.');
   } catch (error) {
     warn('transaction-error', error.message || 'İşlem kaydedilemedi.');
   } finally {
     updating = false;
-    select('save-transaction').disabled = false;
+    syncSubmit();
   }
 });
 
@@ -457,7 +586,7 @@ channel?.addEventListener('message', loadLedger);
 window.addEventListener('pageshow', loadLedger);
 
 select('today').textContent = dateFormat.format(Date.now());
-select('today').dateTime = new Intl.DateTimeFormat('en-CA', { dateStyle: 'short', timeZone: 'Europe/Istanbul' }).format(Date.now());
+select('today').dateTime = dayInIstanbul();
 updateLedger(state);
 renderVisibility();
 loadLedger();
@@ -465,6 +594,13 @@ const refresh = watchMarket(snapshot => {
   market = snapshot;
   renderMarket();
   renderAmounts();
+  if (transactionDialog.open && mode === 'add' && !editingPurchase && (!purchaseQuote || purchaseQuote.source === 'history')) {
+    const live = livePurchaseQuote(transactionAsset.value, purchaseDate.value);
+    if (live) {
+      stopPurchaseRequest();
+      setPurchaseQuote(live);
+    }
+  }
 });
 select('refresh').addEventListener('click', async event => {
   const button = event.currentTarget;
