@@ -105,7 +105,6 @@ export function setupAccount({ onScope, onLocal }) {
     const controller = syncing = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20_000);
     queued = false;
-    find('account-sync-now').disabled = true;
     status('Kayıtlar eşitleniyor…');
     try {
       await syncLedger({ client, userId: id, key: accountKey(id), signal: controller.signal, onLocal: localSaved });
@@ -123,7 +122,6 @@ export function setupAccount({ onScope, onLocal }) {
       clearTimeout(timeout);
       if (syncing === controller) {
         syncing = undefined;
-        find('account-sync-now').disabled = false;
         if (queued) sync();
       }
     }
@@ -144,7 +142,6 @@ export function setupAccount({ onScope, onLocal }) {
       syncing = undefined;
       oldSync?.abort();
       queued = false;
-      find('account-sync-now').disabled = false;
       find('account-copy-local').hidden = true;
       find('storage-caption').textContent = user ? 'Kayıtlar bu cihazda. Eşitleme bekliyor.' : 'Kayıtların bu tarayıcıda saklanır';
       onScope(user ? accountKey(user.id) : guestKey);
@@ -275,7 +272,7 @@ export function setupAccount({ onScope, onLocal }) {
     } finally { button.disabled = false; }
   });
 
-  find('account-sync-now').addEventListener('click', () => requestSync());
+  find('reload-page').addEventListener('click', () => window.location.reload());
   window.addEventListener('online', () => requestSync());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSync(); });
   window.addEventListener('storage', () => {

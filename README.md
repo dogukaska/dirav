@@ -47,7 +47,7 @@ Döviz ve metal fiyatları Harem Altın’ın canlı akışından ve Truncgil Fi
 
 ## Hesap ve eşitleme
 
-Kullanıcı menüsünde Dijital Çakı e-postan ve parolanla giriş yapabilir veya üye olabilirsin. Aynı hesapla başka bir cihazdan giriş yaptığında birikimlerin ve hedefin eşitlenir. Kullanıcı menüsünden **Verileri yenile** ile eşitlemeyi başlatabilir, **Hesabı düzenle** ile profilini açabilirsin. **Yerel kayıtları hesaba kopyala** seçeneği bu tarayıcıdaki misafir kayıtlarını hesabına taşır.
+Kullanıcı menüsünde Dijital Çakı e-postan ve parolanla giriş yapabilir veya üye olabilirsin. Aynı hesapla başka bir cihazdan giriş yaptığında birikimlerin ve hedefin eşitlenir. Kullanıcı menüsündeki **Yenile** sayfayı yeniden yükler, **Hesabı düzenle** profilini açar. **Yerel kayıtları hesaba kopyala** seçeneği bu tarayıcıdaki misafir kayıtlarını hesabına taşır.
 
 Dirav’ı kendi Supabase projenle kuruyorsan istemci ayarlarını `public/cloud-config.js` dosyasında güncelle ve SQL dosyasını projenin SQL Editor ekranında çalıştır. Kurulum, her hesabın yalnızca kendi kayıtlarına erişebildiği tabloyu oluşturur. [Dirav SQL dosyası](supabase/migrations/20261208133000_dirav_ledgers.sql)
 
