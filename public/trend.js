@@ -1,7 +1,8 @@
 import { dayInIstanbul } from './model.js';
-import { dateAt, dayNumber, loadTrendRates, trendMovements, trendPoints } from './trend-data.js';
+import { dateAt, dayNumber, loadTrendRates, summarizeTrend, trendMovements, trendPoints } from './trend-data.js';
 
 const lira = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+const signedLira = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', signDisplay: 'exceptZero' });
 const axisNumber = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const longDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' });
@@ -78,6 +79,9 @@ export function setupTrend(getLivePrice) {
   const details = select('trend-details');
   const slider = select('trend-day');
   const note = select('trend-note');
+  const period = select('period-summary');
+  const periodNote = select('period-note');
+  const periodRange = select('period-range');
   let movements = [];
   let movementsKey = '';
   let masked = false;
@@ -87,6 +91,16 @@ export function setupTrend(getLivePrice) {
   let points = [];
   let selected;
   let lastDraw = 0;
+
+  function paintPeriod(summary, status) {
+    periodRange.textContent = range.selectedOptions[0].textContent + ' · TL';
+    for (const field of ['change', 'net', 'effect']) {
+      const value = summary?.[field];
+      select('period-' + field).textContent = masked ? '••••' : value == null ? '—' : signedLira.format(value);
+    }
+    periodNote.textContent = status;
+    period.hidden = !masked && !movements.length;
+  }
 
   function updateReadout() {
     const point = points[selected];
@@ -107,7 +121,12 @@ export function setupTrend(getLivePrice) {
     if (!rates || masked) return;
     lastDraw = Date.now();
     const last = selected === undefined || selected === points.length - 1;
-    points = trendPoints(movements, first, today, rates, getLivePrice);
+    const [opening, ...visible] = trendPoints(movements, first - 1, today, rates, getLivePrice);
+    points = visible;
+    const summary = summarizeTrend(opening, points);
+    const summaryStatus = summary.partial ? 'Net etki kısmi. Bazı hareketlerin fiyatı eksik.'
+      : Object.values(summary).includes(null) ? 'Bazı tutarlar için fiyat bilgisi eksik.' : '';
+    paintPeriod(summary, summaryStatus);
     selected = last ? points.length - 1 : Math.min(selected, points.length - 1);
     details.hidden = false;
     range.disabled = false;
@@ -133,6 +152,7 @@ export function setupTrend(getLivePrice) {
     const earliest = movements[0]?.day;
     const usable = Number.isFinite(earliest) && earliest <= today;
     range.disabled = masked || !usable;
+    paintPeriod(undefined, masked ? 'Tutarlar gizli.' : usable ? 'Geçmiş fiyatlar yükleniyor…' : 'Bu dönem için hareket bulunamadı.');
     if (range.disabled) {
       note.textContent = masked ? 'Tutarlar gizli.' : 'İlk işlemini eklediğinde grafik burada görünecek.';
       return;
@@ -140,7 +160,7 @@ export function setupTrend(getLivePrice) {
     first = Math.max(earliest, today - Number(range.value) + 1);
     note.textContent = 'Geçmiş fiyatlar yükleniyor…';
     const controller = request = new AbortController();
-    const loaded = await loadTrendRates(movements, first, today, controller.signal);
+    const loaded = await loadTrendRates(movements, first - 1, today, controller.signal);
     if (controller.signal.aborted) return;
     rates = loaded;
     render();

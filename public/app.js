@@ -24,6 +24,11 @@ const priceFormat = new Intl.NumberFormat('tr-TR', { style: 'currency', currency
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 const clockFormat = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+const monthFormat = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const historyAsset = select('history-asset');
+const historyMonth = select('history-month');
+const historyMode = select('history-mode');
+const historyQuery = select('history-query');
 const transactionForm = select('transaction-form');
 const transactionDialog = select('transaction');
 const transactionAsset = select('transaction-asset');
@@ -67,6 +72,7 @@ let totalCurrency = 'TRY';
 const paintAllocation = setupAllocation();
 const expandedHistory = new Set();
 let lastHistory = new Set();
+let historyRecords;
 let savingGoal = false;
 let csvPreview;
 let csvRead = 0;
@@ -323,12 +329,45 @@ function renderAmounts() {
   }
 }
 
+function searchText(text) {
+  return text.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i');
+}
+
 function renderHistory() {
   const all = state.transactions;
+  if (historyRecords !== all) {
+    historyRecords = all;
+    const codes = [...new Set(all.map(record => record.code))].sort((a, b) =>
+      assets.get(a).name.localeCompare(assets.get(b).name, 'tr'));
+    const months = [...new Set(all.map(record => dayInIstanbul(record.at).slice(0, 7)))].sort().reverse();
+    for (const [control, options] of [
+      [historyAsset, codes.map(code => new Option(assets.get(code).name, code))],
+      [historyMonth, months.map(month => new Option(monthFormat.format(new Date(month + '-01T00:00:00Z')), month))],
+    ]) {
+      const previous = control.value;
+      control.replaceChildren(control.options[0], ...options);
+      control.value = options.some(option => option.value === previous) ? previous : '';
+    }
+  }
+  const query = searchText(historyQuery.value.trim()).split(/\s+/).filter(Boolean);
+  const filtering = Boolean(query.length || historyAsset.value || historyMonth.value || historyMode.value);
   const toggle = select('history-toggle');
-  toggle.hidden = all.length <= 5;
+  toggle.hidden = filtering || all.length <= 5;
+  select('history-search').hidden = !all.length;
   select('history-empty').hidden = all.length > 0;
-  const rows = showHistory ? all.slice().reverse() : all.slice(-5).reverse();
+  const rows = filtering ? all.filter(record => {
+    const day = dayInIstanbul(record.at);
+    if ((historyAsset.value && record.code !== historyAsset.value)
+      || (historyMonth.value && !day.startsWith(historyMonth.value))
+      || (historyMode.value && record.mode !== historyMode.value)) return false;
+    const action = record.mode === 'add' ? 'eklendi ekleme' : 'çıkarıldı çıkarma';
+    const note = hiddenAmounts ? '' : record.note ?? '';
+    const text = searchText(`${assets.get(record.code).name} ${record.code} ${action} ${day} ${dateFormat.format(record.at)} ${note}`);
+    return query.every(word => text.includes(word));
+  }).reverse() : (showHistory ? all.slice() : all.slice(-5)).reverse();
+  select('history-reset').hidden = !filtering;
+  select('history-no-matches').hidden = !all.length || !filtering || Boolean(rows.length);
+  setText('history-matches', filtering ? `${rows.length} hareket` : '');
   const groups = new Map();
   const today = dayInIstanbul();
   const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
@@ -871,6 +910,14 @@ select('history-toggle').addEventListener('click', event => {
   showHistory = !showHistory;
   event.currentTarget.setAttribute('aria-expanded', String(showHistory));
   event.currentTarget.replaceChildren(showHistory ? 'Daha az göster ' : 'Tümünü gör ', icon('chevron'));
+  renderHistory();
+});
+
+historyQuery.addEventListener('input', renderHistory);
+for (const filter of [historyAsset, historyMonth, historyMode]) filter.addEventListener('change', renderHistory);
+select('history-reset').addEventListener('click', () => {
+  for (const field of [historyQuery, historyAsset, historyMonth, historyMode]) field.value = '';
+  historyQuery.focus();
   renderHistory();
 });
 

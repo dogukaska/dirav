@@ -132,13 +132,23 @@ export function trendPoints(movements, first, today, history, livePrice) {
   let next = 0;
   const valueAt = (code, day) => day === today ? livePrice(code) ?? history(code, day) : history(code, day);
   for (let day = first; day <= today; day++) {
+    let flow = 0;
+    let priced = 0;
+    let unpriced = 0;
     while (next < movements.length && movements[next].day <= day) {
       const { code, mode, units, price, day: eventDay } = movements[next++];
       const delta = mode === 'add' ? units : -units;
       holdings.set(code, (holdings.get(code) ?? 0) + delta);
       const unitPrice = price ?? history(code, eventDay) ?? (eventDay === today ? livePrice(code) : undefined);
-      if (unitPrice === undefined) netKnown = false;
-      else net += delta / scaleFor(code) * unitPrice;
+      if (unitPrice === undefined) {
+        netKnown = false;
+        unpriced++;
+      } else {
+        const amount = delta / scaleFor(code) * unitPrice;
+        net += amount;
+        flow += amount;
+        priced++;
+      }
     }
     let value = 0;
     for (const [code, units] of holdings) {
@@ -150,7 +160,26 @@ export function trendPoints(movements, first, today, history, livePrice) {
       }
       value += units / scaleFor(code) * rate;
     }
-    points.push({ day, value, net: netKnown ? net : null });
+    points.push({ day, value, net: netKnown ? net : null, flow, priced, unpriced });
   }
   return points;
+}
+
+export function summarizeTrend(opening, points) {
+  const closing = points.at(-1);
+  const change = opening.value === null || closing.value === null ? null : closing.value - opening.value;
+  let net = 0;
+  let priced = 0;
+  let unpriced = 0;
+  for (const point of points) {
+    net += point.flow;
+    priced += point.priced;
+    unpriced += point.unpriced;
+  }
+  return {
+    change,
+    net: unpriced && !priced ? null : net,
+    effect: change === null || unpriced ? null : change - net,
+    partial: Boolean(unpriced && priced),
+  };
 }

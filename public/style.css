@@ -402,6 +402,28 @@ dialog::backdrop { background: #13251c68; }
 .profit-summary small { font-size: .74rem; }
 .profit-summary [data-tone="gain"] { color: #caeaa8; background: #c0dd9920; }
 .profit-summary [data-tone="loss"] { color: #ffbfb1; background: #ffaba515; }
+.period-summary { margin-top: 12px; padding-top: 10px; border-top: 1px solid #ffffff26; }
+.period-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #d0e2d7; }
+.period-heading h3 { margin: 0; font-size: .83rem; font-weight: 690; }
+.period-heading > span:last-child { margin-inline-start: auto; font-size: .74rem; }
+.period-values { margin: 5px 0 0; }
+.period-values > div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: baseline; gap: 8px; padding-block: 4px; font-size: .78rem; overflow-wrap: anywhere; }
+.period-values dt, .period-note { color: #d0e2d7; }
+.period-values dd { margin: 0; text-align: end; font-weight: 680; font-variant-numeric: tabular-nums; }
+.period-note:not(:empty) { margin-top: 4px; font-size: .74rem; }
+.history-search { margin: 0 0 8px; }
+.history-search summary { width: fit-content; max-width: 100%; padding: 5px 0; cursor: pointer; color: var(--green); font-size: .83rem; font-weight: 680; }
+.history-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.history-filter-status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--muted); font-size: .77rem; }
+.history-filter-status:has(button:not([hidden])) { margin-top: 6px; }
+#history-no-matches { padding-bottom: 9px; }
+@media (max-width: 479px) {
+  .history-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; }
+  .history-fields .field:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 360px) {
+  .history-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .holding-numbers > * { display: block; }
 .holding-profit { margin-top: 3px; color: var(--muted); font-size: .74rem; line-height: 1.22; }
 .holding-profit[data-tone="gain"] { color: #246247; }

@@ -116,6 +116,20 @@
           <strong id="profit-total">—</strong>
           <small id="profit-note"></small>
         </div>
+        <section class="period-summary" id="period-summary" aria-labelledby="period-title" hidden>
+          <div class="period-heading">
+            <h3 id="period-title">Dönem özeti</h3>
+            <button class="icon-button reveal metric-help" type="button" aria-label="Dönem özeti nasıl hesaplanır?" aria-describedby="period-help" aria-expanded="false" data-tooltip-source="period-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+            <span id="period-help" hidden>Aralık, Birikim grafiği seçimine bağlıdır. Toplam değişim, dönem sonu ile dönem başındaki piyasa değerinin farkıdır. Net etki, eklemelerden tahmini çıkarma tutarlarını düşer. Kalan fark, fiyat ve kur etkisinin tahminidir.</span>
+            <span id="period-range"></span>
+          </div>
+          <dl class="period-values">
+            <div><dt>Toplam değişim</dt><dd id="period-change"></dd></div>
+            <div><dt>Ekleme ve çıkarmaların net etkisi</dt><dd id="period-net"></dd></div>
+            <div><dt>Tahmini fiyat ve kur etkisi</dt><dd id="period-effect"></dd></div>
+          </dl>
+          <p class="period-note" id="period-note" role="status"></p>
+        </section>
         <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       </section>
 
@@ -209,6 +223,23 @@
           <h2 id="history-title" tabindex="-1">Son hareketler</h2>
           <button type="button" class="quiet" id="history-toggle" aria-expanded="false" aria-controls="history-rows" hidden>Tümünü gör <svg class="icon"><use href="#i-chevron"/></svg></button>
         </div>
+        <details class="history-search" id="history-search" hidden>
+          <summary>Geçmişte ara ve filtrele</summary>
+          <div class="field">
+            <label for="history-query">Hareket ara</label>
+            <input type="search" id="history-query" placeholder="Örn. gram altın" autocomplete="off">
+          </div>
+          <div class="history-fields">
+            <div class="field"><label for="history-asset">Varlık</label><select id="history-asset"><option value="">Tüm varlıklar</option></select></div>
+            <div class="field"><label for="history-month">Kayıt ayı</label><select id="history-month"><option value="">Tüm aylar</option></select></div>
+            <div class="field"><label for="history-mode">İşlem türü</label><select id="history-mode"><option value="">Tüm işlemler</option><option value="add">Ekleme</option><option value="subtract">Çıkarma</option></select></div>
+          </div>
+          <div class="history-filter-status">
+            <p id="history-matches" role="status"></p>
+            <button class="quiet" type="button" id="history-reset" hidden>Filtreleri temizle</button>
+          </div>
+        </details>
+        <p id="history-no-matches" class="insight-note" hidden>Aramana uyan hareket yok.</p>
         <div id="history-rows" class="history-days"></div>
         <div id="history-empty" class="empty">
           <span class="empty-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
