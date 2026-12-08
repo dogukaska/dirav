@@ -1,6 +1,6 @@
 # dirav
 
-Dirav, Kürtçede “para”. Kişisel birikim defteri ve canlı döviz ve altın fiyatları tek ekranda.
+Kişisel birikim defteri ve canlı döviz ve altın fiyatları tek ekranda.
 
 ## Çalıştır
 
