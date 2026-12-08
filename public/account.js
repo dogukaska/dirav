@@ -186,7 +186,6 @@ export function setupAccount({ onScope, onLocal }) {
     if (!user || !client || syncing) return;
     if (!navigator.onLine) {
       status('Çevrimdışı. Kayıtlar bu cihazda saklanıyor.');
-      find('storage-caption').textContent = 'Kayıtlar bu cihazda. Eşitleme bekliyor.';
       return;
     }
     const id = user.id;
@@ -196,16 +195,14 @@ export function setupAccount({ onScope, onLocal }) {
     status('Kayıtlar eşitleniyor…');
     try {
       await syncLedger({ client, userId: id, key: accountKey(id), signal: controller.signal, onLocal: localSaved });
-      if (syncing === controller) {
-        status('Kayıtların hesaba eşitlendi.');
-        find('storage-caption').textContent = 'Kayıtlar bu cihazda ve hesabında saklanır';
+      if (syncing === controller && !queued) {
+        status('Kayıtlar hesabınla eşitlendi.');
       }
     } catch (error) {
       if (syncing !== controller) return;
       status(error instanceof CloudUnavailable || error instanceof CloudConflict
         ? error.message + ' Bu cihazdaki kayıtların korunuyor.'
         : 'Eşitleme tamamlanamadı. Bu cihazdaki kayıtların korunuyor.');
-      find('storage-caption').textContent = 'Kayıtlar bu cihazda. Eşitleme bekliyor.';
     } finally {
       clearTimeout(timeout);
       if (syncing === controller) {
@@ -217,7 +214,7 @@ export function setupAccount({ onScope, onLocal }) {
 
   function requestSync(key = user && accountKey(user.id), changed = false) {
     if (!user || key !== accountKey(user.id)) return;
-    if (changed) find('storage-caption').textContent = 'Kayıtlar bu cihazda. Eşitleme bekliyor.';
+    if (changed) status('Kayıtlar eşitleme bekliyor…');
     queued = true;
     sync();
   }
@@ -231,12 +228,11 @@ export function setupAccount({ onScope, onLocal }) {
       oldSync?.abort();
       queued = false;
       find('account-copy-local').hidden = true;
-      find('storage-caption').textContent = user ? 'Kayıtlar bu cihazda. Eşitleme bekliyor.' : 'Kayıtların bu tarayıcıda saklanır';
       onScope(user ? accountKey(user.id) : guestKey);
       if (user) {
         updateGuestOffer();
         requestSync();
-      } else status('');
+      } else status('Kayıtlar bu cihazda saklanır.');
     }
     renderSession();
     if (user && authDialog.open) {

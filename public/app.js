@@ -621,7 +621,6 @@ function openTransaction(nextMode, code, record = null) {
   purchasePrice.value = record?.purchase?.source === 'manual' ? editableNumber.format(record.purchase.price) : '';
   setMode(nextMode, code);
   transactionDialog.showModal();
-  (record ? purchaseDate : code ? amount : transactionAsset).focus();
 }
 
 function showDeleteConfirmation(show) {

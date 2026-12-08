@@ -56,7 +56,15 @@
           <button class="user-grip" type="button" aria-label="Menüyü kapat" data-close-user-menu></button>
           <div class="user-identity">
             <span class="user-avatar" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
-            <div><p id="account-display-name">Hesap</p><p id="account-email-address" class="user-email" hidden></p></div>
+            <div>
+              <p id="account-display-name">Hesap</p>
+              <p id="account-email-address" class="user-email" hidden></p>
+              <div class="user-sync">
+                <span id="account-status" role="status">Kayıtlar bu cihazda saklanır.</span>
+                <button type="button" class="sync-help" aria-label="Kayıtların nerede saklandığı" aria-describedby="sync-help-text" aria-expanded="false" data-tooltip-source="sync-help-text">?</button>
+                <span id="sync-help-text" hidden>Oturum açtığında hesap kayıtların eşitlenir. Çevrimdışı değişiklikler bağlantı geldiğinde hesaba aktarılır. Misafir kayıtlarını menüden hesabına kopyalayabilirsin.</span>
+              </div>
+            </div>
           </div>
           <div id="account-panel" hidden>
             <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
@@ -79,7 +87,6 @@
           <div id="account-exit" class="user-exit" hidden>
             <button id="account-sign-out" class="user-action user-sign-out" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sign-out"/></svg><span id="account-sign-out-label">Çıkış yap</span></button>
           </div>
-          <p id="account-status" class="user-status" role="status"></p>
         </dialog>
       </div>
     </div>
@@ -211,11 +218,11 @@
         </div>
       </section>
     </div>
-    <footer class="footer"><span><svg class="icon"><use href="#i-lock"/></svg> <span id="storage-caption">Kayıtların bu tarayıcıda saklanır</span></span></footer>
+    <footer class="footer"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
-    <div class="dialog-heading"><h2 id="transaction-title">Birikim ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading"><h2 id="transaction-title" tabindex="-1" autofocus>Birikim ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="transaction-form">
       <div class="segmented" id="transaction-modes" aria-label="İşlem türü">
         <button type="button" data-mode="add" aria-pressed="true"><svg class="icon"><use href="#i-plus"/></svg> Ekle</button>
