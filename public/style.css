@@ -253,3 +253,15 @@ dialog::backdrop { background: #13251c68; }
 @media (max-width: 305px) {
   .purchase-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.history-edit { width: 34px; height: 34px; }
+.history-edit .icon { width: 16px; height: 16px; }
+.movement-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.danger-text { color: #a12d26; }
+.danger-text:hover { background: #fcf0ed; }
+.button.danger { color: var(--white); background: #a12d26; }
+.button.danger:hover { background: #87231e; }
+@media (max-width: 360px) {
+  .history-row { gap: 7px; }
+  .history-row .movement { width: 28px; height: 28px; }
+}

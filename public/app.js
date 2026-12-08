@@ -1,5 +1,5 @@
 import {
-  assets, balancesFor, costsFor, dayInIstanbul, defaultAssets, defaultMarket,
+  assets, balancesFor, changeMovement, costsFor, dayInIstanbul, defaultAssets, defaultMarket,
   ledger, mergeBackup, newLedger, parseUnits, purchaseSources, scale, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
@@ -10,7 +10,7 @@ const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY
 const signedMoney = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', signDisplay: 'exceptZero' });
 const signedPercent = new Intl.NumberFormat('tr-TR', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 2 });
 const quantityFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
-const editablePrice = new Intl.NumberFormat('tr-TR', { useGrouping: false, maximumFractionDigits: 6 });
+const editableNumber = new Intl.NumberFormat('tr-TR', { useGrouping: false, maximumFractionDigits: 6 });
 const priceFormat = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
@@ -21,11 +21,17 @@ const amount = select('amount');
 const purchaseDate = select('purchase-date');
 const purchasePrice = select('purchase-price');
 const saveTransaction = select('save-transaction');
+const movementDialog = select('movement-edit');
+const movementForm = select('movement-form');
+const movementDeleteForm = select('movement-delete-form');
+const movementAmount = select('movement-amount');
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dirav-ledger') : null;
 let state = newLedger();
 let balances = new Map();
 let costs = new Map();
 let editingPurchase = null;
+let editingMovement = null;
+let savingMovement = false;
 let purchaseQuote;
 let priceRequest;
 let market = { prices: new Map(), status: 'pending', sources: {} };
@@ -224,7 +230,13 @@ function renderHistory() {
       detail.append(edit);
     }
     const display = hiddenAmounts ? '••••' : (record.mode === 'add' ? '+' : '−') + quantity(record.code, record.units);
-    row.append(movement, detail, element('span', 'history-amount', display));
+    const edit = element('button', 'icon-button history-edit');
+    edit.type = 'button';
+    edit.dataset.editMovement = record.id;
+    edit.setAttribute('aria-label', assets.get(record.code).name + ' işlemini düzenle');
+    edit.title = 'İşlemi düzenle';
+    edit.append(icon('pencil'));
+    row.append(movement, detail, element('span', 'history-amount', display), edit);
     return row;
   }));
 }
@@ -416,10 +428,51 @@ function openTransaction(nextMode, code, record = null) {
   const today = dayInIstanbul();
   purchaseDate.max = today;
   purchaseDate.value = record?.purchase?.date ?? (record ? dayInIstanbul(record.at) : today);
-  purchasePrice.value = record?.purchase?.source === 'manual' ? editablePrice.format(record.purchase.price) : '';
+  purchasePrice.value = record?.purchase?.source === 'manual' ? editableNumber.format(record.purchase.price) : '';
   setMode(nextMode, code);
   transactionDialog.showModal();
   (record ? purchaseDate : code ? amount : transactionAsset).focus();
+}
+
+function showDeleteConfirmation(show) {
+  movementForm.hidden = show;
+  movementDeleteForm.hidden = !show;
+  setText('movement-edit-title', show ? 'İşlemi sil' : 'İşlemi düzenle');
+  warn('movement-error', '');
+  warn('movement-delete-error', '');
+  if (movementDialog.open) select(show ? 'cancel-movement-delete' : 'show-movement-delete').focus();
+}
+
+function openMovement(record) {
+  editingMovement = record;
+  const asset = assets.get(record.code);
+  setText('movement-description', [asset.name, record.mode === 'add' ? 'Ekleme' : 'Çıkarma', timeFormat.format(record.at)].join(' · '));
+  setText('movement-unit', asset.unit);
+  movementAmount.value = editableNumber.format(record.units / scale);
+  showDeleteConfirmation(false);
+  movementDialog.showModal();
+  movementAmount.focus();
+  movementAmount.select();
+}
+
+async function saveMovement(units, errorId) {
+  if (savingMovement || !editingMovement) return;
+  const original = editingMovement;
+  const actions = movementDialog.querySelectorAll('button');
+  savingMovement = true;
+  for (const button of actions) button.disabled = true;
+  try {
+    await changeLedger(current => changeMovement(current, original, units));
+    movementDialog.close();
+    const target = document.querySelector('[data-edit-movement="' + original.id + '"]') ?? select('history-title');
+    target.focus({ preventScroll: true });
+    say(units === null ? 'İşlem silindi.' : 'Miktar güncellendi.');
+  } catch (error) {
+    warn(errorId, error.message || 'İşlem kaydedilemedi.');
+  } finally {
+    savingMovement = false;
+    for (const button of actions) button.disabled = false;
+  }
 }
 
 function renderVisibility() {
@@ -434,7 +487,7 @@ function renderVisibility() {
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || (updating && button.closest('dialog') === transactionDialog)) return;
-  const { close, dialog, transaction, holding, mode: nextMode, purchase } = button.dataset;
+  const { close, dialog, transaction, holding, mode: nextMode, purchase, editMovement } = button.dataset;
   if (close !== undefined) button.closest('dialog').close();
   if (dialog === 'settings') {
     setText('settings-status', '');
@@ -446,10 +499,40 @@ document.addEventListener('click', event => {
     purchasePrice.value = '';
     setMode(nextMode);
   }
+  if (editMovement) {
+    const record = state.transactions.find(row => row.id === editMovement);
+    if (record) openMovement(record);
+  }
   if (purchase) {
     const record = state.transactions.find(row => row.id === purchase);
     if (record?.mode === 'add') openTransaction('add', record.code, record);
   }
+});
+
+select('show-movement-delete').addEventListener('click', () => showDeleteConfirmation(true));
+select('cancel-movement-delete').addEventListener('click', () => showDeleteConfirmation(false));
+movementAmount.addEventListener('input', () => warn('movement-error', ''));
+movementDialog.addEventListener('close', () => { editingMovement = null; });
+movementDialog.addEventListener('cancel', event => {
+  if (savingMovement) event.preventDefault();
+  else if (!movementDeleteForm.hidden) {
+    event.preventDefault();
+    showDeleteConfirmation(false);
+  }
+});
+movementForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const units = parseUnits(movementAmount.value);
+  if (units === null) {
+    warn('movement-error', 'Geçerli bir miktar gir. Örn. 250,50 (en çok 6 ondalık basamak).');
+    movementAmount.focus();
+    return;
+  }
+  saveMovement(units, 'movement-error');
+});
+movementDeleteForm.addEventListener('submit', event => {
+  event.preventDefault();
+  saveMovement(null, 'movement-delete-error');
 });
 
 transactionDialog.addEventListener('close', stopPurchaseRequest);
@@ -573,7 +656,7 @@ select('backup-file').addEventListener('change', async event => {
     catch { throw new Error('Geçerli bir Dirav yedek dosyası seç.'); }
     const backup = validateBackup(content);
     await changeLedger(current => mergeBackup(current, backup));
-    setText('settings-status', 'Yedek birleştirildi. Tekrarlanan kayıtlar atlandı.');
+    setText('settings-status', 'Yedek birleştirildi.');
   } catch (error) {
     setText('settings-status', error.message || 'Yedek içe aktarılamadı.');
   }

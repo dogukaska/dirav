@@ -55,11 +55,11 @@ export function newLedger() {
   return { version: 1, watched: [...defaultAssets], transactions: [] };
 }
 
-export function balancesFor(transactions) {
+export function balancesFor(transactions, negativeMessage = 'Çıkarılacak miktar mevcut bakiyeyi aşıyor.') {
   const balances = new Map();
   for (const { code, units, mode } of transactions) {
     const balance = (balances.get(code) ?? 0) + (mode === 'add' ? units : -units);
-    if (balance < 0) throw new Error('Çıkarılacak miktar mevcut bakiyeyi aşıyor.');
+    if (balance < 0) throw new Error(negativeMessage);
     if (balance > maxUnits) throw new Error('Bu varlığın bakiyesi en fazla 1 milyar olabilir.');
     balances.set(code, balance);
   }
@@ -116,19 +116,51 @@ function parsePurchase(value) {
   return { date, price, source, priceDate, updatedAt };
 }
 
+const validId = id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
+
+export function changeMovement(current, original, units) {
+  const index = current.transactions.findIndex(row => row.id === original.id);
+  if (index === -1) throw new Error('İşlem artık kayıtlı değil.');
+  const entry = current.transactions[index];
+  if (entry.units !== original.units || entry.unitsUpdatedAt !== original.unitsUpdatedAt) {
+    throw new Error('İşlem başka bir sekmede değişti. Bu ekranı kapatıp tekrar aç.');
+  }
+
+  const transactions = [...current.transactions];
+  if (units === null) {
+    transactions.splice(index, 1);
+  } else {
+    if (!Number.isSafeInteger(units) || units < 1 || units > maxUnits) throw new Error('Geçerli bir miktar gir.');
+    if (entry.units === units) return current;
+    const unitsUpdatedAt = Math.max(Date.now(), (entry.unitsUpdatedAt ?? 0) + 1);
+    transactions[index] = { ...entry, units, unitsUpdatedAt };
+  }
+  balancesFor(transactions, 'Bu değişiklik bir işlemin bakiyesini eksiye düşürüyor.');
+  if (units === null) {
+    return { ...current, transactions, deleted: [...(current.deleted ?? []), entry.id] };
+  }
+  return { ...current, transactions };
+}
+
 export function validateBackup(value) {
   const invalid = () => new Error('Geçerli bir Dirav yedek dosyası seç.');
   if (value?.version !== 1 || !Array.isArray(value.watched) || !Array.isArray(value.transactions)) throw invalid();
   if (value.watched.some(code => !assets.has(code))) throw invalid();
-  const ids = new Set();
+  const deleted = value.deleted === undefined ? [] : value.deleted;
+  if (!Array.isArray(deleted) || deleted.some(id => !validId(id))) throw invalid();
+  const ids = new Set(deleted);
   const transactions = value.transactions.map(row => {
     const { id, code, units, mode, note, at } = row ?? {};
-    if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || ids.has(id)
+    if (!validId(id) || ids.has(id)
         || !assets.has(code) || !Number.isSafeInteger(units) || units < 1 || units > maxUnits
         || !['add', 'subtract'].includes(mode) || typeof note !== 'string' || note.length > 140
         || !Number.isSafeInteger(at) || at < 0 || at > 8_640_000_000_000_000) throw invalid();
     ids.add(id);
     const transaction = { id, code, units, mode, note, at };
+    if (row.unitsUpdatedAt !== undefined) {
+      if (!Number.isSafeInteger(row.unitsUpdatedAt) || row.unitsUpdatedAt < 0 || row.unitsUpdatedAt > 8_640_000_000_000_000) throw invalid();
+      transaction.unitsUpdatedAt = row.unitsUpdatedAt;
+    }
     if (row.purchase !== undefined) {
       const purchase = parsePurchase(row.purchase);
       if (mode !== 'add' || !purchase) throw invalid();
@@ -137,24 +169,41 @@ export function validateBackup(value) {
     return transaction;
   });
   balancesFor(transactions);
-  return { version: 1, watched: [...new Set(value.watched)], transactions };
+  const data = { version: 1, watched: [...new Set(value.watched)], transactions };
+  if (deleted.length) data.deleted = [...new Set(deleted)];
+  return data;
 }
 
 export function mergeBackup(current, backup) {
-  const rows = new Map(current.transactions.map(row => [row.id, row]));
+  const deleted = new Set([...(current.deleted ?? []), ...(backup.deleted ?? [])]);
+  const rows = new Map(current.transactions.filter(row => !deleted.has(row.id)).map(row => [row.id, row]));
   for (const row of backup.transactions) {
+    if (deleted.has(row.id)) continue;
     const existing = rows.get(row.id);
-    if (existing && ['id', 'code', 'units', 'mode', 'note', 'at'].some(key => row[key] !== existing[key])) {
+    if (!existing) {
+      rows.set(row.id, row);
+      continue;
+    }
+
+    const incomingRevision = row.unitsUpdatedAt ?? -1;
+    const existingRevision = existing.unitsUpdatedAt ?? -1;
+    if (['code', 'mode', 'note', 'at'].some(key => row[key] !== existing[key])
+        || (incomingRevision === existingRevision && row.units !== existing.units)) {
       throw new Error('Yedekte mevcut bir işlemle çakışan kayıt var.');
     }
-    if (!existing || (row.purchase && row.purchase.updatedAt > (existing.purchase?.updatedAt ?? -1))) {
-      rows.set(row.id, row);
-    }
+
+    const merged = { ...(incomingRevision > existingRevision ? row : existing) };
+    const purchase = (row.purchase?.updatedAt ?? -1) > (existing.purchase?.updatedAt ?? -1)
+      ? row.purchase : existing.purchase;
+    if (purchase) merged.purchase = purchase;
+    rows.set(row.id, merged);
   }
   const transactions = [...rows.values()].sort((a, b) => a.at - b.at);
-  const balances = balancesFor(transactions);
+  const balances = balancesFor(transactions, 'Yedek birleştirilirse bir işlemin bakiyesi eksiye düşüyor.');
   const active = [...balances].filter(([, balance]) => balance > 0).map(([code]) => code);
-  return { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions };
+  const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions };
+  if (deleted.size) data.deleted = [...deleted];
+  return data;
 }
 
 let database;

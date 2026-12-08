@@ -14,6 +14,7 @@
 </head>
 <body>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m14 6 4 4M5 19l4.5-1 9-9a2.8 2.8 0 0 0-4-4l-9 9L5 19Z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></symbol>
@@ -97,7 +98,7 @@
 
       <section class="card panel history" aria-labelledby="history-title">
         <div class="panel-heading">
-          <h2 id="history-title">Son hareketler</h2>
+          <h2 id="history-title" tabindex="-1">Son hareketler</h2>
           <button type="button" class="quiet" id="history-toggle" aria-expanded="false" aria-controls="history-rows" hidden>Tümünü gör <svg class="icon"><use href="#i-chevron"/></svg></button>
         </div>
         <ul id="history-rows" class="rows"></ul>
@@ -143,6 +144,29 @@
       <label id="note-field" class="field">Not <span class="optional">(isteğe bağlı)</span><input name="note" maxlength="140" placeholder="Örn. Aralık birikimi" autocomplete="off"></label>
       <p id="transaction-error" class="error" role="alert" hidden></p>
       <button id="save-transaction" type="submit" class="button primary full">Birikim ekle</button>
+    </form>
+  </dialog>
+
+  <dialog id="movement-edit" aria-labelledby="movement-edit-title">
+    <div class="dialog-heading"><h2 id="movement-edit-title">İşlemi düzenle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <p id="movement-description" class="dialog-copy"></p>
+    <form id="movement-form">
+      <label class="field">Miktar
+        <span class="amount-field"><input id="movement-amount" inputmode="decimal" maxlength="22" autocomplete="off" required aria-describedby="movement-error"><span id="movement-unit" aria-hidden="true"></span></span>
+      </label>
+      <p id="movement-error" class="error" role="alert" hidden></p>
+      <div class="movement-actions">
+        <button id="show-movement-delete" type="button" class="quiet danger-text">İşlemi sil</button>
+        <button type="submit" class="button primary">Miktarı kaydet</button>
+      </div>
+    </form>
+    <form id="movement-delete-form" hidden>
+      <p class="field-note">İşlem silindiğinde bakiye ve kâr/zarar yeniden hesaplanır.</p>
+      <p id="movement-delete-error" class="error" role="alert" hidden></p>
+      <div class="movement-actions">
+        <button id="cancel-movement-delete" type="button" class="button secondary">Vazgeç</button>
+        <button type="submit" class="button danger">İşlemi sil</button>
+      </div>
     </form>
   </dialog>
 
