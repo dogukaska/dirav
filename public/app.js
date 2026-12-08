@@ -110,7 +110,6 @@ function icon(name) {
 function assetName(asset) {
   const row = element('span', 'asset-name');
   const mark = element('span', 'asset-mark', asset.mark);
-  mark.dataset.family = asset.family;
   mark.setAttribute('aria-hidden', 'true');
   if (!asset.mark) mark.append(icon('metal'));
   row.append(mark, element('strong', '', asset.name));
@@ -157,9 +156,14 @@ function renderHoldings() {
     value.append(amount, icon('chevron'));
     amount.id = 'value-' + code;
     button.setAttribute('aria-describedby', amount.id);
-    button.append(assetName(assets.get(code)), value);
-    const item = element('li');
-    item.append(button);
+    button.append(assetName(assets.get(code)));
+    const item = element('tr');
+    const nameCell = element('th');
+    nameCell.scope = 'row';
+    nameCell.append(button);
+    const valueCell = element('td');
+    valueCell.append(value);
+    item.append(nameCell, valueCell);
     return item;
   });
   rows.replaceChildren(...items);
@@ -996,6 +1000,10 @@ transactionForm.addEventListener('submit', async event => {
     updating = false;
     syncSubmit();
   }
+});
+
+select('holdings').addEventListener('click', event => {
+  if (event.target.closest('td')) event.target.closest('tr')?.querySelector('[data-holding]')?.click();
 });
 
 select('history-section-toggle').addEventListener('click', event => {
