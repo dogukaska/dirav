@@ -15,16 +15,20 @@ export function watchMarket(update) {
     const prices = new Map(Object.entries(data.prices).map(([code, price]) => [
       code, cached ? { ...price, fresh: false, live: false } : price,
     ]));
-    update({ ...data, prices, status: cached && prices.size ? 'stale' : data.status });
+    const crypto = new Map(Object.entries(data.crypto ?? {}).map(([code, price]) => [
+      code, cached ? { ...price, fresh: false } : price,
+    ]));
+    update({ ...data, prices, crypto, status: cached && (prices.size || crypto.size) ? 'stale' : data.status });
   }
 
   function store(data) {
-    if (!Object.keys(data.prices).length && Object.keys(snapshot?.prices ?? {}).length) {
+    if (!Object.keys(data.prices).length && !Object.keys(data.crypto ?? {}).length
+        && (Object.keys(snapshot?.prices ?? {}).length || Object.keys(snapshot?.crypto ?? {}).length)) {
       show(snapshot, true);
       return;
     }
     show(data);
-    if (Date.now() - lastSaved >= 10_000 && Object.keys(data.prices).length) {
+    if (Date.now() - lastSaved >= 10_000 && (Object.keys(data.prices).length || Object.keys(data.crypto ?? {}).length)) {
       try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
       lastSaved = Date.now();
     }

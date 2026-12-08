@@ -1,6 +1,6 @@
 import {
-  assets, balancesFor, changeMovement, costsFor, dayInIstanbul, defaultAssets, defaultMarket,
-  ledger, mergeBackup, newLedger, parseUnits, purchaseSources, scale, validDate, validateBackup,
+  assets, balancesFor, changeMovement, costsFor, cryptoAssets, dayInIstanbul, defaultAssets, defaultMarket,
+  ledger, mergeBackup, newLedger, parseUnits, purchaseSources, scale, scaleFor, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
 import { setupAccount } from './account.js';
@@ -8,10 +8,12 @@ import { watchMarket } from './market.js';
 
 const select = id => document.getElementById(id);
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+const dollars = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' });
 const signedMoney = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', signDisplay: 'exceptZero' });
 const signedPercent = new Intl.NumberFormat('tr-TR', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 2 });
-const quantityFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
-const editableNumber = new Intl.NumberFormat('tr-TR', { useGrouping: false, maximumFractionDigits: 6 });
+const percent = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 1 });
+const quantityFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 8 });
+const editableNumber = new Intl.NumberFormat('tr-TR', { useGrouping: false, maximumFractionDigits: 8 });
 const priceFormat = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
@@ -26,6 +28,11 @@ const movementDialog = select('movement-edit');
 const movementForm = select('movement-form');
 const movementDeleteForm = select('movement-delete-form');
 const movementAmount = select('movement-amount');
+const currencyButtons = select('total-currency').querySelectorAll('button');
+const goalDialog = select('goal-dialog');
+const goalAmount = select('goal-amount');
+const goalCurrency = select('goal-currency');
+const lira = { buy: 1, fresh: true };
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dirav-ledger') : null;
 let state = newLedger();
 let scope = 'main';
@@ -37,13 +44,19 @@ let editingMovement = null;
 let savingMovement = false;
 let purchaseQuote;
 let priceRequest;
-let market = { prices: new Map(), status: 'pending', sources: {} };
+let market = { prices: new Map(), crypto: new Map(), status: 'pending', sources: {} };
 let mode = 'add';
 let showHistory = false;
 let updating = false;
 let toastTimer;
 let hiddenAmounts = false;
-try { hiddenAmounts = localStorage.getItem('dirav-mask') === 'true'; } catch {}
+let totalCurrency = 'TRY';
+let allocationKey = '';
+let savingGoal = false;
+try {
+  hiddenAmounts = localStorage.getItem('dirav-mask') === 'true';
+  if (localStorage.getItem('dirav-total-currency') === 'USD') totalCurrency = 'USD';
+} catch {}
 
 function element(tag, className, label) {
   const node = document.createElement(tag);
@@ -95,7 +108,7 @@ function say(message) {
 }
 
 function quantity(code, units) {
-  const amountText = quantityFormat.format(units / scale);
+  const amountText = quantityFormat.format(units / scaleFor(code));
   return amountText + ' ' + assets.get(code).unit;
 }
 
@@ -132,27 +145,100 @@ function profitTone(profit) {
   return profit >= 0.005 ? 'gain' : profit <= -0.005 ? 'loss' : 'neutral';
 }
 
-function renderAmounts() {
+function portfolioValue(currency) {
+  const base = currency === 'USD' ? market.prices.get('USD') : lira;
+  const positions = [];
   let total = 0;
   let missing = false;
   let stale = false;
+  let missingDollarRate = false;
+  for (const [code, units] of balances) {
+    if (!units) continue;
+    const native = code === currency ? lira : currency === 'USD' ? market.crypto.get(code) : null;
+    const price = native || (code === 'TRY' ? lira : market.prices.get(code));
+    const rate = native ? lira : base;
+    if (!price || !rate) {
+      missing = true;
+      missingDollarRate ||= !rate;
+      continue;
+    }
+    const value = units / scaleFor(code) * price.buy / rate.buy;
+    positions.push({ code, value });
+    total += value;
+    stale ||= !price.fresh || !rate.fresh;
+  }
+  return { total, positions, missing, stale, missingDollarRate };
+}
+
+function renderGoal(portfolio) {
+  const goal = state.goal;
+  const hasGoal = Boolean(goal?.units);
+  select('goal-empty').hidden = hasGoal;
+  select('goal-details').hidden = !hasGoal;
+  setText('edit-goal', hasGoal ? 'Hedefi düzenle' : 'Hedef belirle');
+  if (!hasGoal) return;
+
+  const { total, missing, stale } = portfolio;
+  const formatter = goal.currency === 'USD' ? dollars : money;
+  const target = goal.units / scale;
+  const ratio = Math.min(total / target, 1);
+  const available = !missing || Boolean(portfolio.positions.length);
+  const bar = select('goal-progress');
+  bar.hidden = hiddenAmounts || !available;
+  bar.value = bar.hidden ? 0 : ratio;
+  setText('goal-current', hiddenAmounts ? '••••' : available ? formatter.format(total) : '—');
+  setText('goal-target', hiddenAmounts ? ' / ••••' : ' / ' + formatter.format(target));
+  if (hiddenAmounts) {
+    setText('goal-note', '');
+    return;
+  }
+  const progress = total >= target ? 'Hedefe ulaştın'
+    : available && !missing ? percent.format(Math.min(ratio, .999)) + ' · Kalan ' + formatter.format(target - total) : '';
+  const quality = missing ? 'Eksik kur' + (available ? ' · Kısmi toplam' : '') : stale ? 'Son alınan fiyatlarla' : '';
+  setText('goal-note', [progress, quality].filter(Boolean).join(' · '));
+}
+
+function renderAllocation(portfolio) {
+  const { positions, total, missing, stale } = portfolio;
+  const rows = hiddenAmounts ? [] : positions.sort((a, b) => b.value - a.value).map(({ code, value }) => {
+    const share = value / total;
+    return { code, share, label: share < .001 ? '<' + percent.format(.001) : percent.format(share) };
+  });
+  const key = rows.map(({ code, label }) => code + label).join(',');
+  if (key !== allocationKey) {
+    allocationKey = key;
+    select('allocation-bars').replaceChildren(...rows.map(({ code, share, label }) => {
+      const item = element('li');
+      const meter = element('meter');
+      meter.max = 1;
+      meter.value = share;
+      meter.setAttribute('aria-hidden', 'true');
+      item.append(element('span', '', assets.get(code).name), element('strong', '', label), meter);
+      return item;
+    }));
+  }
+  setText('allocation-note', hiddenAmounts ? 'Tutarlar gizli.'
+    : missing ? (total ? 'Dağılım, fiyatı bulunan varlıkları gösterir.' : 'Dağılım için piyasa fiyatı bekleniyor.')
+    : stale ? 'Son alınan fiyatlarla hesaplandı.' : total ? '' : 'Birikim eklediğinde dağılım burada görünecek.');
+}
+
+function renderAmounts() {
+  const isDollar = totalCurrency === 'USD';
+  const portfolio = portfolioValue(totalCurrency);
+  const { total, missing: totalMissing, stale, missingDollarRate } = portfolio;
+  let missing = false;
   let accountedCost = 0;
   let accountedGain = 0;
   let partial = false;
   const perAsset = new Map();
   for (const [code, units] of balances) {
     if (!units) continue;
-    const price = code === 'TRY' ? { buy: 1, fresh: true } : market.prices.get(code);
-    if (price) {
-      total += units / scale * price.buy;
-      stale ||= !price.fresh;
-    } else {
-      missing = true;
-    }
+    const price = code === 'TRY' ? lira : market.prices.get(code);
+    missing ||= !price;
 
     const position = costs.get(code);
     if (price && position.cost > 0) {
-      const gain = position.known / scale * price.buy - position.cost;
+      const gain = position.known / scaleFor(code) * price.buy - position.cost;
       const incomplete = units - position.known > 0.001;
       perAsset.set(code, { gain, cost: position.cost, incomplete });
       accountedCost += position.cost;
@@ -163,20 +249,24 @@ function renderAmounts() {
 
   const totalNode = select('total');
   if (hiddenAmounts) {
-    setText('total', '₺••••');
-  } else if (missing && total === 0) {
+    setText('total', isDollar ? '$••••' : '₺••••');
+  } else if (totalMissing && total === 0) {
     setText('total', '—');
   } else {
-    const formatted = money.format(total);
+    const formatted = (isDollar ? dollars : money).format(total);
     const split = formatted.lastIndexOf(',');
     if (totalNode.textContent !== formatted) {
       totalNode.replaceChildren(formatted.slice(0, split), element('span', 'total-decimals', formatted.slice(split)));
     }
   }
-  const caption = missing ? 'Kuru olan varlıkların TL karşılığı'
-    : stale ? 'Son alınan alış fiyatlarıyla TL karşılığı'
-    : 'Alış fiyatlarıyla TL karşılığı';
+  const currencyLabel = isDollar ? 'USD' : 'TL';
+  const caption = missingDollarRate ? 'USD/TL kuru eksik' + (total > 0 ? ' · Kısmi toplam' : '')
+    : totalMissing ? `Kuru olan varlıkların ${currencyLabel} karşılığı`
+    : stale ? `Son alınan alış fiyatlarıyla ${currencyLabel} karşılığı`
+    : `Alış fiyatlarıyla ${currencyLabel} karşılığı`;
   setText('valuation', caption);
+  renderGoal(state.goal?.units && state.goal.currency !== totalCurrency ? portfolioValue(state.goal.currency) : portfolio);
+  renderAllocation(portfolio);
 
   const profit = select('profit-total');
   setText('profit-total', hiddenAmounts ? '••••' : accountedCost ? formatProfit(accountedGain, accountedCost) : '—');
@@ -187,11 +277,11 @@ function renderAmounts() {
   for (const row of select('holdings').querySelectorAll('[data-holding]')) {
     const code = row.dataset.holding;
     const units = balances.get(code) ?? 0;
-    const price = code === 'TRY' ? { buy: 1, fresh: true } : market.prices.get(code);
+    const price = code === 'TRY' ? lira : market.prices.get(code);
     const value = row.querySelector('.holding-value');
     row.querySelector('.quantity').textContent = hiddenAmounts ? '••••' : quantity(code, units);
     value.textContent = hiddenAmounts ? '••••' : !units ? money.format(0)
-      : price ? money.format(units / scale * price.buy) : '—';
+      : price ? money.format(units / scaleFor(code) * price.buy) : '—';
     value.title = !hiddenAmounts && units && price && !price.fresh ? 'Son alınan fiyatla hesaplandı' : '';
     const gain = perAsset.get(code);
     const profit = row.querySelector('.holding-profit');
@@ -324,6 +414,7 @@ function switchScope(key) {
   ledgerLoad++;
   if (transactionDialog.open) transactionDialog.close();
   if (movementDialog.open) movementDialog.close();
+  if (goalDialog.open) goalDialog.close();
   updateLedger(newLedger());
   loadLedger();
 }
@@ -475,7 +566,7 @@ function openMovement(record) {
   const asset = assets.get(record.code);
   setText('movement-description', [asset.name, record.mode === 'add' ? 'Ekleme' : 'Çıkarma', timeFormat.format(record.at)].join(' · '));
   setText('movement-unit', asset.unit);
-  movementAmount.value = editableNumber.format(record.units / scale);
+  movementAmount.value = editableNumber.format(record.units / scaleFor(record.code));
   showDeleteConfirmation(false);
   movementDialog.showModal();
   movementAmount.focus();
@@ -513,7 +604,8 @@ function renderVisibility() {
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
-  if (!button || (updating && button.closest('dialog') === transactionDialog)) return;
+  if (!button || (updating && button.closest('dialog') === transactionDialog)
+      || (savingGoal && button.closest('dialog') === goalDialog)) return;
   const { close, dialog, transaction, holding, mode: nextMode, purchase, editMovement } = button.dataset;
   if (close !== undefined) button.closest('dialog').close();
   if (dialog === 'settings') {
@@ -536,6 +628,57 @@ document.addEventListener('click', event => {
   }
 });
 
+select('edit-goal').addEventListener('click', () => {
+  const goal = state.goal;
+  goalAmount.value = goal?.units ? editableNumber.format(goal.units / scale) : '';
+  goalCurrency.value = goal?.units ? goal.currency : totalCurrency;
+  select('remove-goal').hidden = !goal?.units;
+  warn('goal-error', '');
+  goalDialog.showModal();
+  goalAmount.select();
+});
+
+async function saveGoal(units) {
+  if (savingGoal) return;
+  const currency = goalCurrency.value;
+  const key = scope;
+  savingGoal = true;
+  select('save-goal').disabled = select('remove-goal').disabled = true;
+  try {
+    await changeLedger(current => ({ ...current, goal: {
+      currency, units, updatedAt: Math.max(Date.now(), (current.goal?.updatedAt ?? 0) + 1),
+    } }), key);
+    if (key === scope) {
+      goalDialog.close();
+      say(units ? 'Birikim hedefi kaydedildi.' : 'Birikim hedefi kaldırıldı.');
+    }
+  } catch {
+    if (key === scope) warn('goal-error', 'Hedef kaydedilemedi. Tekrar dene.');
+  } finally {
+    savingGoal = false;
+    select('save-goal').disabled = select('remove-goal').disabled = false;
+  }
+}
+
+goalDialog.addEventListener('cancel', event => { if (savingGoal) event.preventDefault(); });
+select('goal-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const units = parseUnits(goalAmount.value, { groupThousands: true });
+  if (units === null) {
+    warn('goal-error', 'Geçerli bir hedef tutarı gir.');
+    goalAmount.focus();
+    return;
+  }
+  if (units % (scale / 100)) {
+    warn('goal-error', 'En fazla iki ondalık basamak kullan.');
+    goalAmount.focus();
+    return;
+  }
+  warn('goal-error', '');
+  saveGoal(units);
+});
+select('remove-goal').addEventListener('click', () => saveGoal(0));
+
 select('show-movement-delete').addEventListener('click', () => showDeleteConfirmation(true));
 select('cancel-movement-delete').addEventListener('click', () => showDeleteConfirmation(false));
 movementAmount.addEventListener('input', () => warn('movement-error', ''));
@@ -549,9 +692,10 @@ movementDialog.addEventListener('cancel', event => {
 });
 movementForm.addEventListener('submit', event => {
   event.preventDefault();
-  const units = parseUnits(movementAmount.value);
+  const code = editingMovement?.code;
+  const units = parseUnits(movementAmount.value, { code });
   if (units === null) {
-    warn('movement-error', 'Geçerli bir miktar gir. Örn. 250,50 (en çok 6 ondalık basamak).');
+    warn('movement-error', `Geçerli bir miktar gir (en çok ${cryptoAssets.includes(code) ? 8 : 6} ondalık basamak).`);
     movementAmount.focus();
     return;
   }
@@ -580,9 +724,9 @@ transactionForm.addEventListener('submit', async event => {
   const prior = editingPurchase;
   const code = transactionAsset.value;
   if (!assets.has(code)) return;
-  const units = prior?.units ?? parseUnits(amount.value);
+  const units = prior?.units ?? parseUnits(amount.value, { code });
   if (units === null) {
-    warn('transaction-error', 'Geçerli bir miktar gir. Örn. 250,50 (en çok 6 ondalık basamak).');
+    warn('transaction-error', `Geçerli bir miktar gir (en çok ${cryptoAssets.includes(code) ? 8 : 6} ondalık basamak).`);
     amount.focus();
     return;
   }
@@ -656,6 +800,21 @@ select('visibility').addEventListener('click', () => {
   renderVisibility();
 });
 
+function renderCurrency() {
+  for (const button of currencyButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.currency === totalCurrency));
+  }
+}
+
+for (const button of currencyButtons) {
+  button.addEventListener('click', () => {
+    totalCurrency = button.dataset.currency;
+    try { localStorage.setItem('dirav-total-currency', totalCurrency); } catch {}
+    renderCurrency();
+    renderAmounts();
+  });
+}
+
 select('export').addEventListener('click', async () => {
   try {
     const key = scope;
@@ -700,6 +859,7 @@ window.addEventListener('pageshow', loadLedger);
 
 select('today').textContent = dateFormat.format(Date.now());
 select('today').dateTime = dayInIstanbul();
+renderCurrency();
 updateLedger(state);
 renderVisibility();
 loadLedger();
@@ -707,7 +867,8 @@ const refresh = watchMarket(snapshot => {
   market = snapshot;
   renderMarket();
   renderAmounts();
-  if (transactionDialog.open && mode === 'add' && !editingPurchase && (!purchaseQuote || purchaseQuote.source === 'history')) {
+  if (transactionDialog.open && mode === 'add' && !editingPurchase
+      && (!purchaseQuote || ['history', 'cryptoHistory'].includes(purchaseQuote.source))) {
     const live = livePurchaseQuote(transactionAsset.value, purchaseDate.value);
     if (live) {
       stopPurchaseRequest();

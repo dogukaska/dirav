@@ -1,31 +1,55 @@
 # dirav
 
-Kişisel birikim defteri ve canlı döviz ve altın fiyatları tek ekranda.
+Kişisel birikim defteri, hedef takibi ve güncel piyasa fiyatları.
 
-## Çalıştır
+## Aç ve kullan
 
-Node.js 24.5 veya üzeriyle `npm start` komutunu çalıştır ve tarayıcıda [Dirav’ı aç](http://localhost:3000/). Ek paket veya API anahtarı gerekmez. Uygulama varsayılan olarak yalnızca yerel bilgisayarda dinler. Bir Codex Cloud önizlemesi için `HOST=0.0.0.0 PORT=3000 npm start` komutuyla başlat.
+Telefonunda veya bilgisayarında [Dirav’ın GitHub Pages sürümünü aç](https://dogukaska.github.io/dirav/).
+
+- iPhone’da Safari’nin **Paylaş** menüsünden **Ana Ekrana Ekle** seçeneğini kullan.
+- Android’de Chrome menüsünden **Uygulamayı yükle** veya **Ana ekrana ekle** seçeneğini kullan.
+
+İlk açılıştan sonra Dirav çevrimdışı da açılır. Birikimlerini kaydedebilir ve önceden alınan fiyatları görebilirsin.
+
+## Bilgisayarda çalıştır
+
+Node.js 24.5 veya üzeri yeterli. Ek paket kurman veya API anahtarı alman gerekmez.
+
+```sh
+git clone https://github.com/dogukaska/dirav.git
+cd dirav
+npm start
+```
+
+Sunucu çalışırken tarayıcıda [http://127.0.0.1:3000/](http://127.0.0.1:3000/) adresini aç. Durdurmak için terminalde `Ctrl+C` tuşlarına bas.
+
+Codex Cloud önizlemesi için sunucuyu `HOST=0.0.0.0 PORT=3000 npm start` komutuyla başlat ve 3000 numaralı portu önizle.
 
 ## Birikimler
 
-Gram altın, dolar, gram gümüş, sterlin ve euro için miktar kaydet. Alış tarihini seçtiğinde Dirav o günün referans fiyatını doldurur. Ödediğin birim alış fiyatını yazarsan hesapta o tutar kullanılır. Geçmiş kurlar [Frankfurter](https://frankfurter.dev/) verilerine dayanır. Altın ve gümüşün ons fiyatları grama çevrilir.
+Gram altın, dolar, gram gümüş, sterlin, euro, Bitcoin ve Ethereum için miktar kaydedebilirsin. Bir alış tarihi seçtiğinde Dirav, veri varsa o güne ait referans fiyatı doldurur. Ödediğin birim alış fiyatını yazarsan hesapta o tutar kullanılır. Geçmiş kurlar Frankfurter’dan gelir. Altın ve gümüşün ons fiyatları grama çevrilir. Geçmiş kripto fiyatı, İstanbul saatiyle günün ilk saatindeki Coinbase açılış fiyatı ve o gün için bulunan USD/TL kuru üzerinden hesaplanır. [Frankfurter](https://frankfurter.dev/) · [Coinbase](https://exchange.coinbase.com/)
 
-Toplam değer bugünkü alış fiyatlarıyla TL olarak hesaplanır. Kâr veya zarar, kalan birikimin TL değeriyle maliyeti arasındaki farkı ve yüzde değişimini gösterir. Çıkarmalar kalan maliyeti ortalama alış fiyatıyla azaltır. Maliyet bilgisi eksikse yalnızca hesaplanabilen miktar sonucu etkiler ve kısmi hesap olarak işaretlenir. Eski işlemlerin alış bilgisi **Son hareketler** bölümünden tamamlanabilir. Aynı bölümdeki kalem simgesiyle işlemin miktarını düzeltebilir veya işlemi silebilirsin. Bakiye ve kâr/zarar yeniden hesaplanır.
+**Toplam Birikim** kartında TL ve USD arasında geçiş yapabilirsin. **Varlık dağılımı** grafiği, her varlığın toplam içindeki güncel payını gösterir. **Birikim hedefi** kartında TL veya USD cinsinden hedef belirleyip ilerlemeni takip edebilirsin.
+
+Kâr veya zarar, kalan birikimin TL değeriyle maliyeti arasındaki farkı ve yüzde değişimini gösterir. Çıkarmalar kalan maliyeti ortalama alış fiyatıyla azaltır. Eksik maliyet verileri kısmi hesap olarak işaretlenir. **Son hareketler** bölümünden eski işlemlerin alış bilgilerini tamamlayabilir, miktarını düzeltebilir veya işlemi silebilirsin.
 
 Oturum açmadan kullanılan kayıtlar bu tarayıcıda saklanır. Kullanıcı menüsündeki **Yedekler** bölümünden JSON yedeği indirip başka bir tarayıcıya aktarabilirsin.
 
-Dirav, [Dijital Çakı’nın döviz aracında](https://dogukaska.github.io/doviz/) kullanılan [Harem Altın](https://canlipiyasalar.haremaltin.com/) akışından canlı alış ve satış fiyatlarını alır. [Truncgil Finans](https://finans.truncgil.com/) ek varlıkları ve yedek fiyatları sağlar. Ekranda kullanılan fiyatın kaynağı ve zamanı görülür. Bağlantı kesildiğinde son alınan fiyatlar işaretlenir.
+Döviz ve metal fiyatları Harem Altın’ın canlı akışından ve Truncgil Finans’tan alınır. Kripto fiyatları Coinbase’den dakikada bir yenilenir ve USD/TL kuru ile TL’ye çevrilir. Dirav fiyatların kaynağını ve zamanını gösterir. Bağlantı kesildiğinde son alınan fiyatlar işaretlenir. [Harem Altın](https://canlipiyasalar.haremaltin.com/) · [Truncgil Finans](https://finans.truncgil.com/) · [Coinbase](https://exchange.coinbase.com/)
 
 ## Hesap ve eşitleme
 
-Kullanıcı menüsünde Dijital Çakı e-postan ve parolanla giriş yapabilir veya üye olabilirsin. **Verileri yenile** bulutu eşitler, **Hesabı düzenle** ortak Dijital Çakı profilini açar. Giriş yaptıktan sonra **Yerel kayıtları hesaba kopyala** seçeneği varsa bu tarayıcıdaki birikimlerini hesabına ekler. Aynı hesapla başka bir cihazdan giriş yaptığında kayıtların eşitlenir. Çevrimdışı yapılan işlemler yerelde saklanır ve bağlantı geri geldiğinde eşitlenir.
+Kullanıcı menüsünde Dijital Çakı e-postan ve parolanla giriş yapabilir veya üye olabilirsin. Aynı hesapla başka bir cihazdan giriş yaptığında birikimlerin ve hedefin eşitlenir. Kullanıcı menüsünden **Verileri yenile** ile eşitlemeyi başlatabilir, **Hesabı düzenle** ile profilini açabilirsin. **Yerel kayıtları hesaba kopyala** seçeneği bu tarayıcıdaki misafir kayıtlarını hesabına taşır.
 
-Bulut kurulumu için [Dirav SQL dosyasını](supabase/migrations/20261208133000_dirav_ledgers.sql) Dijital Çakı’nın Supabase projesindeki SQL Editor’da çalıştır. Kurulum, Dirav’a ait kayıtları ayrı bir tabloda tutar ve erişimi ilgili hesabın sahibiyle sınırlar. Uygulama aynı projenin herkese açık istemci anahtarını kullanır.
+Dirav’ı kendi Supabase projenle kuruyorsan istemci ayarlarını `public/cloud-config.js` dosyasında güncelle ve SQL dosyasını projenin SQL Editor ekranında çalıştır. Kurulum, her hesabın yalnızca kendi kayıtlarına erişebildiği tabloyu oluşturur. [Dirav SQL dosyası](supabase/migrations/20261208133000_dirav_ledgers.sql)
 
-## GitHub Pages ve ana ekran
+## GitHub Pages’te yayımla
 
-Kalıcı sürüm [GitHub Pages’te](https://dogukaska.github.io/dirav/) çalışır. iPhone’da Safari’nin Paylaş menüsünden **Ana Ekrana Ekle** seçeneğini kullan. Android’de Chrome menüsündeki **Uygulamayı yükle** veya **Ana ekrana ekle** seçeneğini kullan.
+```sh
+npm run build:pages
+git add index.html manifest.webmanifest sw.js public/
+git commit -m "Update Dirav"
+git push origin main
+```
 
-İlk açılıştan sonra uygulama çevrimdışı da açılır. Birikimlerini kaydedebilir ve önceden alınan fiyatları görebilirsin. Cloud önizlemesinden veya başka bir tarayıcıdan geçerken kullanıcı menüsündeki **Yedekler** bölümünden JSON yedeğini yeni adrese içe aktar.
-
-GitHub Pages için `npm run build:pages` ile depo kökündeki yayın dosyalarını yenile ve ilgili değişiklikleri `main` dalına gönder. Statik sürüm piyasa bağlantılarını tarayıcıdan kurar.
+GitHub Pages’in kaynak dalı `main`, yayın klasörü `/ (root)` olmalı. Yayımlanan sürüm piyasa bağlantılarını tarayıcıdan kurar.

@@ -1,13 +1,11 @@
-import { defaultAssets, validDate } from './model.js';
+import { cryptoAssets, defaultAssets, validDate } from './model.js';
+import { coinbaseProduct } from './quote-feed.js';
 
 const gramsPerTroyOunce = 31.1034768;
 const dailyRates = new Map();
 const symbols = { GRA: 'XAU', GUMUS: 'XAG', EUR: 'EUR', GBP: 'GBP' };
 
-export async function historicalQuote(code, date, signal) {
-  if (code === 'TRY') return { price: 1, source: 'manual', priceDate: date };
-  if (!defaultAssets.includes(code)) return null;
-
+async function exchangeRates(date, signal) {
   let rates = dailyRates.get(date);
   if (!rates) {
     const url = new URL('https://api.frankfurter.dev/v2/rates');
@@ -20,8 +18,32 @@ export async function historicalQuote(code, date, signal) {
       && row.date <= date && Number.isFinite(row.rate) && row.rate > 0).map(row => [row.quote, row]));
     if (rates.size) dailyRates.set(date, rates);
   }
+  return rates;
+}
 
+async function cryptoOpening(code, date, signal) {
+  const start = new Date(date + 'T00:00:00+03:00');
+  const end = new Date(+start + 3_600_000);
+  const url = new URL(coinbaseProduct(code) + '/candles');
+  url.search = new URLSearchParams({ start: start.toISOString(), end: end.toISOString(), granularity: '3600' });
+  const response = await fetch(url, { credentials: 'omit', signal });
+  if (!response.ok) return null;
+  const candles = await response.json();
+  if (!Array.isArray(candles)) return null;
+  return candles.find(row => row?.[0] === +start / 1000)?.[3];
+}
+
+export async function historicalQuote(code, date, signal) {
+  if (code === 'TRY') return { price: 1, source: 'manual', priceDate: date };
+  if (!defaultAssets.includes(code)) return null;
+  const crypto = cryptoAssets.includes(code);
+  const [rates, opening] = await Promise.all([exchangeRates(date, signal), crypto ? cryptoOpening(code, date, signal) : null]);
+  if (!rates) return null;
   const lira = rates.get('TRY');
+  if (crypto) {
+    const price = opening * lira?.rate;
+    return Number.isFinite(price) && price > 0 ? { price, source: 'cryptoHistory', priceDate: date } : null;
+  }
   const symbol = symbols[code];
   const rate = code === 'USD' ? { rate: 1, date: lira?.date } : rates.get(symbol);
   if (!lira || !rate || lira.date !== rate.date) return null;

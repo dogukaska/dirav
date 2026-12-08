@@ -1,7 +1,8 @@
-import { assets, defaultMarket } from './model.js';
+import { assets, cryptoAssets, defaultMarket } from './model.js';
 
 const stream = 'wss://hrmsocketonly.haremaltin.com/socket.io/?EIO=4&transport=websocket';
 const fallback = 'https://finans.truncgil.com/v4/today.json';
+export const coinbaseProduct = code => `https://api.exchange.coinbase.com/products/${code}-USD`;
 const liveAge = 90_000;
 const updateAge = 420_000;
 const haremSymbols = new Map([
@@ -19,6 +20,7 @@ const haremSymbols = new Map([
 const sourceConfig = {
   harem: { name: 'Harem Altın', url: 'https://canlipiyasalar.haremaltin.com/' },
   truncgil: { name: 'Truncgil Finans', url: 'https://finans.truncgil.com/' },
+  coinbase: { name: 'Coinbase', url: 'https://exchange.coinbase.com/' },
 };
 
 function quote(buy, sell, time) {
@@ -66,7 +68,7 @@ function truncgilQuotes(data) {
 }
 
 export function createMarket(update, { headers } = {}) {
-  const quotes = { harem: {}, truncgil: {} };
+  const quotes = { harem: {}, truncgil: {}, coinbase: {} };
   let socket, retryTimer, watchdog, firstPacket;
   let pollTimer, clockTimer, request;
   let running = false;
@@ -77,6 +79,7 @@ export function createMarket(update, { headers } = {}) {
   function snapshot() {
     const now = Date.now();
     const prices = {};
+    const crypto = {};
     for (const code of assets.keys()) {
       const harem = quotes.harem[code];
       const other = quotes.truncgil[code];
@@ -88,6 +91,15 @@ export function createMarket(update, { headers } = {}) {
         prices[code] = { ...other, source: 'truncgil', fresh: Boolean(otherFresh), live: false };
       }
     }
+    const usd = prices.USD;
+    for (const [code, row] of Object.entries(quotes.coinbase)) {
+      const fresh = Math.abs(now - row.time) <= updateAge;
+      crypto[code] = { ...row, fresh };
+      if (usd) {
+        prices[code] = { buy: row.buy * usd.buy, sell: row.sell * usd.sell, time: Math.min(row.time, usd.time),
+          source: 'coinbase', fresh: fresh && usd.fresh, live: false };
+      }
+    }
 
     const primary = defaultMarket.map(code => prices[code]);
     const status = primary.every(row => row?.live) ? 'live'
@@ -95,7 +107,7 @@ export function createMarket(update, { headers } = {}) {
       : primary.some(row => row?.fresh) ? 'partial'
       : primary.some(Boolean) ? 'stale'
       : pending ? 'pending' : 'unavailable';
-    return { prices, status, sources: sourceConfig };
+    return { prices, crypto, status, sources: sourceConfig };
   }
 
   function publish(source, rows) {
@@ -162,8 +174,7 @@ export function createMarket(update, { headers } = {}) {
     if (!running || request) return;
     const controller = request = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8_000);
-    try {
-      const url = fallback + '?dirav=' + Math.floor(Date.now() / 60_000);
+    async function json(url) {
       const response = await fetch(url, {
         cache: 'no-store',
         credentials: 'omit',
@@ -171,17 +182,23 @@ export function createMarket(update, { headers } = {}) {
         signal: controller.signal,
       });
       if (!response.ok) throw new Error('Fiyat kaynağına ulaşılamadı.');
-      const rows = truncgilQuotes(await response.json());
-      if (request === controller) publish('truncgil', rows);
-    } catch {
-      // Keep the last published quotes and their original timestamps.
-    } finally {
-      clearTimeout(timeout);
-      if (request === controller) {
-        request = undefined;
-        pending = false;
-        update(snapshot());
-      }
+      return response.json();
+    }
+    await Promise.allSettled([
+      json(fallback + '?dirav=' + Math.floor(Date.now() / 60_000)).then(data => {
+        if (request === controller) publish('truncgil', truncgilQuotes(data));
+      }),
+      ...cryptoAssets.map(async code => {
+        const data = await json(coinbaseProduct(code) + '/ticker');
+        const row = quote(data?.bid, data?.ask, Date.parse(data?.time));
+        if (row && request === controller) publish('coinbase', { [code]: row });
+      }),
+    ]);
+    clearTimeout(timeout);
+    if (request === controller) {
+      request = undefined;
+      pending = false;
+      update(snapshot());
     }
   }
 

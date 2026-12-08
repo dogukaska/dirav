@@ -79,7 +79,7 @@ export function setupAccount({ onScope, onLocal }) {
     let offer = false;
     try {
       const [guest, saved] = await Promise.all([ledger(null, guestKey), ledger(null, accountKey(id))]);
-      if (guest.transactions.length || guest.deleted?.length) {
+      if (guest.transactions.length || guest.deleted?.length || guest.goal?.units) {
         try { offer = mergeLocal(saved, guest) !== saved; }
         catch { offer = true; }
       }
@@ -265,7 +265,9 @@ export function setupAccount({ onScope, onLocal }) {
     try {
       const guest = await ledger(null, guestKey);
       if (!user || key !== accountKey(user.id)) return;
-      const data = await ledger(current => mergeLocal(current, guest), key);
+      const data = await ledger(current => mergeLocal(current, {
+        ...guest, goal: current.goal || !guest.goal?.units ? undefined : guest.goal,
+      }), key);
       localSaved(key, data);
       requestSync(key, true);
     } catch (error) {

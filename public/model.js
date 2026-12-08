@@ -1,7 +1,10 @@
 export const scale = 1_000_000;
 export const maxUnits = 1_000_000_000 * scale;
-export const defaultAssets = ['GRA', 'USD', 'GUMUS', 'GBP', 'EUR'];
+export const cryptoAssets = ['BTC', 'ETH'];
+export const defaultAssets = ['GRA', 'USD', 'GUMUS', 'GBP', 'EUR', ...cryptoAssets];
 export const defaultMarket = defaultAssets;
+export const scaleFor = code => cryptoAssets.includes(code) ? 100_000_000 : scale;
+const maxUnitsFor = code => cryptoAssets.includes(code) ? Number.MAX_SAFE_INTEGER : maxUnits;
 
 const currencyNames = new Intl.DisplayNames(['tr'], { type: 'currency', fallback: 'none' });
 const currencies = [
@@ -37,18 +40,21 @@ export const assets = new Map([
     mark: marks[code] ?? code.slice(0, 2), family: families[code] ?? 'currency', unit: code,
   }]),
   ...metals.map(([code, name, unit]) => [code, { code, name, unit, family: code === 'GUMUS' ? 'silver' : 'gold' }]),
+  ['BTC', { code: 'BTC', name: 'Bitcoin', mark: '₿', family: 'btc', unit: 'BTC' }],
+  ['ETH', { code: 'ETH', name: 'Ethereum', mark: 'Ξ', family: 'eth', unit: 'ETH' }],
 ]);
 
-export function parseUnits(value, { groupThousands = false } = {}) {
+export function parseUnits(value, { groupThousands = false, code } = {}) {
+  const precision = cryptoAssets.includes(code) ? 8 : 6;
   let text = value.trim().replace(/[\u00a0\u202f]/g, ' ');
-  if (/^\d{1,3}( \d{3})+(?:[.,]\d{1,6})?$/.test(text)) text = text.replaceAll(' ', '');
-  if (/^\d{1,3}(\.\d{3})+,\d{1,6}$/.test(text)) text = text.replaceAll('.', '');
+  if (/^\d{1,3}( \d{3})+(?:[.,]\d{1,8})?$/.test(text)) text = text.replaceAll(' ', '');
+  if (/^\d{1,3}(\.\d{3})+,\d{1,8}$/.test(text)) text = text.replaceAll('.', '');
   if (/^\d{1,3}(\.\d{3}){2,}$/.test(text)
       || (groupThousands && /^[1-9]\d{0,2}\.\d{3}$/.test(text))) text = text.replaceAll('.', '');
-  const match = text.match(/^(\d+)(?:[.,](\d{1,6}))?$/);
-  if (!match) return null;
-  const units = Number(match[1]) * scale + Number((match[2] ?? '').padEnd(6, '0'));
-  return Number.isSafeInteger(units) && units > 0 && units <= maxUnits ? units : null;
+  const match = text.match(/^(\d+)(?:[.,](\d{1,8}))?$/);
+  if (!match || (match[2]?.length ?? 0) > precision) return null;
+  const units = Number(match[1]) * scaleFor(code) + Number((match[2] ?? '').padEnd(precision, '0'));
+  return Number.isSafeInteger(units) && units > 0 && units <= maxUnitsFor(code) ? units : null;
 }
 
 export function newLedger() {
@@ -60,7 +66,7 @@ export function balancesFor(transactions, negativeMessage = 'Çıkarılacak mikt
   for (const { code, units, mode } of transactions) {
     const balance = (balances.get(code) ?? 0) + (mode === 'add' ? units : -units);
     if (balance < 0) throw new Error(negativeMessage);
-    if (balance > maxUnits) throw new Error('Bu varlığın bakiyesi en fazla 1 milyar olabilir.');
+    if (!Number.isSafeInteger(balance) || balance > maxUnitsFor(code)) throw new Error('Bu varlık için bakiye sınırı aşıldı.');
     balances.set(code, balance);
   }
   return balances;
@@ -86,7 +92,7 @@ export function costsFor(transactions) {
       position.units += units;
       if (price) {
         position.known += units;
-        position.cost += units / scale * price;
+        position.cost += units / scaleFor(code) * price;
       }
     } else {
       const remaining = position.units - units;
@@ -105,6 +111,8 @@ export const purchaseSources = {
   history: 'Frankfurter',
   harem: 'Harem Altın',
   truncgil: 'Truncgil Finans',
+  coinbase: 'Coinbase · USD/TL',
+  cryptoHistory: 'Coinbase / Frankfurter',
 };
 
 function parsePurchase(value) {
@@ -130,7 +138,7 @@ export function changeMovement(current, original, units) {
   if (units === null) {
     transactions.splice(index, 1);
   } else {
-    if (!Number.isSafeInteger(units) || units < 1 || units > maxUnits) throw new Error('Geçerli bir miktar gir.');
+    if (!Number.isSafeInteger(units) || units < 1 || units > maxUnitsFor(entry.code)) throw new Error('Geçerli bir miktar gir.');
     if (entry.units === units) return current;
     const unitsUpdatedAt = Math.max(Date.now(), (entry.unitsUpdatedAt ?? 0) + 1);
     transactions[index] = { ...entry, units, unitsUpdatedAt };
@@ -152,7 +160,7 @@ export function validateBackup(value) {
   const transactions = value.transactions.map(row => {
     const { id, code, units, mode, note, at } = row ?? {};
     if (!validId(id) || ids.has(id)
-        || !assets.has(code) || !Number.isSafeInteger(units) || units < 1 || units > maxUnits
+        || !assets.has(code) || !Number.isSafeInteger(units) || units < 1 || units > maxUnitsFor(code)
         || !['add', 'subtract'].includes(mode) || typeof note !== 'string' || note.length > 140
         || !Number.isSafeInteger(at) || at < 0 || at > 8_640_000_000_000_000) throw invalid();
     ids.add(id);
@@ -171,6 +179,12 @@ export function validateBackup(value) {
   balancesFor(transactions);
   const data = { version: 1, watched: [...new Set(value.watched)], transactions };
   if (deleted.length) data.deleted = [...new Set(deleted)];
+  if (value.goal !== undefined) {
+    const { currency, units, updatedAt } = value.goal ?? {};
+    if (!['TRY', 'USD'].includes(currency) || !Number.isSafeInteger(units) || units < 0 || units > maxUnits || units % (scale / 100)
+        || !Number.isSafeInteger(updatedAt) || updatedAt < 0 || updatedAt > 8_640_000_000_000_000) throw invalid();
+    data.goal = { currency, units, updatedAt };
+  }
   return data;
 }
 
@@ -203,6 +217,9 @@ export function mergeBackup(current, backup) {
   const active = [...balances].filter(([, balance]) => balance > 0).map(([code]) => code);
   const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions };
   if (deleted.size) data.deleted = [...deleted];
+  const [goal] = [current.goal, backup.goal].filter(Boolean).sort((a, b) =>
+    b.updatedAt - a.updatedAt || a.units - b.units || a.currency.localeCompare(b.currency));
+  if (goal) data.goal = goal;
   return data;
 }
 

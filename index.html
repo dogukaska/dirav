@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8f9f5">
   <meta name="description" content="Dirav, kişisel birikim ve canlı piyasa takibi.">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com https://api.frankfurter.dev https://fipnkknquezczlohssms.supabase.co; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com https://api.frankfurter.dev https://api.exchange.coinbase.com https://fipnkknquezczlohssms.supabase.co; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./public/icons/apple-touch-icon.png">
   <title>Dirav — Birikimlerim</title>
@@ -78,7 +78,13 @@
           <button id="visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
         </div>
         <p id="total" class="total">₺0<span class="total-decimals">,00</span></p>
-        <p id="valuation" class="valuation">Alış fiyatlarıyla TL karşılığı</p>
+        <div class="summary-valuation">
+          <p id="valuation" class="valuation">Alış fiyatlarıyla TL karşılığı</p>
+          <div id="total-currency" class="currency-switch" role="group" aria-label="Toplam birikim para birimi">
+            <button type="button" data-currency="TRY" aria-pressed="true">TL</button>
+            <button type="button" data-currency="USD" aria-pressed="false">USD</button>
+          </div>
+        </div>
         <div class="profit-summary" id="profit-summary">
           <span>Kâr / zarar</span>
           <strong id="profit-total">—</strong>
@@ -91,6 +97,25 @@
         <h2 id="quick-title">Hızlı işlem</h2>
         <button type="button" class="button primary" data-transaction="add"><svg class="icon"><use href="#i-plus"/></svg> Birikim ekle</button>
         <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-minus"/></svg> Birikim çıkar</button>
+      </section>
+
+      <section class="card panel goal" aria-labelledby="goal-title">
+        <div class="panel-heading">
+          <h2 id="goal-title">Birikim hedefi</h2>
+          <button id="edit-goal" class="quiet" type="button">Hedef belirle</button>
+        </div>
+        <p id="goal-empty" class="insight-note">TL veya USD cinsinden bir hedef belirle.</p>
+        <div id="goal-details" hidden>
+          <p class="goal-amounts"><strong id="goal-current"></strong><span id="goal-target"></span></p>
+          <progress id="goal-progress" max="1" value="0" aria-label="Hedefe ilerleme"></progress>
+          <p id="goal-note" class="insight-note"></p>
+        </div>
+      </section>
+
+      <section class="card panel allocation" aria-labelledby="allocation-title">
+        <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
+        <ul id="allocation-bars" class="rows allocation-bars"></ul>
+        <p id="allocation-note" class="insight-note">Birikim eklediğinde dağılım burada görünecek.</p>
       </section>
 
       <section class="card panel assets" aria-labelledby="assets-title">
@@ -149,7 +174,7 @@
         </label>
         <div id="amount-label">
           <label class="field">Miktar
-            <span class="amount-field"><input id="amount" name="amount" inputmode="decimal" maxlength="22" placeholder="0,00" aria-describedby="available transaction-error" autocomplete="off" required><span id="amount-unit"></span></span>
+            <span class="amount-field"><input id="amount" name="amount" inputmode="decimal" maxlength="28" placeholder="0,00" aria-describedby="available transaction-error" autocomplete="off" required><span id="amount-unit"></span></span>
           </label>
           <p id="available" class="field-note"></p>
         </div>
@@ -174,7 +199,7 @@
     <p id="movement-description" class="dialog-copy"></p>
     <form id="movement-form">
       <label class="field">Miktar
-        <span class="amount-field"><input id="movement-amount" inputmode="decimal" maxlength="22" autocomplete="off" required aria-describedby="movement-error"><span id="movement-unit" aria-hidden="true"></span></span>
+        <span class="amount-field"><input id="movement-amount" inputmode="decimal" maxlength="28" autocomplete="off" required aria-describedby="movement-error"><span id="movement-unit" aria-hidden="true"></span></span>
       </label>
       <p id="movement-error" class="error" role="alert" hidden></p>
       <div class="movement-actions">
@@ -188,6 +213,21 @@
       <div class="movement-actions">
         <button id="cancel-movement-delete" type="button" class="button secondary">Vazgeç</button>
         <button type="submit" class="button danger">İşlemi sil</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="goal-dialog" aria-labelledby="goal-dialog-title">
+    <div class="dialog-heading"><h2 id="goal-dialog-title">Birikim hedefi</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <form id="goal-form">
+      <div class="goal-fields">
+        <label class="field">Hedef tutarı<input id="goal-amount" inputmode="decimal" maxlength="24" placeholder="Örn. 10.000" autocomplete="off" aria-describedby="goal-error" required></label>
+        <label class="field">Para birimi<select id="goal-currency"><option value="TRY">TL</option><option value="USD">USD</option></select></label>
+      </div>
+      <p id="goal-error" class="error" role="alert" hidden></p>
+      <div class="movement-actions">
+        <button id="remove-goal" type="button" class="quiet danger-text" hidden>Hedefi kaldır</button>
+        <button id="save-goal" type="submit" class="button primary">Hedefi kaydet</button>
       </div>
     </form>
   </dialog>
