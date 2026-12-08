@@ -169,12 +169,48 @@
         </div>
       </section>
 
+      <section class="card panel allocation" aria-labelledby="allocation-title">
+        <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
+        <div id="allocation-layout" class="allocation-layout" hidden>
+          <div class="allocation-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100" focusable="false">
+              <circle class="allocation-track" cx="50" cy="50" r="41"/>
+              <g id="allocation-segments" transform="rotate(-90 50 50)"></g>
+            </svg>
+            <div class="allocation-center">
+              <span id="allocation-label">Toplam</span>
+              <strong id="allocation-amount"></strong>
+              <span id="allocation-share"></span>
+            </div>
+          </div>
+          <ul id="allocation-bars" class="rows allocation-legend" aria-label="Varlık payları"></ul>
+        </div>
+        <p id="allocation-note" class="insight-note">Birikim eklediğinde dağılım burada görünecek.</p>
+      </section>
+
       <section class="card panel assets" aria-labelledby="assets-title">
         <div class="panel-heading">
           <h2 id="assets-title">Varlıklarım</h2>
         </div>
         <div class="asset-columns" aria-hidden="true"><span>Varlık</span><span>TL değeri</span></div>
         <ul id="holdings" class="rows holdings" aria-label="Varlık bakiyeleri"></ul>
+      </section>
+
+      <section class="card panel market" aria-labelledby="market-title">
+        <div class="panel-heading">
+          <h2 id="market-title">Piyasa</h2>
+          <span id="market-badge" class="market-badge" data-state="pending"><i></i> Bağlanıyor</span>
+        </div>
+        <div class="market-table">
+          <table>
+            <thead><tr><th scope="col">Varlık</th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
+            <tbody id="market-rows"></tbody>
+          </table>
+        </div>
+        <div class="market-footer">
+          <p id="market-source" aria-live="polite">Fiyatlar yükleniyor…</p>
+          <button class="icon-button" type="button" id="refresh" aria-label="Kurları yenile" data-tooltip><svg class="icon"><use href="#i-refresh"/></svg></button>
+        </div>
       </section>
 
       <section class="card panel trend" aria-labelledby="trend-title">
@@ -228,41 +264,6 @@
             <span class="empty-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
             <div><strong>Henüz hareket yok</strong><p>İlk birikimini eklediğinde burada görünecek.</p></div>
           </div>
-        </div>
-      </section>
-      <section class="card panel allocation" aria-labelledby="allocation-title">
-        <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
-        <div id="allocation-layout" class="allocation-layout" hidden>
-          <div class="allocation-ring" aria-hidden="true">
-            <svg viewBox="0 0 100 100" focusable="false">
-              <circle class="allocation-track" cx="50" cy="50" r="41"/>
-              <g id="allocation-segments" transform="rotate(-90 50 50)"></g>
-            </svg>
-            <div class="allocation-center">
-              <span id="allocation-label">Toplam</span>
-              <strong id="allocation-amount"></strong>
-              <span id="allocation-share"></span>
-            </div>
-          </div>
-          <ul id="allocation-bars" class="rows allocation-legend" aria-label="Varlık payları"></ul>
-        </div>
-        <p id="allocation-note" class="insight-note">Birikim eklediğinde dağılım burada görünecek.</p>
-      </section>
-
-      <section class="card panel market" aria-labelledby="market-title">
-        <div class="panel-heading">
-          <h2 id="market-title">Piyasa</h2>
-          <span id="market-badge" class="market-badge" data-state="pending"><i></i> Bağlanıyor</span>
-        </div>
-        <div class="market-table">
-          <table>
-            <thead><tr><th scope="col">Varlık</th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
-            <tbody id="market-rows"></tbody>
-          </table>
-        </div>
-        <div class="market-footer">
-          <p id="market-source" aria-live="polite">Fiyatlar yükleniyor…</p>
-          <button class="icon-button" type="button" id="refresh" aria-label="Kurları yenile" data-tooltip><svg class="icon"><use href="#i-refresh"/></svg></button>
         </div>
       </section>
 
