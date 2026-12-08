@@ -39,8 +39,6 @@ a { color: inherit; }
   border-radius: 50%;
   background: #eef3ec;
   border-color: #dce7db;
-  font-size: .98rem;
-  font-weight: 740;
 }
 .user-control .user-toggle:hover,
 .user-control .user-toggle[aria-expanded="true"] { background: #e0ebdf; }

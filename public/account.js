@@ -70,10 +70,6 @@ export function setupAccount({ onScope, onLocal }) {
     find('account-panel').hidden = !user;
     find('account-sign-out').hidden = !user;
     find('account-email-address').textContent = user?.email ?? '';
-    const initial = Array.from(user?.email ?? '')[0]?.toLocaleUpperCase('tr-TR');
-    find('user-initial').textContent = initial ?? '';
-    find('user-initial').hidden = !initial;
-    find('user-icon').hidden = Boolean(initial);
     renderAuth();
   }
 
