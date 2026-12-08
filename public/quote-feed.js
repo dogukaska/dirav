@@ -57,6 +57,7 @@ function truncgilQuotes(data) {
   const time = sourceTime(data?.Update_Date, /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2}) (?<clock>\d{2}:\d{2}:\d{2})$/);
   const results = {};
   for (const code of assets.keys()) {
+    if (code === 'USD') continue;
     const row = data?.[code];
     if (!row) continue;
     // This endpoint quotes JPY at 1/100 of the per-yen value in its legacy feed.

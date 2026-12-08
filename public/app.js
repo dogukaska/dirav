@@ -511,7 +511,7 @@ async function loadLedger() {
 function syncAvailable() {
   const code = transactionAsset.value;
   if (!assets.has(code)) return;
-  setText('amount-unit', assets.get(code).unit);
+  transactionAmountInput.update();
   const held = hiddenAmounts ? '••••' : quantity(code, balances.get(code) ?? 0);
   setText('available', 'Mevcut miktar: ' + held);
 }
@@ -597,7 +597,9 @@ function setMode(nextMode, preferred = transactionAsset.value) {
   setText('transaction-title', label);
   setText('save-transaction', editingPurchase ? 'Alış bilgisini kaydet' : label);
   select('transaction-modes').hidden = Boolean(editingPurchase);
-  for (const id of ['amount-label', 'available', 'note-field']) select(id).hidden = Boolean(editingPurchase);
+  for (const id of ['amount-label', 'note-field']) select(id).hidden = Boolean(editingPurchase);
+  select('purchase-asset-label').hidden = !editingPurchase;
+  if (editingPurchase) setText('purchase-asset-label', assets.get(editingPurchase.code).name);
   amount.disabled = Boolean(editingPurchase);
   transactionAsset.disabled = Boolean(editingPurchase);
   select('purchase-fields').hidden = mode !== 'add';
@@ -1031,7 +1033,11 @@ select('confirm-csv').addEventListener('click', async event => {
 
 goalAmount.addEventListener('input', () => warn('goal-error', ''));
 purchasePrice.addEventListener('input', () => warn('transaction-error', ''));
-setupMoneyInput(amount, { code: () => transactionAsset.value, unit: () => select('amount-unit').textContent, error: select('transaction-error') });
+const transactionAmountInput = setupMoneyInput(amount, {
+  code: () => transactionAsset.value,
+  unit: () => assets.get(transactionAsset.value)?.unit ?? '',
+  error: select('transaction-error'),
+});
 setupMoneyInput(movementAmount, { code: () => editingMovement?.code, unit: () => select('movement-unit').textContent, error: select('movement-error') });
 setupMoneyInput(purchasePrice, { currency: () => 'TRY', money: true, unit: () => 'TL', error: select('transaction-error') });
 const goalField = setupMoneyInput(goalAmount, { currency: () => goalCurrency.value, money: true, unit: () => select('goal-unit').textContent, error: select('goal-error') });

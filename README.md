@@ -43,7 +43,7 @@ Kullanıcı menüsünden **Yedekler → CSV indir** seçeneğiyle hareketlerini 
 
 Şablonda `tarih`, `varlik`, `islem` ve `miktar` sütunları zorunlu. `birim_fiyat_tl` ve `not` isteğe bağlı. Tarihi `YYYY-AA-GG` veya `GG.AA.YYYY` biçiminde ve işlemi `Ekle` veya `Çıkar` olarak yaz. Birim alış fiyatı yalnızca ekleme satırlarında kullanılır. Aynı CSV’yi tekrar yüklediğinde kaydedilmiş işlemler atlanır. Hedef dahil Dirav kayıtlarının tamamını taşımak için JSON yedeğini kullan.
 
-Döviz ve metal fiyatları Harem Altın’ın canlı akışından ve Truncgil Finans’tan alınır. Kripto fiyatları Coinbase’den dakikada bir yenilenir ve USD/TL kuru ile TL’ye çevrilir. Dirav fiyatların kaynağını ve zamanını gösterir. Bağlantı kesildiğinde son alınan fiyatlar işaretlenir. [Harem Altın](https://canlipiyasalar.haremaltin.com/) · [Truncgil Finans](https://finans.truncgil.com/) · [Coinbase](https://exchange.coinbase.com/)
+Güncel USD/TL kuru Harem Altın’ın canlı akışından alınır. Diğer döviz ve metal fiyatları için Harem Altın ve Truncgil Finans kullanılır. Kripto fiyatları Coinbase’den dakikada bir yenilenir ve Harem Altın’ın USD/TL kuru ile TL’ye çevrilir. Dirav fiyatların kaynağını ve zamanını gösterir. Bağlantı kesildiğinde son alınan fiyatlar işaretlenir. [Harem Altın](https://canlipiyasalar.haremaltin.com/) · [Truncgil Finans](https://finans.truncgil.com/) · [Coinbase](https://exchange.coinbase.com/)
 
 ## Hesap ve eşitleme
 

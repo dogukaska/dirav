@@ -1,4 +1,5 @@
 import { createMarket } from './quote-feed.js';
+import { cryptoAssets } from './model.js';
 
 const cacheKey = 'dirav-quotes-2';
 
@@ -36,7 +37,13 @@ export function watchMarket(update) {
 
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey));
-    if (saved?.prices && saved.sources) show(saved, true);
+    if (saved?.prices && saved.sources) {
+      if (saved.prices.USD && saved.prices.USD.source !== 'harem') {
+        delete saved.prices.USD;
+        for (const code of cryptoAssets) delete saved.prices[code];
+      }
+      if (Object.keys(saved.prices).length || Object.keys(saved.crypto ?? {}).length) show(saved, true);
+    }
   } catch {}
 
   async function refresh() {
