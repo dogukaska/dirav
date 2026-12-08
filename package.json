@@ -1,0 +1,10 @@
+{
+  "name": "dirav",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.5" },
+  "scripts": {
+    "start": "node --use-system-ca --use-env-proxy server.mjs"
+  }
+}
