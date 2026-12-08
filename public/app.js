@@ -167,10 +167,7 @@ function renderAmounts() {
   const caption = missing ? 'Kuru olan varlıkların TL karşılığı'
     : stale ? 'Son alınan alış fiyatlarıyla TL karşılığı'
     : 'Alış fiyatlarıyla TL karşılığı';
-  const valuation = select('valuation');
-  if (valuation.lastChild.textContent.trim() !== caption) {
-    valuation.replaceChildren(element('span', '', 'TRY'), ' ' + caption);
-  }
+  setText('valuation', caption);
 
   const profit = select('profit-total');
   setText('profit-total', hiddenAmounts ? '••••' : accountedCost ? formatProfit(accountedGain, accountedCost) : '—');

@@ -36,7 +36,7 @@ export const assets = new Map([
     code, name: commonNames[code] ?? currencyNames.of(code) ?? code,
     mark: marks[code] ?? code.slice(0, 2), family: families[code] ?? 'currency', unit: code,
   }]),
-  ...metals.map(([code, name, unit]) => [code, { code, name, unit, family: 'gold' }]),
+  ...metals.map(([code, name, unit]) => [code, { code, name, unit, family: code === 'GUMUS' ? 'silver' : 'gold' }]),
 ]);
 
 export function parseUnits(value, { groupThousands = false } = {}) {

@@ -46,10 +46,7 @@
 
   <main class="wrap">
     <div class="page-heading">
-      <div>
-        <h1>Birikimlerim</h1>
-        <p>Varlıkların ve güncel TL karşılıkları.</p>
-      </div>
+      <h1>Birikimlerim</h1>
       <time id="today" class="today"></time>
     </div>
 
@@ -60,7 +57,7 @@
           <button id="visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
         </div>
         <p id="total" class="total">₺0<span class="total-decimals">,00</span></p>
-        <p id="valuation" class="valuation"><span>TRY</span> Alış fiyatlarıyla TL karşılığı</p>
+        <p id="valuation" class="valuation">Alış fiyatlarıyla TL karşılığı</p>
         <div class="profit-summary" id="profit-summary">
           <span>Kâr / zarar</span>
           <strong id="profit-total">—</strong>
@@ -71,15 +68,15 @@
 
       <section class="card quick" aria-labelledby="quick-title">
         <h2 id="quick-title">Hızlı işlem</h2>
-        <button type="button" class="button primary" data-transaction="add"><svg class="icon"><use href="#i-plus"/></svg> Birikim ekle<svg class="icon trailing"><use href="#i-in"/></svg></button>
-        <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-minus"/></svg> Birikim çıkar<svg class="icon trailing"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="button primary" data-transaction="add"><svg class="icon"><use href="#i-plus"/></svg> Birikim ekle</button>
+        <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-minus"/></svg> Birikim çıkar</button>
       </section>
 
       <section class="card panel assets" aria-labelledby="assets-title">
         <div class="panel-heading">
           <h2 id="assets-title">Varlıklarım</h2>
         </div>
-        <div class="asset-columns" aria-hidden="true"><span>Varlık</span><span>Miktar</span><span>TL değeri / Kâr-zarar</span></div>
+        <div class="asset-columns" aria-hidden="true"><span>Varlık</span><span>Miktar</span><span>TL değeri</span></div>
         <ul id="holdings" class="rows holdings" aria-label="Varlık bakiyeleri"></ul>
       </section>
 
@@ -122,15 +119,26 @@
         <button type="button" data-mode="add" aria-pressed="true"><svg class="icon"><use href="#i-plus"/></svg> Ekle</button>
         <button type="button" data-mode="subtract" aria-pressed="false"><svg class="icon"><use href="#i-minus"/></svg> Çıkar</button>
       </div>
-      <label class="field">Varlık<select id="transaction-asset" name="asset" required></select></label>
-      <label id="amount-label" class="field">Miktar
-        <span class="amount-field"><input id="amount" name="amount" inputmode="decimal" maxlength="22" placeholder="0,00" aria-describedby="available transaction-error" autocomplete="off" required><span id="amount-unit"></span></span>
-      </label>
-      <p id="available" class="field-note"></p>
-      <div id="purchase-fields">
-        <label class="field">Alış tarihi<input id="purchase-date" type="date" aria-describedby="purchase-hint" required></label>
-        <label class="field">Birim alış fiyatı (TL) <span class="optional">(isteğe bağlı)</span>
-          <input id="purchase-price" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="purchase-hint">
+      <div class="transaction-fields">
+        <label class="field">Varlık
+          <span class="select-field">
+            <select id="transaction-asset" name="asset" required></select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </span>
+        </label>
+        <div id="amount-label">
+          <label class="field">Miktar
+            <span class="amount-field"><input id="amount" name="amount" inputmode="decimal" maxlength="22" placeholder="0,00" aria-describedby="available transaction-error" autocomplete="off" required><span id="amount-unit"></span></span>
+          </label>
+          <p id="available" class="field-note"></p>
+        </div>
+      </div>
+      <div id="purchase-fields" class="purchase-fields">
+        <label class="field date-field">Alış tarihi
+          <input id="purchase-date" type="date" aria-describedby="purchase-hint" required>
+        </label>
+        <label class="field">Birim alış fiyatı
+          <span class="amount-field"><input id="purchase-price" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="purchase-hint" aria-label="Birim alış fiyatı (TL)"><span aria-hidden="true">TL</span></span>
         </label>
         <p id="purchase-hint" class="field-note" role="status"></p>
       </div>
