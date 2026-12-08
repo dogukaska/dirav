@@ -107,15 +107,13 @@ function icon(name) {
   return svg;
 }
 
-function assetName(asset, small = asset.unit === asset.code ? asset.code : asset.unit) {
+function assetName(asset) {
   const row = element('span', 'asset-name');
   const mark = element('span', 'asset-mark', asset.mark);
   mark.dataset.family = asset.family;
   mark.setAttribute('aria-hidden', 'true');
   if (!asset.mark) mark.append(icon('metal'));
-  const detail = element('span');
-  detail.append(element('strong', '', asset.name), element('small', '', small));
-  row.append(mark, detail);
+  row.append(mark, element('strong', '', asset.name));
   return row;
 }
 
