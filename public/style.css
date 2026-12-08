@@ -265,3 +265,22 @@ dialog::backdrop { background: #13251c68; }
   .history-row { gap: 7px; }
   .history-row .movement { width: 28px; height: 28px; }
 }
+
+.account-tabs { margin-top: 13px; }
+.account-password { position: relative; margin-top: 5px; }
+.account-password input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 72px 8px 10px;
+  border: 1px solid #dce4db;
+  border-radius: 10px;
+  background: #fafbf9;
+  color: inherit;
+  font-size: 1rem;
+}
+.account-password button { position: absolute; inset-inline-end: 5px; top: 50%; transform: translateY(-50%); }
+.account-identity { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; font-size: .9rem; }
+.account-identity p { overflow-wrap: anywhere; min-width: 0; font-weight: 670; }
+.account-actions { display: grid; gap: 7px; margin-top: 10px; }
+#account-status:empty { margin: 0; }
+#settings .settings-actions { padding-top: 14px; border-top: 1px solid var(--line); }

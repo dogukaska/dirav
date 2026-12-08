@@ -1,5 +1,5 @@
 const prefix = 'dirav-app-shell-';
-const version = '0001257a75f28d8e';
+const version = 'f9c02c634403fa51';
 const cacheName = prefix + version;
 const scope = new URL(self.registration.scope);
 const files = [
@@ -13,6 +13,10 @@ const files = [
   "./public/quote-feed.js",
   "./public/purchase-prices.js",
   "./public/logo.svg",
+  "./public/account.js",
+  "./public/cloud.js",
+  "./public/cloud-config.js",
+  "./public/vendor/supabase.js",
   "./public/icons/icon-192.png",
   "./public/icons/icon-512.png",
   "./public/icons/apple-touch-icon.png"

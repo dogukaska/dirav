@@ -3,6 +3,7 @@ import {
   ledger, mergeBackup, newLedger, parseUnits, purchaseSources, scale, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
+import { setupAccount } from './account.js';
 import { watchMarket } from './market.js';
 
 const select = id => document.getElementById(id);
@@ -27,6 +28,8 @@ const movementDeleteForm = select('movement-delete-form');
 const movementAmount = select('movement-amount');
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dirav-ledger') : null;
 let state = newLedger();
+let scope = 'main';
+let ledgerLoad = 0;
 let balances = new Map();
 let costs = new Map();
 let editingPurchase = null;
@@ -307,18 +310,42 @@ function updateLedger(data) {
   if (transactionDialog.open) syncAvailable();
 }
 
-async function changeLedger(update) {
-  const committed = await ledger(update);
-  updateLedger(committed);
-  channel?.postMessage('updated');
+function announceLedger(key, data) {
+  if (key === scope) {
+    ledgerLoad++;
+    updateLedger(data);
+  }
+  channel?.postMessage({ key });
+}
+
+function switchScope(key) {
+  if (key === scope) return;
+  scope = key;
+  ledgerLoad++;
+  if (transactionDialog.open) transactionDialog.close();
+  if (movementDialog.open) movementDialog.close();
+  updateLedger(newLedger());
+  loadLedger();
+}
+
+async function changeLedger(update, key = scope) {
+  if (key !== scope) throw new Error('Hesap değişti. Bu işlemi tekrar aç.');
+  const committed = await ledger(update, key);
+  announceLedger(key, committed);
+  account.requestSync(key, true);
 }
 
 async function loadLedger() {
+  const key = scope;
+  const load = ++ledgerLoad;
   try {
-    updateLedger(await ledger());
-    warn('app-error', '');
+    const data = await ledger(null, key);
+    if (load === ledgerLoad) {
+      updateLedger(data);
+      warn('app-error', '');
+    }
   } catch {
-    warn('app-error', 'Tarayıcıdaki kayıtlar açılmadı. Sayfayı yenileyip tekrar dene.');
+    if (load === ledgerLoad) warn('app-error', 'Tarayıcıdaki kayıtlar açılmadı. Sayfayı yenileyip tekrar dene.');
   }
 }
 
@@ -631,7 +658,9 @@ select('visibility').addEventListener('click', () => {
 
 select('export').addEventListener('click', async () => {
   try {
-    const data = await ledger();
+    const key = scope;
+    const data = await ledger(null, key);
+    if (key !== scope) throw new Error('Hesap değişti.');
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const link = element('a');
     link.href = url;
@@ -649,20 +678,24 @@ select('backup-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (!file) return;
+  const key = scope;
   try {
     if (file.size > 25_000_000) throw new Error('25 MB’tan küçük bir yedek seç.');
     let content;
     try { content = JSON.parse(await file.text()); }
     catch { throw new Error('Geçerli bir Dirav yedek dosyası seç.'); }
     const backup = validateBackup(content);
-    await changeLedger(current => mergeBackup(current, backup));
+    await changeLedger(current => mergeBackup(current, backup), key);
     setText('settings-status', 'Yedek birleştirildi.');
   } catch (error) {
     setText('settings-status', error.message || 'Yedek içe aktarılamadı.');
   }
 });
 
-channel?.addEventListener('message', loadLedger);
+const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });
+channel?.addEventListener('message', event => {
+  if ((event.data === 'updated' ? 'main' : event.data?.key) === scope) loadLedger();
+});
 window.addEventListener('pageshow', loadLedger);
 
 select('today').textContent = dateFormat.format(Date.now());

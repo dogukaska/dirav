@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8f9f5">
   <meta name="description" content="Dirav, kişisel birikim ve canlı piyasa takibi.">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com https://api.frankfurter.dev; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com https://api.frankfurter.dev https://fipnkknquezczlohssms.supabase.co; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./public/icons/apple-touch-icon.png">
   <title>Dirav — Birikimlerim</title>
@@ -110,7 +110,7 @@
         </div>
       </section>
     </div>
-    <footer class="footer"><span><svg class="icon"><use href="#i-lock"/></svg> Kayıtların bu tarayıcıda saklanır</span></footer>
+    <footer class="footer"><span><svg class="icon"><use href="#i-lock"/></svg> <span id="storage-caption">Kayıtların bu tarayıcıda saklanır</span></span></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
@@ -174,7 +174,34 @@
 
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">Kişisel alan</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
-    <p class="dialog-copy">İşlemlerin bu tarayıcıda saklanır. Birikimlerini başka bir tarayıcıya taşımak için yedek alabilirsin.</p>
+    <div id="account-form-panel">
+      <p class="dialog-copy">Dijital Çakı hesabınla giriş yaparak birikimlerini cihazların arasında eşitle.</p>
+      <div class="segmented account-tabs" aria-label="Hesap işlemi">
+        <button type="button" id="account-login-tab" aria-pressed="true">Giriş yap</button>
+        <button type="button" id="account-signup-tab" aria-pressed="false">Üye ol</button>
+      </div>
+      <form id="account-form">
+        <label class="field">E-posta<input id="account-email" type="email" autocomplete="username" required></label>
+        <label for="account-password" class="field">Parola</label>
+        <div class="account-password">
+          <input id="account-password" type="password" autocomplete="current-password" aria-describedby="account-signup-guide" required>
+          <button type="button" id="account-toggle-password" class="quiet" aria-label="Parola görünürlüğü" aria-pressed="false">Göster</button>
+        </div>
+        <p id="account-signup-guide" class="field-note" hidden>En az 12 karakter kullan.</p>
+        <button id="account-submit" type="submit" class="button primary full">Giriş yap</button>
+      </form>
+    </div>
+    <div id="account-panel" hidden>
+      <div class="account-identity">
+        <p id="account-email-address"></p>
+        <button id="account-sign-out" type="button" class="quiet">Çıkış yap</button>
+      </div>
+      <div class="account-actions">
+        <button id="account-sync-now" type="button" class="button secondary">Şimdi eşitle</button>
+        <button id="account-copy-local" type="button" class="button secondary" hidden>Yerel kayıtları hesaba kopyala</button>
+      </div>
+    </div>
+    <p id="account-status" class="field-note" role="status"></p>
     <div class="settings-actions">
       <button id="export" class="button secondary" type="button"><svg class="icon"><use href="#i-download"/></svg> Yedeği indir</button>
       <button id="choose-import" class="button secondary" type="button"><svg class="icon"><use href="#i-upload"/></svg> Yedeği içe aktar</button>

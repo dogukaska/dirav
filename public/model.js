@@ -225,21 +225,22 @@ function openDatabase() {
   return database;
 }
 
-export async function ledger(update) {
+export async function ledger(update, key = 'main') {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('ledger', update ? 'readwrite' : 'readonly');
     const store = transaction.objectStore('ledger');
-    const read = store.get('main');
+    const read = store.get(key);
     let data;
     let failure;
 
     read.onsuccess = () => {
-      data = read.result ?? newLedger();
+      const previous = read.result ?? newLedger();
+      data = previous;
       if (!update) return;
       try {
-        data = update(data);
-        store.put(data, 'main');
+        data = update(previous);
+        if (data !== previous) store.put(data, key);
       } catch (error) {
         failure = error;
         transaction.abort();

@@ -8,7 +8,7 @@ const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/logo.svg', ['logo.svg', 'image/svg+xml']],
-  ...['app', 'model', 'market', 'quote-feed', 'purchase-prices'].map(name => ['/' + name + '.js', [name + '.js', 'text/javascript; charset=utf-8']]),
+  ...['app', 'model', 'market', 'quote-feed', 'purchase-prices', 'account', 'cloud', 'cloud-config', 'vendor/supabase'].map(name => ['/' + name + '.js', [name + '.js', 'text/javascript; charset=utf-8']]),
 ]);
 const files = new Map(await Promise.all([...staticFiles].map(async ([path, [name, type]]) => [
   path, { type, data: await readFile(new URL('./public/' + name, import.meta.url)) },
