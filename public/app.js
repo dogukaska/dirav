@@ -736,7 +736,7 @@ async function saveMovement(units, errorId, sale) {
   try {
     await changeLedger(current => changeMovement(current, original, units, sale), scope, { animateTotal: true });
     movementDialog.close();
-    const target = document.querySelector('[data-edit-movement="' + original.id + '"]') ?? select('history-title');
+    const target = document.querySelector('[data-edit-movement="' + original.id + '"]') ?? select('history-section-toggle');
     target.focus({ preventScroll: true });
     say(units === null ? 'İşlem silindi.' : 'İşlem güncellendi.');
   } catch (error) {
@@ -959,6 +959,12 @@ transactionForm.addEventListener('submit', async event => {
     updating = false;
     syncSubmit();
   }
+});
+
+select('history-section-toggle').addEventListener('click', event => {
+  const body = select('history-body');
+  body.hidden = !body.hidden;
+  event.currentTarget.setAttribute('aria-expanded', String(!body.hidden));
 });
 
 select('history-toggle').addEventListener('click', event => {

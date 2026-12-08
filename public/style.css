@@ -282,7 +282,8 @@ tbody td:last-child { color: var(--green); font-weight: 670; }
 .allocation-item > span:nth-child(2) { overflow-wrap: anywhere; }
 .allocation-item strong { font-variant-numeric: tabular-nums; }
 .allocation-swatch { width: 8px; height: 8px; border-radius: 3px; }
-.history .panel-heading { min-height: 55px; }
+.history .panel-heading { min-height: 55px; gap: 6px; flex-wrap: wrap; }
+.history .panel-heading:has(#history-section-toggle[aria-expanded="false"]) #history-toggle { display: none; }
 .empty { display: flex; align-items: center; gap: 12px; padding: 12px 0 18px; color: var(--muted); }
 .empty strong { color: #47584c; font-size: .85rem; }
 .empty p { margin-top: 3px; font-size: .78rem; }
@@ -423,10 +424,10 @@ dialog::backdrop { background: #13251c68; }
 .period-summary { margin-top: 12px; padding-top: 10px; border-top: 1px solid #ffffff26; }
 .period-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #d0e2d7; }
 .period-heading h3 { margin: 0; font-size: .83rem; font-weight: 690; }
-#period-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 3px; background: transparent; color: inherit; border: 0; border-radius: 5px; text-align: start; }
+.section-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 3px; background: transparent; color: inherit; border: 0; border-radius: 5px; text-align: start; }
 #period-toggle:focus-visible { outline-color: #e6f2d5; }
-#period-toggle .icon { width: 12px; height: 12px; flex: none; }
-#period-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.section-toggle .icon { width: 12px; height: 12px; flex: none; }
+.section-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .period-heading > span:last-child { margin-inline-start: auto; font-size: .74rem; }
 .period-values { margin: 5px 0 0; }
 .period-values > div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: baseline; gap: 8px; padding-block: 4px; font-size: .78rem; overflow-wrap: anywhere; }
