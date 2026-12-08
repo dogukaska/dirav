@@ -31,9 +31,17 @@ Gram altın, dolar, gram gümüş, sterlin, euro, Bitcoin ve Ethereum için mikt
 
 **Toplam Birikim** kartında TL ve USD arasında geçiş yapabilirsin. **Varlık dağılımı** grafiği, her varlığın toplam içindeki güncel payını gösterir. **Birikim hedefi** kartında TL veya USD cinsinden hedef belirleyip ilerlemeni takip edebilirsin.
 
+**Birikim grafiği**, son 30 gün, 90 gün veya 1 yıl için piyasa değerini ve tahmini net eklenen tutarı TL cinsinden gösterir. Bir tarihe dokunarak veya kaydırıcıyı kullanarak o günün tutarlarına bakabilirsin. Net tutarda kayıtlı alış fiyatı kullanılır. Alış fiyatı boş olan eklemeler ve çıkarma işlemleri için ilgili tarihin referans fiyatı kullanılır. Gerekli fiyatlar eksikse grafikte boşluk görünür. Geçmiş döviz ve metal fiyatları Frankfurter’dan, kripto kapanışları Coinbase’den gelir.
+
 Kâr veya zarar, kalan birikimin TL değeriyle maliyeti arasındaki farkı ve yüzde değişimini gösterir. Çıkarmalar kalan maliyeti ortalama alış fiyatıyla azaltır. Eksik maliyet verileri kısmi hesap olarak işaretlenir. **Son hareketler** bölümünden eski işlemlerin alış bilgilerini tamamlayabilir, miktarını düzeltebilir veya işlemi silebilirsin.
 
 Oturum açmadan kullanılan kayıtlar bu tarayıcıda saklanır. Kullanıcı menüsündeki **Yedekler** bölümünden JSON yedeği indirip başka bir tarayıcıya aktarabilirsin.
+
+## Excel ve CSV
+
+Kullanıcı menüsünden **Yedekler → CSV indir** seçeneğiyle hareketlerini Excel’de açılabilecek bir dosya olarak indir. Excel’de hazırladığın hareketleri aktarmak için **Örnek CSV indir** seçeneğiyle şablonu al, doldur ve CSV olarak kaydet. **CSV içe aktar** ile dosyayı seçtikten sonra önizlemedeki işlemleri onayla.
+
+Şablonda `tarih`, `varlik`, `islem` ve `miktar` sütunları zorunlu. `birim_fiyat_tl` ve `not` isteğe bağlı. Tarihi `YYYY-AA-GG` veya `GG.AA.YYYY` biçiminde ve işlemi `Ekle` veya `Çıkar` olarak yaz. Birim alış fiyatı yalnızca ekleme satırlarında kullanılır. Aynı CSV’yi tekrar yüklediğinde kaydedilmiş işlemler atlanır. Hedef dahil Dirav kayıtlarının tamamını taşımak için JSON yedeğini kullan.
 
 Döviz ve metal fiyatları Harem Altın’ın canlı akışından ve Truncgil Finans’tan alınır. Kripto fiyatları Coinbase’den dakikada bir yenilenir ve USD/TL kuru ile TL’ye çevrilir. Dirav fiyatların kaynağını ve zamanını gösterir. Bağlantı kesildiğinde son alınan fiyatlar işaretlenir. [Harem Altın](https://canlipiyasalar.haremaltin.com/) · [Truncgil Finans](https://finans.truncgil.com/) · [Coinbase](https://exchange.coinbase.com/)
 

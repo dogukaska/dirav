@@ -3,7 +3,9 @@ import {
   ledger, mergeBackup, newLedger, parseUnits, purchaseSources, scale, scaleFor, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
+import { exportMovements, importMovements, planMovements, sampleMovements } from './movements-csv.js';
 import { setupAccount } from './account.js';
+import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
 
 const select = id => document.getElementById(id);
@@ -32,6 +34,7 @@ const currencyButtons = select('total-currency').querySelectorAll('button');
 const goalDialog = select('goal-dialog');
 const goalAmount = select('goal-amount');
 const goalCurrency = select('goal-currency');
+const settingsDialog = select('settings');
 const lira = { buy: 1, fresh: true };
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dirav-ledger') : null;
 let state = newLedger();
@@ -45,6 +48,11 @@ let savingMovement = false;
 let purchaseQuote;
 let priceRequest;
 let market = { prices: new Map(), crypto: new Map(), status: 'pending', sources: {} };
+const trend = setupTrend(code => {
+  if (code === 'TRY') return 1;
+  const row = market.prices.get(code);
+  if (row?.fresh && dayInIstanbul(row.time) === dayInIstanbul()) return row.buy;
+});
 let mode = 'add';
 let showHistory = false;
 let updating = false;
@@ -53,6 +61,8 @@ let hiddenAmounts = false;
 let totalCurrency = 'TRY';
 let allocationKey = '';
 let savingGoal = false;
+let csvPreview;
+let csvRead = 0;
 try {
   hiddenAmounts = localStorage.getItem('dirav-mask') === 'true';
   if (localStorage.getItem('dirav-total-currency') === 'USD') totalCurrency = 'USD';
@@ -397,6 +407,7 @@ function updateLedger(data) {
   renderAmounts();
   renderHistory();
   renderMarket();
+  trend.update(state.transactions, hiddenAmounts);
   if (transactionDialog.open) syncAvailable();
 }
 
@@ -415,6 +426,7 @@ function switchScope(key) {
   if (transactionDialog.open) transactionDialog.close();
   if (movementDialog.open) movementDialog.close();
   if (goalDialog.open) goalDialog.close();
+  if (settingsDialog.open) settingsDialog.close();
   updateLedger(newLedger());
   loadLedger();
 }
@@ -600,6 +612,7 @@ function renderVisibility() {
   button.setAttribute('aria-label', hiddenAmounts ? 'Tutarları göster' : 'Tutarları gizle');
   renderAmounts();
   renderHistory();
+  trend.update(state.transactions, hiddenAmounts);
 }
 
 document.addEventListener('click', event => {
@@ -610,7 +623,7 @@ document.addEventListener('click', event => {
   if (close !== undefined) button.closest('dialog').close();
   if (dialog === 'settings') {
     setText('settings-status', '');
-    select('settings').showModal();
+    settingsDialog.showModal();
   }
   if (transaction) openTransaction(transaction);
   if (holding) openTransaction(defaultAssets.includes(holding) ? 'add' : 'subtract', holding);
@@ -815,17 +828,21 @@ for (const button of currencyButtons) {
   });
 }
 
+function download(content, type, filename) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = element('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2_000);
+}
+
 select('export').addEventListener('click', async () => {
   try {
     const key = scope;
     const data = await ledger(null, key);
     if (key !== scope) throw new Error('Hesap değişti.');
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    const link = element('a');
-    link.href = url;
-    link.download = 'dirav-yedek-' + new Date().toISOString().slice(0, 10) + '.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2_000);
+    download(JSON.stringify(data, null, 2), 'application/json', 'dirav-yedek-' + dayInIstanbul() + '.json');
     setText('settings-status', 'Yedek hazır.');
   } catch {
     setText('settings-status', 'Yedek hazırlanamadı.');
@@ -851,6 +868,90 @@ select('backup-file').addEventListener('change', async event => {
   }
 });
 
+function clearCsv() {
+  csvRead++;
+  csvPreview = undefined;
+  select('csv-rows').replaceChildren();
+  select('csv-preview').hidden = true;
+  select('confirm-csv').disabled = false;
+  setText('csv-status', '');
+}
+
+settingsDialog.addEventListener('close', clearCsv);
+select('cancel-csv').addEventListener('click', clearCsv);
+select('sample-csv').addEventListener('click', () => download(sampleMovements(), 'text/csv;charset=utf-8', 'dirav-ornek.csv'));
+select('choose-csv').addEventListener('click', () => select('csv-file').click());
+select('export-csv').addEventListener('click', async () => {
+  const key = scope;
+  try {
+    const { transactions } = await ledger(null, key);
+    if (key !== scope) return;
+    if (!transactions.length) {
+      setText('csv-status', 'İndirilecek işlem yok.');
+      return;
+    }
+    download(exportMovements(transactions), 'text/csv;charset=utf-8', 'dirav-islemler-' + dayInIstanbul() + '.csv');
+    setText('csv-status', 'CSV hazır.');
+  } catch {
+    if (key === scope) setText('csv-status', 'CSV hazırlanamadı.');
+  }
+});
+
+select('csv-file').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  clearCsv();
+  const read = csvRead;
+  const key = scope;
+  setText('csv-status', 'İşlemler kontrol ediliyor…');
+  try {
+    if (file.size > 25_000_000) throw new Error('25 MB’tan küçük bir CSV dosyası seç.');
+    const rows = await importMovements(await file.text(), dayInIstanbul());
+    const current = await ledger(null, key);
+    if (read !== csvRead || key !== scope || !settingsDialog.open) return;
+    const { added, skipped } = planMovements(current, rows);
+    if (!added.length) {
+      setText('csv-status', 'Yeni işlem bulunamadı. ' + skipped + ' işlem atlandı.');
+      return;
+    }
+    csvPreview = { rows, key };
+    const entries = added.slice(0, 6).map(row => element('li', '', [
+      displayDate(row.purchase?.date ?? dayInIstanbul(row.at)),
+      row.mode === 'add' ? 'Ekle' : 'Çıkar', assets.get(row.code).name,
+      hiddenAmounts ? '••••' : quantity(row.code, row.units),
+    ].join(' · ')));
+    if (added.length > entries.length) entries.push(element('li', '', `${added.length - entries.length} işlem daha`));
+    select('csv-rows').replaceChildren(...entries);
+    select('csv-preview').hidden = false;
+    setText('csv-status', `${added.length} işlem aktarılmaya hazır.` + (skipped ? ` ${skipped} işlem atlanacak.` : ''));
+  } catch (error) {
+    if (read === csvRead) setText('csv-status', error.message || 'CSV okunamadı.');
+  }
+});
+
+select('confirm-csv').addEventListener('click', async event => {
+  const preview = csvPreview;
+  if (!preview || preview.key !== scope) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  let plan;
+  try {
+    await changeLedger(current => {
+      if (preview !== csvPreview || preview.key !== scope) return current;
+      plan = planMovements(current, preview.rows);
+      return plan.data;
+    }, preview.key);
+    if (preview !== csvPreview || !plan) return;
+    clearCsv();
+    setText('csv-status', `${plan.added.length} işlem aktarıldı.` + (plan.skipped ? ` ${plan.skipped} işlem atlandı.` : ''));
+  } catch (error) {
+    if (preview === csvPreview) setText('csv-status', error.message || 'CSV aktarılamadı.');
+  } finally {
+    if (preview === csvPreview) button.disabled = false;
+  }
+});
+
 const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });
 channel?.addEventListener('message', event => {
   if ((event.data === 'updated' ? 'main' : event.data?.key) === scope) loadLedger();
@@ -867,6 +968,7 @@ const refresh = watchMarket(snapshot => {
   market = snapshot;
   renderMarket();
   renderAmounts();
+  trend.updateMarket();
   if (transactionDialog.open && mode === 'add' && !editingPurchase
       && (!purchaseQuote || ['history', 'cryptoHistory'].includes(purchaseQuote.source))) {
     const live = livePurchaseQuote(transactionAsset.value, purchaseDate.value);

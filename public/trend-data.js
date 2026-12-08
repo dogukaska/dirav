@@ -1,0 +1,156 @@
+import { dayInIstanbul, scaleFor } from './model.js';
+import { coinbaseProduct } from './quote-feed.js';
+
+const dayLength = 86_400_000;
+const windowDays = 180;
+const fx = { USD: 'TRY', EUR: 'EUR', GBP: 'GBP', GRA: 'XAU', GUMUS: 'XAG' };
+const coins = new Set(['BTC', 'ETH']);
+const cachedPrices = new Map();
+export const dayNumber = date => Date.parse(date + 'T00:00:00Z') / dayLength;
+export const dateAt = day => new Date(day * dayLength).toISOString().slice(0, 10);
+
+function needsRate(code) {
+  return Object.hasOwn(fx, code) || coins.has(code);
+}
+
+export function trendMovements(transactions) {
+  return transactions.map(({ at, code, mode, purchase, units }) => ({
+    day: dayNumber(mode === 'add' && purchase ? purchase.date : dayInIstanbul(at)),
+    at, code, mode, units, price: code === 'TRY' ? 1 : purchase?.price,
+  })).filter(row => Number.isFinite(row.day)).sort((a, b) => a.day - b.day || a.at - b.at);
+}
+
+async function fetchRows(url, signal) {
+  const saved = cachedPrices.get(url.href);
+  if (saved) return saved;
+  try {
+    const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(9_000)]) });
+    if (!response.ok) return [];
+    const rows = await response.json();
+    if (!Array.isArray(rows) || signal.aborted) return [];
+    if (rows.length) {
+      if (cachedPrices.size >= 36) cachedPrices.delete(cachedPrices.keys().next().value);
+      cachedPrices.set(url.href, rows);
+    }
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+export async function loadTrendRates(movements, first, today, signal) {
+  const windows = new Map();
+  function windowFor(day) {
+    const anchor = Math.floor(day / windowDays) * windowDays;
+    if (!windows.has(anchor)) windows.set(anchor, new Set());
+    return windows.get(anchor);
+  }
+
+  const relevant = new Set();
+  const opening = new Map();
+  for (const row of movements) {
+    if (row.day > today || !needsRate(row.code)) continue;
+    if (!row.price) windowFor(row.day).add(row.code);
+    if (row.day >= first) relevant.add(row.code);
+    else opening.set(row.code, (opening.get(row.code) ?? 0) + (row.mode === 'add' ? row.units : -row.units));
+  }
+  for (const [code, units] of opening) {
+    if (units !== 0) relevant.add(code);
+  }
+  if (relevant.size) {
+    for (let day = first; day <= today; day++) {
+      const codes = windowFor(day);
+      for (const code of relevant) codes.add(code);
+    }
+  }
+
+  const rates = new Map();
+  function put(code, day, price) {
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(day)) return;
+    if (!rates.has(code)) rates.set(code, new Map());
+    rates.get(code).set(day, price);
+  }
+
+  const requests = [];
+  for (const [anchor, codes] of windows) {
+    const end = Math.min(today, anchor + windowDays - 1);
+    const symbols = new Set(['TRY']);
+    for (const code of codes) {
+      if (Object.hasOwn(fx, code)) symbols.add(fx[code]);
+      if (!coins.has(code)) continue;
+      const url = new URL(coinbaseProduct(code) + '/candles');
+      url.search = new URLSearchParams({ start: dateAt(anchor) + 'T00:00:00Z', end: dateAt(end + 1) + 'T00:00:00Z', granularity: '86400' });
+      requests.push(fetchRows(url, signal).then(rows => {
+        for (const row of rows) {
+          const day = row?.[0] * 1_000 / dayLength;
+          // Today's candle is still open. Use its opening price until there is a live quote.
+          if (Number.isInteger(day) && day >= anchor && day <= end) put(code, day, row[day === today ? 3 : 4]);
+        }
+      }));
+    }
+    const url = new URL('https://api.frankfurter.dev/v2/rates');
+    url.search = new URLSearchParams({ from: dateAt(anchor - 7), to: dateAt(end), base: 'USD', quotes: [...symbols].sort().join(',') });
+    requests.push(fetchRows(url, signal).then(rows => {
+      for (const row of rows) {
+        if (row?.base !== 'USD' || !symbols.has(row.quote)) continue;
+        const day = dayNumber(row.date);
+        if (day >= anchor - 7 && day <= end) put(row.quote, day, row.rate);
+      }
+    }));
+  }
+
+  await Promise.all(requests);
+
+  function rateAt(symbol, date) {
+    const series = rates.get(symbol);
+    for (let offset = 0; series && offset <= 7; offset++) {
+      const value = series.get(date - offset);
+      if (value !== undefined) return value;
+    }
+  }
+
+  return (code, day) => {
+    if (code === 'TRY') return 1;
+    const lira = rateAt('TRY', day);
+    if (lira === undefined) return;
+    if (code === 'USD') return lira;
+    if (coins.has(code)) {
+      const dollarPrice = rates.get(code)?.get(day);
+      return dollarPrice === undefined ? undefined : dollarPrice * lira;
+    }
+    const exchange = rateAt(fx[code], day);
+    if (exchange === undefined) return;
+    return lira / exchange / (code === 'GRA' || code === 'GUMUS' ? 31.1034768 : 1);
+  };
+}
+
+export function trendPoints(movements, first, today, history, livePrice) {
+  const points = [];
+  const holdings = new Map();
+  let net = 0;
+  let netKnown = true;
+  let next = 0;
+  const valueAt = (code, day) => day === today ? livePrice(code) ?? history(code, day) : history(code, day);
+  for (let day = first; day <= today; day++) {
+    while (next < movements.length && movements[next].day <= day) {
+      const { code, mode, units, price, day: eventDay } = movements[next++];
+      const delta = mode === 'add' ? units : -units;
+      holdings.set(code, (holdings.get(code) ?? 0) + delta);
+      const unitPrice = price ?? history(code, eventDay) ?? (eventDay === today ? livePrice(code) : undefined);
+      if (unitPrice === undefined) netKnown = false;
+      else net += delta / scaleFor(code) * unitPrice;
+    }
+    let value = 0;
+    for (const [code, units] of holdings) {
+      if (units === 0) continue;
+      const rate = valueAt(code, day);
+      if (rate === undefined || units < 0) {
+        value = null;
+        break;
+      }
+      value += units / scaleFor(code) * rate;
+    }
+    points.push({ day, value, net: netKnown ? net : null });
+  }
+  return points;
+}

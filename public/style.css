@@ -163,7 +163,19 @@ tbody td:last-child { color: var(--green); font-weight: 670; }
 .market-footer a { text-decoration-color: #97a99d; text-underline-offset: 2px; }
 .market-footer .icon-button { width: 34px; height: 34px; }
 .market-footer .icon { width: 16px; height: 16px; }
-.history { grid-column: 1 / -1; }
+.history, .trend { grid-column: 1 / -1; }
+.trend { padding-bottom: 16px; }
+.trend .panel-heading { gap: 8px; }
+#trend-range { flex: none; min-height: 36px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--green); background: var(--white); font-size: .82rem; }
+.trend-date { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; }
+.trend-legend { display: flex; flex-wrap: wrap; gap: 9px 28px; margin: 10px 0 6px; }
+.trend-legend dt { color: var(--muted); font-size: .78rem; }
+.trend-legend dt::before { content: ''; display: inline-block; width: 14px; margin-right: 6px; vertical-align: middle; border-top: 2px solid #23614d; }
+.trend-legend div + div dt::before { border-top: 2px dashed #735690; }
+.trend-legend dd { margin: 1px 0 0; font-size: .97rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#trend-chart { width: 100%; height: clamp(150px, 25vw, 225px); display: block; }
+#trend-day { display: block; width: 100%; margin: 0 0 8px; min-height: 26px; accent-color: var(--green); }
+#trend-note:not(:empty) { margin-top: 6px; }
 .goal, .allocation { padding-bottom: 16px; }
 .goal-amounts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .goal-amounts strong { font-size: 1.18rem; letter-spacing: -.035em; }
@@ -213,6 +225,12 @@ dialog::backdrop { background: #13251c68; }
 .error { color: #a12d26; }
 .full { justify-content: center; width: 100%; margin-top: 15px; }
 .settings-actions { display: grid; gap: 7px; margin-top: 15px; }
+.csv-controls { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+.csv-controls h3 { margin: 0; font-size: .92rem; }
+.csv-controls .settings-actions { margin-top: 8px; }
+#sample-csv { margin-top: 4px; }
+#csv-rows { margin-top: 10px; }
+#csv-rows li { padding: 6px 0; border-top: 1px solid var(--line); font-size: .81rem; overflow-wrap: anywhere; }
 .toast, .app-error { position: fixed; z-index: 2; bottom: 18px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); display: flex; align-items: center; gap: 8px; padding: 10px 13px; border-radius: 10px; background: #163f34; color: #fff; box-shadow: 0 5px 15px #14291b33; font-size: .85rem; }
 .app-error { background: #822c24; }
 @media (max-width: 765px) {

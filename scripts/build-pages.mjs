@@ -5,6 +5,7 @@ const root = new URL('../', import.meta.url);
 const source = new URL('public/', root);
 const assets = [
   'style.css', 'app.js', 'model.js', 'market.js', 'quote-feed.js', 'purchase-prices.js', 'logo.svg',
+  'trend.js', 'trend-data.js', 'movements-csv.js',
   'account.js', 'cloud.js', 'cloud-config.js', 'vendor/supabase.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];

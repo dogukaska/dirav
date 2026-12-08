@@ -143,6 +143,26 @@
         </div>
       </section>
 
+      <section class="card panel trend" aria-labelledby="trend-title">
+        <div class="panel-heading">
+          <h2 id="trend-title">Birikim grafiği</h2>
+          <select id="trend-range" aria-label="Grafik aralığı" disabled>
+            <option value="30">30 gün</option><option value="90">90 gün</option><option value="365">1 yıl</option>
+          </select>
+        </div>
+        <div id="trend-details" hidden>
+          <p class="trend-date"><time id="trend-date"></time> <span>TL</span></p>
+          <dl class="trend-legend">
+            <div><dt>Piyasa değeri</dt><dd id="trend-value"></dd></div>
+            <div><dt>Net eklenen (tahmini)</dt><dd id="trend-net"></dd></div>
+          </dl>
+          <canvas id="trend-chart" role="img" aria-label="Piyasa değeri ve net eklenen tutarın TL cinsinden zaman grafiği"></canvas>
+          <input id="trend-day" type="range" min="0" max="0" value="0" aria-label="Grafikte gösterilecek günü seç">
+          <p class="insight-note">Net tutar, alış maliyetinden tahmini çıkarma değerleri düşülerek hesaplanır.</p>
+        </div>
+        <p id="trend-note" class="insight-note" role="status">İlk işlemini eklediğinde grafik burada görünecek.</p>
+      </section>
+
       <section class="card panel history" aria-labelledby="history-title">
         <div class="panel-heading">
           <h2 id="history-title" tabindex="-1">Son hareketler</h2>
@@ -260,6 +280,23 @@
       <input id="backup-file" type="file" accept=".json,application/json" hidden>
     </div>
     <p id="settings-status" class="field-note" role="status"></p>
+    <section class="csv-controls" aria-labelledby="csv-title">
+      <h3 id="csv-title">İşlemler · CSV</h3>
+      <div class="settings-actions">
+        <button id="export-csv" class="button secondary" type="button"><svg class="icon"><use href="#i-download"/></svg> CSV indir</button>
+        <button id="choose-csv" class="button secondary" type="button"><svg class="icon"><use href="#i-upload"/></svg> CSV içe aktar</button>
+        <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
+      </div>
+      <button id="sample-csv" class="quiet" type="button">Örnek CSV indir</button>
+      <p id="csv-status" class="field-note" role="status"></p>
+      <div id="csv-preview" hidden>
+        <ul id="csv-rows" class="rows" aria-label="Aktarılacak işlemler"></ul>
+        <div class="movement-actions">
+          <button id="cancel-csv" type="button" class="button secondary">Vazgeç</button>
+          <button id="confirm-csv" type="button" class="button primary">İşlemleri aktar</button>
+        </div>
+      </div>
+    </section>
   </dialog>
 
   <p id="app-error" class="app-error" role="alert" hidden></p>

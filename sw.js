@@ -1,5 +1,5 @@
 const prefix = 'dirav-app-shell-';
-const version = 'b67e1e1a84630bc0';
+const version = '596379bdd2e7115a';
 const cacheName = prefix + version;
 const scope = new URL(self.registration.scope);
 const files = [
@@ -13,6 +13,9 @@ const files = [
   "./public/quote-feed.js",
   "./public/purchase-prices.js",
   "./public/logo.svg",
+  "./public/trend.js",
+  "./public/trend-data.js",
+  "./public/movements-csv.js",
   "./public/account.js",
   "./public/cloud.js",
   "./public/cloud-config.js",
