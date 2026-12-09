@@ -23,7 +23,7 @@ export function setupAllocation() {
     const active = preview ?? pinned;
     const item = entries.find(entry => entry.code === active);
     label.textContent = item?.label ?? 'Toplam';
-    amount.textContent = format(item?.value ?? total);
+    amount.textContent = item?.amount ?? format(total);
     share.textContent = item ? shareText(item.value / total) : '';
     for (const { code } of entries) {
       const { button, part } = elements.get(code);
@@ -106,7 +106,7 @@ export function setupAllocation() {
       list.replaceChildren(...nodes.map(row => row.item));
     }
     let at = 0;
-    for (const { code, label: name, value } of entries) {
+    for (const { code, label: name, value, amount } of entries) {
       const { part, button, shareLabel } = elements.get(code);
       const portion = value / total;
       const turns = portion * 100;
@@ -115,7 +115,7 @@ export function setupAllocation() {
       part.setAttribute('stroke-dashoffset', String(-at - gap / 2));
       at += turns;
       shareLabel.textContent = shareText(portion);
-      button.setAttribute('aria-label', `${name}, ${format(value)}, ${shareText(portion)}`);
+      button.setAttribute('aria-label', `${name}, ${amount}, ${shareText(portion)}`);
     }
     readout();
   };

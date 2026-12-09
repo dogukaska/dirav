@@ -335,7 +335,12 @@ function renderGoal(portfolio) {
 function renderAllocation(portfolio) {
   const { positions, total, missing, stale } = portfolio;
   const formatter = baseMoney.get(totalCurrency);
-  const rows = hiddenAmounts ? [] : positions.map(({ code, value }) => ({ code, value, label: assets.get(code).name }));
+  const rows = hiddenAmounts ? [] : positions.map(({ code, value }) => {
+    const asset = assets.get(code);
+    const currency = asset.unit === code && !cryptoAssets.includes(code);
+    const amount = currency ? quantity(code, balances.get(code)) : formatter.format(value);
+    return { code, value, amount, label: asset.name };
+  });
   paintAllocation(rows, formatter.format);
   setText('allocation-note', hiddenAmounts ? 'Tutarlar gizli.'
     : missing ? (total ? 'Dağılım, fiyatı bulunan varlıkları gösterir.' : 'Dağılım için piyasa fiyatı bekleniyor.')
