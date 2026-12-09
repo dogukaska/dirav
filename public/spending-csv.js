@@ -68,13 +68,38 @@ export function selectSpendingRows(preview, direction) {
     || row.sign === 'expense' || row.sign === direction);
 }
 
+function availableImportId(saved, baseId) {
+  let id = baseId;
+  for (let attempt = 1; saved.get(id)?.undoneImport; attempt++) id = baseId + '@' + attempt;
+  return saved.has(id) ? null : id;
+}
+
 export function planSpendingImport(ledger, records) {
-  const saved = new Set((ledger.expenses ?? []).map(row => row.id));
-  const added = records.filter(row => !saved.has(row.id));
+  const saved = new Map((ledger.expenses ?? []).map(row => [row.id, row]));
+  const added = [];
+  for (const { sign, ...row } of records) {
+    row.id = availableImportId(saved, row.id);
+    if (!row.id) continue;
+    saved.set(row.id, row);
+    added.push(row);
+  }
   if (!added.length) return { added, data: ledger };
   const updatedAt = Date.now();
-  const valid = readSpending([...(ledger.expenses ?? []), ...added.map(({ sign, ...row }) => ({ ...row, updatedAt }))]);
-  return { added, data: { ...ledger, ...valid } };
+  const valid = readSpending([...(ledger.expenses ?? []), ...added.map(row => ({ ...row, updatedAt }))]);
+  const ids = new Set(added.map(row => row.id));
+  return { added: valid.expenses.filter(row => ids.has(row.id)), data: { ...ledger, ...valid } };
+}
+
+export function undoSpendingImport(ledger, added) {
+  const batch = new Map(added.map(row => [row.id, row]));
+  let undone = 0;
+  const expenses = (ledger.expenses ?? []).map(row => {
+    if (!batch.has(row.id) || JSON.stringify(batch.get(row.id)) !== JSON.stringify(row)) return row;
+    undone++;
+    return { id: row.id, updatedAt: Math.max(Date.now(), row.updatedAt + 1), deleted: true, undoneImport: true };
+  });
+  if (undone !== batch.size) throw new Error('Aktarılan kayıtlardan biri değişti. Aktarım topluca geri alınamadı.');
+  return { ...ledger, ...readSpending(expenses) };
 }
 
 export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
@@ -89,37 +114,53 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
   let load = 0;
 
   function candidates() {
-    return selectSpendingRows(preview, sign.value);
+    return selectSpendingRows(preview, sign.value).filter(row => !preview.excluded.has(row.id));
   }
 
   function render() {
-    const selected = candidates();
-    const saved = new Set((state().expenses ?? []).map(row => row.id));
-    const fresh = selected.filter(row => !saved.has(row.id));
+    const selected = selectSpendingRows(preview, sign.value);
+    const saved = new Map((state().expenses ?? []).map(row => [row.id, row]));
+    const fresh = selected.filter(row => availableImportId(saved, row.id));
+    function updateNotice() {
+      const included = fresh.filter(row => !preview.excluded.has(row.id)).length;
+      const omitted = preview ? preview.credits + preview.records.length - selected.length + fresh.length - included : 0;
+      notice.textContent = preview?.needsDirection && !sign.value
+        ? 'Yönü belirtilmemiş artı tutarlar var. Harcamaları seç.'
+        : `${included} eklenecek · ${selected.length - fresh.length} zaten kayıtlı`
+          + (omitted ? ` · ${omitted} dışarıda bırakıldı` : '');
+      apply.disabled = !included || Boolean(preview?.applying);
+    }
     rows.replaceChildren(...fresh.map(row => {
       const item = document.createElement('li');
-      item.className = 'spending-row';
-      const text = document.createElement('div');
-      const details = document.createElement('p');
+      item.className = 'spending-row spending-csv-row';
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = !preview.excluded.has(row.id);
+      const text = document.createElement('span');
+      const details = document.createElement('span');
       const name = document.createElement('strong');
       name.textContent = row.title || 'Harcama';
       details.className = 'insight-note';
       details.textContent = row.date + ' · ' + (masked() ? '••••' : money.format(row.cents / 100));
       text.append(name, details);
+      label.append(checkbox, text);
       const category = document.createElement('select');
       category.setAttribute('aria-label', 'Kategori · ' + (row.title || row.date));
       category.replaceChildren(...Object.entries(spendingCategories).map(([key, label]) => new Option(label, key)));
       category.value = row.category;
+      category.disabled = !checkbox.checked;
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) preview.excluded.delete(row.id);
+        else preview.excluded.add(row.id);
+        category.disabled = !checkbox.checked;
+        updateNotice();
+      });
       category.addEventListener('change', () => { row.category = category.value; });
-      item.append(text, category);
+      item.append(label, category);
       return item;
     }));
-    const omitted = preview ? preview.credits + preview.records.length - selected.length : 0;
-    notice.textContent = preview?.needsDirection && !sign.value
-      ? 'Yönü belirtilmemiş artı tutarlar var. Harcamaları seç.'
-      : `${fresh.length} eklenecek · ${selected.length - fresh.length} zaten kayıtlı`
-        + (omitted ? ` · ${omitted} dışarıda bırakıldı` : '');
-    apply.disabled = !fresh.length;
+    updateNotice();
   }
 
   select('spending-csv-open').addEventListener('click', () => upload.click());
@@ -148,7 +189,7 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
       if (file.size > 1_000_000) throw new Error('En fazla 1 MB boyutunda bir CSV dosyası seç.');
       const result = await readSpendingCsv(await file.text());
       if (!dialog.open || request !== load || account !== scope()) return;
-      preview = { ...result, account };
+      preview = { ...result, account, excluded: new Set() };
       sign.value = '';
       select('spending-csv-sign-field').hidden = !result.needsDirection;
       render();
@@ -161,6 +202,7 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
     const pending = preview;
     if (!pending || pending.account !== scope() || apply.disabled) return;
     const selected = candidates();
+    pending.applying = true;
     apply.disabled = true;
     try {
       let result;
@@ -170,11 +212,13 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
       }, pending.account);
       if (preview !== pending || pending.account !== scope()) return;
       dialog.close();
-      say(`${result.added.length} harcama içe aktarıldı.`);
+      say(`${result.added.length} harcama içe aktarıldı.`, result.added.length
+        ? { key: pending.account, restore: current => undoSpendingImport(current, result.added) } : undefined);
     } catch (error) {
       if (preview === pending && dialog.open) {
+        pending.applying = false;
+        render();
         notice.textContent = error.message;
-        apply.disabled = false;
       }
     }
   });

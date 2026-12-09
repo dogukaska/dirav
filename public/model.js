@@ -1,5 +1,5 @@
 import { assertPurposeReservations, mergePurposes, readPurposes } from './purpose-model.js';
-import { mergeSpending, readSpending } from './spending-model.js';
+import { assertExpenseRefunds, mergeSpending, readSpending } from './spending-model.js';
 
 export const scale = 1_000_000;
 export const maxUnits = 1_000_000_000 * scale;
@@ -166,6 +166,7 @@ export function changeMovement(current, original, units, sale) {
   }
   balancesFor(transactions, 'Bu değişiklik bir işlemin bakiyesini eksiye düşürüyor.');
   const updated = { ...current, transactions };
+  assertExpenseRefunds(updated);
   if (current.purposeGoals?.length) assertPurposeReservations(current, updated);
   if (units === null) {
     return { ...updated, deleted: [...(current.deleted ?? []), entry.id] };
@@ -183,6 +184,7 @@ export function restoreMovement(current, original, nextId, restoredId) {
   transactions.splice(next < 0 ? transactions.length : next, 0, { ...original, id: restoredId });
   balancesFor(transactions, 'Bakiye değiştiği için işlem geri alınamadı.');
   const updated = { ...current, transactions };
+  assertExpenseRefunds(updated);
   if (current.purposeGoals?.length) assertPurposeReservations(current, updated);
   // Keep the old tombstone so an offline device cannot resurrect a duplicate.
   return updated;
@@ -235,6 +237,7 @@ export function validateBackup(value) {
   balancesFor(transactions);
   const data = { version: 1, watched: [...new Set(value.watched)], transactions, ...purposes,
     ...readSpending(value.expenses, value.subscriptions, value.spendingBudgets) };
+  assertExpenseRefunds(data);
   if (deleted.length) data.deleted = [...new Set(deleted)];
   if (value.goal !== undefined) {
     const { currency, units, updatedAt, date } = value.goal ?? {};
@@ -281,6 +284,7 @@ export function mergeBackup(current, backup) {
   const active = [...balances].filter(([, balance]) => balance > 0).map(([code]) => code);
   const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions,
     ...mergePurposes(current, backup), ...mergeSpending(current, backup) };
+  assertExpenseRefunds(data);
   if (deleted.size) data.deleted = [...deleted];
   const [goal] = [current.goal, backup.goal].filter(Boolean).sort((a, b) =>
     b.updatedAt - a.updatedAt || a.units - b.units || a.currency.localeCompare(b.currency) || (a.date ?? '').localeCompare(b.date ?? ''));

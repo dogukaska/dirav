@@ -8,6 +8,7 @@ export const spendingCategories = {
 
 const activities = ['monthly', 'yearly'];
 const uuid = /^[\da-f-]{36}$/i;
+const importRetry = /^[\da-f-]{36}@[1-9]\d{0,8}$/i;
 const maxCents = 100_000_000_000;
 const invalid = () => new Error('Harcama veya abonelik bilgisi geçersiz.');
 
@@ -39,11 +40,23 @@ function expenseFields(row) {
     const [plan, day, replacement, extra] = id.split('@');
     if (!validDate(occurrence) || day !== occurrence || !uuid.test(plan) || extra !== undefined
         || (replacement !== undefined && !/^[1-9]\d{0,8}$/.test(replacement))) throw invalid();
-  } else if (!uuid.test(id) || occurrence !== undefined) throw invalid();
+  } else if ((!uuid.test(id) && (source || !importRetry.test(id))) || occurrence !== undefined) throw invalid();
   const link = { ...(source ? { source } : {}), ...(occurrence ? { occurrence } : {}) };
+  if (row.undoneImport !== undefined) {
+    if (row.undoneImport !== true || deleted !== true || source) throw invalid();
+    return { undoneImport: true };
+  }
   if (deleted === true) return link;
   if (!validDate(date) || !Object.hasOwn(spendingCategories, category)) throw invalid();
-  return { ...amountAndTitle(row, true), date, category, ...link };
+  const fields = { ...amountAndTitle(row, true), date, category, ...link };
+  if (row.refund !== undefined) {
+    const { cents, date: refundDate } = row.refund ?? {};
+    if (!Number.isSafeInteger(cents) || cents <= 0 || cents > fields.cents || !validDate(refundDate) || refundDate < date) {
+      throw new Error('İade tutarı harcamayı aşamaz ve iade tarihi harcamadan önce olamaz.');
+    }
+    fields.refund = { cents, date: refundDate };
+  }
+  return fields;
 }
 
 export function readSpending(expenses = [], subscriptions = [], budgets = []) {
@@ -99,6 +112,18 @@ export function activeExpenses(ledger) {
   });
 }
 
+export function assertExpenseRefunds(ledger) {
+  if (!ledger.expenses?.some(row => row.refund && row.source === 'savings' && !row.deleted)) return;
+  if (activeExpenses(ledger).some(row => row.refund?.cents > row.cents)) {
+    throw new Error('Bağlı harcama tutarı iade tutarının altına düşüyor.');
+  }
+}
+
+export function expenseEntries(rows) {
+  return rows.flatMap(row => row.refund
+    ? [row, { ...row, date: row.refund.date, cents: -row.refund.cents, isRefund: true }] : [row]);
+}
+
 export function saveExpenseFromSavings(ledger, expense, { code, units, goalId }) {
   if (!assets.has(code) || !Number.isSafeInteger(units) || units < 1
       || (code === 'TRY' && units !== expense.cents * (scale / 100))) throw invalid();
@@ -122,13 +147,14 @@ export function deleteExpenseFromSavings(ledger, expense, original) {
 
 export function editExpenseFromSavings(ledger, expense, withdrawal, units) {
   if (withdrawal.expenseId !== expense.id || withdrawal.mode !== 'subtract'
-      || (withdrawal.code === 'TRY' && units !== expense.cents * (scale / 100))) throw invalid();
-  const updated = changeMovement(ledger, withdrawal, units);
-  const saved = saveSpendingRow(updated, 'expenses', {
+      || (withdrawal.code === 'TRY' && units !== expense.cents * (scale / 100)
+        && !(expense.source === 'goal' && units === withdrawal.units))) throw invalid();
+  const saved = saveSpendingRow(ledger, 'expenses', {
     ...expense, updatedAt: (withdrawal.unitsUpdatedAt ?? 0) + 1,
   });
+  const updated = changeMovement(saved, withdrawal, units);
   const revision = saved.expenses.find(row => row.id === expense.id).updatedAt;
-  return { ...saved, transactions: saved.transactions.map(row => row.id === withdrawal.id
+  return { ...updated, transactions: updated.transactions.map(row => row.id === withdrawal.id
     ? { ...row, unitsUpdatedAt: revision } : row) };
 }
 
@@ -175,6 +201,26 @@ export function recordSubscriptionPayment(ledger, id, due, today = dayInIstanbul
     id: paymentId, source: 'subscription', occurrence: due,
     title: plan.title, cents: plan.cents, date: today, category: 'subscription',
   });
+}
+
+export function upcomingSubscriptionTotal(plans, expenses, today = dayInIstanbul()) {
+  const end = new Date(Date.parse(today + 'T00:00:00Z') + 29 * 86_400_000).toISOString().slice(0, 10);
+  const monthIndex = date => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+  const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription')
+    .map(row => row.id.slice(0, 36) + '@' + row.occurrence));
+  let total = 0;
+  for (const plan of plans) {
+    if (plan.deleted) continue;
+    const step = plan.interval === 'yearly' ? 12 : 1;
+    const billingDay = Number(plan.firstDue.slice(-2));
+    const start = Math.max(0, Math.floor((monthIndex(today) - monthIndex(plan.firstDue)) / step) * step);
+    for (let offset = start; ; offset += step) {
+      const date = shiftDate(plan.firstDue, offset, billingDay);
+      if (!date || date > end) break;
+      if (date >= today && !paid.has(plan.id + '@' + date)) total += plan.cents;
+    }
+  }
+  return total;
 }
 
 export function spendingSummary(rows, today = dayInIstanbul()) {

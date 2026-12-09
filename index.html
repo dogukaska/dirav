@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="ec1203e0b1b28e12">
+<html lang="tr" data-market="direct" data-release="9a1840e3c139b8bd">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -317,7 +317,7 @@
     <div class="dashboard goals-dashboard" id="spending-overview" data-spending-page="overview" hidden>
       <section class="summary spending-summary" aria-labelledby="spending-total-title">
         <div class="summary-top">
-          <h2 id="spending-total-title">BU AY HARCANAN</h2>
+          <h2 id="spending-total-title">BU AY NET HARCAMA</h2>
           <button id="spending-visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
         </div>
         <p class="total" id="spending-total"></p>
@@ -355,6 +355,7 @@
       <section class="card panel spending-panel" aria-labelledby="spending-upcoming-title">
         <div class="panel-heading"><h2 id="spending-upcoming-title">Yaklaşan abonelikler</h2></div>
         <p class="insight-note" id="spending-monthly"></p>
+        <p class="insight-note" id="spending-upcoming-total" hidden></p>
         <ul class="rows" id="spending-upcoming"></ul>
       </section>
     </div>
@@ -590,6 +591,14 @@
         <label id="spending-interval-field" class="field" hidden>Ödeme aralığı<select id="spending-interval"><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
       </div>
       <p class="insight-note" id="spending-savings-note" hidden>Bu harcama birikim hareketine bağlı.</p>
+      <details class="sale-fields" id="spending-refund" hidden>
+        <summary>İade kaydı</summary>
+        <div class="spending-date-fields">
+          <label class="field">İade tutarı (TL)<input id="spending-refund-amount" inputmode="decimal" maxlength="24" autocomplete="off"></label>
+          <label class="field date-field">İade tarihi<input id="spending-refund-date" type="date"></label>
+        </div>
+        <p class="field-note">İade, seçilen ayın harcamasından düşülür. Birikimi etkilemez. Kaydı kaldırmak için tutarı boş bırak.</p>
+      </details>
       <details class="sale-fields" id="spending-savings" hidden>
         <summary>Birikimlerimden harca (isteğe bağlı)</summary>
         <label class="field">Birikim kaynağı<select id="spending-savings-source"></select></label>

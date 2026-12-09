@@ -50,7 +50,9 @@ Harcama eklerken isteğe bağlı **Birikimlerimden harca** alanından serbest bi
 
 **Kategori bütçeleri** her ay aynı TL sınırını izler. Bu ay harcanan, kalan veya aşılan tutarı aynı satırda görebilirsin. Harcamalar, abonelikler ve kategori bütçeleri aynı hesapla eşitlenir ve JSON yedeğine dahildir.
 
-**Harcamalar → CSV içe aktar** bölümünde Tarih ve Tutar sütunları olan TL dosyasını seç. Açıklama, Kategori ve Tür sütunları isteğe bağlıdır. Tür sütununda gelir veya iade olarak işaretlenen satırlar atlanır. Yönü belirtilmemiş artı tutarlar varsa önizlemede hangi tutarların harcama olduğunu seç. Kategorileri onaylamadan önce düzenleyebilirsin. Aynı dosyayı tekrar açtığında içe aktarılmış satırlar atlanır.
+İade geldiğinde ilgili harcamayı düzenle ve **İade kaydı** bölümüne tutarı ve tarihi gir. İade, gerçekleştiği ayda aynı kategorinin net harcamasından düşülür. Birikim bakiyesi ayrıca kaydedilir. **Yaklaşan abonelikler** kartı, bugün dahil 30 gün içindeki ödenmemiş abonelik tutarlarını toplar.
+
+**Harcamalar → CSV içe aktar** bölümünde Tarih ve Tutar sütunları olan TL dosyasını seç. Açıklama, Kategori ve Tür sütunları isteğe bağlıdır. Tür sütununda gelir veya iade olarak işaretlenen satırlar atlanır. Yönü belirtilmemiş artı tutarlar varsa önce harcama yönünü seç. Önizlemede istemediğin satırların işaretini kaldırabilir ve kategorileri değiştirebilirsin. Aynı dosya tekrar açıldığında kayıtlı satırlar atlanır. Son aktarımı bildirimdeki **Geri al** düğmesiyle 12 saniye içinde geri alabilirsin.
 
 ## Excel ve CSV
 

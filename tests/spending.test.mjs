@@ -2,9 +2,38 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { balancesFor, changeMovement, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
 import { purposeBalances } from '../public/purpose-model.js';
-import { planSpendingImport, readSpendingCsv, selectSpendingRows } from '../public/spending-csv.js';
-import { activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, nextSubscriptionDue, recordSubscriptionPayment, restoreExpenseFromSavings,
-  saveExpenseFromSavings, saveSpendingRow, spendingSummary } from '../public/spending-model.js';
+import { planSpendingImport, readSpendingCsv, selectSpendingRows, undoSpendingImport } from '../public/spending-csv.js';
+import { activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue, recordSubscriptionPayment,
+  restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow, spendingSummary, upcomingSubscriptionTotal } from '../public/spending-model.js';
+
+test('a refund is counted in its own month and category while the original expense and savings stay intact', () => {
+  const expense = { id: crypto.randomUUID(), title: 'Kitap', cents: 100_000, category: 'shopping',
+    date: '2026-11-05', refund: { cents: 30_000, date: '2026-12-08' } };
+  const deposit = { id: crypto.randomUUID(), mode: 'add', code: 'TRY', units: 2_000 * scale, at: 1, note: '' };
+  const ledger = saveExpenseFromSavings({ ...newLedger(), transactions: [deposit] }, expense, { code: 'TRY', units: 1_000 * scale });
+  const data = validateBackup(ledger);
+  const entries = expenseEntries(activeExpenses(data));
+  const summary = spendingSummary(entries, '2026-12-09');
+  assert.equal(summary.previousTotal, 100_000);
+  assert.equal(summary.total, -30_000);
+  assert.equal(summary.categories[0].key, 'shopping');
+  assert.equal(balancesFor(data.transactions).get('TRY'), 1_000 * scale);
+  assert.throws(() => changeMovement(data, data.transactions.at(-1), 200 * scale), /iade tutarının altına/);
+  assert.throws(() => saveSpendingRow(data, 'expenses', { ...expense, refund: { cents: 100_001, date: expense.date } }), /İade tutarı/);
+  assert.throws(() => saveSpendingRow(data, 'expenses', { ...expense, refund: { cents: 10, date: '2026-10-01' } }), /iade tarihi/);
+});
+
+test('upcoming subscriptions count each unpaid occurrence within 30 days, excluding overdue and canceled plans', () => {
+  const plan = { id: crypto.randomUUID(), title: 'Müzik', cents: 2_500, interval: 'monthly', firstDue: '2028-01-30' };
+  const annual = { ...plan, id: crypto.randomUUID(), cents: 10_000, interval: 'yearly', firstDue: '2027-02-10' };
+  const deleted = { ...plan, id: crypto.randomUUID(), deleted: true };
+  const paid = [{ id: plan.id + '@2028-01-30', source: 'subscription', occurrence: '2028-01-30' }];
+  assert.equal(upcomingSubscriptionTotal([plan, annual, deleted], paid, '2028-01-30'), 10_000);
+  assert.equal(upcomingSubscriptionTotal([plan, annual], paid, '2028-01-31'), 12_500);
+  const paidFebruary = [{ id: plan.id + '@2028-02-29', source: 'subscription', occurrence: '2028-02-29' }];
+  assert.equal(upcomingSubscriptionTotal([plan], paidFebruary, '2028-02-29'), 0);
+  assert.equal(upcomingSubscriptionTotal([plan], paidFebruary, '2028-03-01'), 2_500);
+});
 
 test('monthly comparison uses the same elapsed period and calendar months', () => {
   const rows = [
@@ -127,6 +156,20 @@ test('CSV does not select unlabeled positive transactions until the user confirm
   assert.equal(selectSpendingRows(sample, 'positive')[0].cents, 4_200);
   const negative = await readSpendingCsv('Date,Amount\n2026-12-09,-42', date);
   assert.equal(selectSpendingRows(negative, '')[0].cents, 4_200);
+});
+
+test('undo removes only unchanged rows of a CSV batch and permits reimport without stale duplicates', async () => {
+  const text = 'Tarih;Tutar;Tür\n2026-12-09;11;Gider\n2026-12-09;25;Gider';
+  const { records } = await readSpendingCsv(text, '2026-12-09');
+  const first = planSpendingImport(newLedger(), [records[0]]);
+  const edited = saveSpendingRow(first.data, 'expenses', { ...first.added[0], title: 'Düzenlendi' });
+  assert.throws(() => undoSpendingImport(edited, first.added), /kayıtlardan biri değişti/);
+  const undone = undoSpendingImport(first.data, first.added);
+  assert.equal(activeExpenses(mergeBackup(undone, first.data)).length, 0);
+  const retry = planSpendingImport(undone, records);
+  assert.equal(activeExpenses(mergeBackup(validateBackup(retry.data), first.data)).length, 2);
+  assert.equal(planSpendingImport(retry.data, records).added.length, 0);
+  assert.equal(activeExpenses(undoSpendingImport(retry.data, retry.added)).length, 0);
 });
 
 test('editing and undoing removal of a linked expense keep the savings withdrawal paired across sync', () => {
