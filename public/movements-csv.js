@@ -36,6 +36,18 @@ export function sampleMovements() {
     + '2025-12-01;USD;Ekle;100;42,50;Örnek kayıt\r\n';
 }
 
+export function csvDelimiter(text) {
+  let quoted = false;
+  for (const ch of text) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted) {
+      if (ch === ',' || ch === ';' || ch === '\t') return ch;
+      if (ch === '\r' || ch === '\n') break;
+    }
+  }
+  return ',';
+}
+
 export function readRows(text, delimiter) {
   const rows = [];
   let row = [];
@@ -109,9 +121,7 @@ export async function generatedId(key) {
 export async function importMovements(text, today) {
   text = text.replace(/^\uFEFF/, '').trimStart();
   if (!text) throw new Error('CSV dosyası boş.');
-  const firstLine = text.split(/\r?\n|\r/, 1)[0];
-  const delimiter = firstLine.includes(';') ? ';' : ',';
-  const rows = readRows(text, delimiter);
+  const rows = readRows(text, csvDelimiter(text));
   const headers = rows.shift().map(header);
   if (new Set(headers).size !== headers.length || columns.slice(0, 4).some(name => !headers.includes(name))) {
     throw new Error('CSV başlıkları tarih, varlik, islem ve miktar alanlarını içermeli. Örnek şablonu kullanabilirsin.');

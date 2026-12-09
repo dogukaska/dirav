@@ -1,5 +1,5 @@
 import { dayInIstanbul, parseUnits, scale, validDate } from './model.js';
-import { csvDate, generatedId, header, readRows } from './movements-csv.js';
+import { csvDate, csvDelimiter, generatedId, header, readRows } from './movements-csv.js';
 import { readSpending, spendingCategories } from './spending-model.js';
 
 const aliases = {
@@ -18,13 +18,14 @@ const money = new Intl.NumberFormat('tr-TR', { style:'currency', currency:'TRY' 
 export async function readSpendingCsv(text, today = dayInIstanbul()) {
   text = text.replace(/^\uFEFF/, '').trimStart();
   if (!text) throw new Error('CSV dosyası boş.');
-  const firstLine = text.split(/\r?\n|\r/, 1)[0];
-  const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
-  const rows = readRows(text, delimiter);
+  const rows = readRows(text, csvDelimiter(text));
   const headers = rows.shift().map(header);
   const columns = Object.fromEntries(Object.entries(aliases).map(([key, options]) =>
     [key, headers.findIndex(value => options.includes(value))]));
   if (columns.date < 0 || columns.amount < 0) throw new Error('CSV dosyasında Tarih ve Tutar sütunları olmalı.');
+  if (headers.filter(value => aliases.amount.includes(value)).length > 1) {
+    throw new Error('Birden fazla tutar sütunu var. Aktarılacak tutar için tek bir sütun bırak.');
+  }
   const entries = [];
   const occurrences = new Map();
   let credits = 0;
@@ -39,7 +40,11 @@ export async function readSpendingCsv(text, today = dayInIstanbul()) {
     if (field('currency') && !['try','tl'].includes(field('currency').toLowerCase())) throw fail('Yalnızca TL harcamaları içe aktarılabilir.');
     const date = csvDate(field('date').replace(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, '$1.$2.$3'));
     if (!validDate(date) || date > today) throw fail('Harcama tarihi geçersiz.');
-    let amount = field('amount').replace(/(?:₺|TRY|TL)/gi, '').trim().replace(/^−/, '-');
+    // A currency label may surround the number, including inside accounting parentheses.
+    let amount = field('amount')
+      .replace(/^([(+−-]?)\s*(?:₺|TRY|TL)\s*/i, '$1')
+      .replace(/\s*(?:₺|TRY|TL)\s*(\)?)$/i, '$1')
+      .trim().replace(/^−/, '-');
     if (/^\(.*\)$/.test(amount)) amount = '-' + amount.slice(1, -1).trim();
     const sign = amount.startsWith('-') ? 'negative' : 'positive';
     amount = amount.replace(/^[+-]/, '').trim();

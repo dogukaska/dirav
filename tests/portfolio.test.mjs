@@ -205,3 +205,8 @@ test('goal segments group assets, preserve a known remainder and mark incomplete
   assert.ok(Math.abs(over.reduce((sum, row) => sum + row.share, 0) - 1) < 1e-12);
   assert.deepEqual(goalSegments([], 100, false).map(({ key, value }) => [key, value]), [['remaining', 100]]);
 });
+
+test('movement import detects a delimiter outside quoted header cells', async () => {
+  const rows = await importMovements('"ek; bilgi",tarih,varlik,islem,miktar\nnot,2026-01-01,TRY,Ekle,20', '2026-12-09');
+  assert.equal(rows[0].units, 20 * scale);
+});
