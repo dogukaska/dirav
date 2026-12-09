@@ -20,25 +20,53 @@ export function setupAccount({ onScope, onLocal }) {
   const compact = window.matchMedia('(max-width: 639px)');
   const grip = menu.querySelector('.user-grip');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let exitAnimation;
   let dragStart;
+  let dragged = false;
   let search = '';
   let searchTime = 0;
 
   const items = () => [...menu.querySelectorAll('.user-action, #main-currency, [data-theme-choice][aria-pressed="true"]')]
     .filter(item => !item.closest('[hidden]') && !item.disabled);
 
-  function showMenu(open, returnFocus = false) {
+  function closeMenu(returnFocus) {
+    exitAnimation = undefined;
+    delete menu.dataset.closing;
+    resetDrag();
+    menu.close();
+    toggle.setAttribute('aria-expanded', 'false');
+    if (returnFocus) toggle.focus({ preventScroll: true });
+  }
+
+  function showMenu(open, returnFocus = false, animate = true) {
+    if (open && exitAnimation) {
+      exitAnimation = undefined;
+      delete menu.dataset.closing;
+      resetDrag();
+    }
     if (open === menu.open) return;
-    toggle.setAttribute('aria-expanded', String(open));
     if (open) {
       search = '';
       if (compact.matches) menu.showModal();
       else menu.show();
+      toggle.setAttribute('aria-expanded', 'true');
       items()[0]?.focus({ preventScroll: true });
-    } else {
-      menu.close();
-      if (returnFocus) toggle.focus({ preventScroll: true });
+      return;
     }
+    if (animate && exitAnimation) return;
+    if (!animate || !compact.matches || reducedMotion.matches || !menu.getAnimations) {
+      closeMenu(returnFocus);
+      return;
+    }
+    menu.dataset.closing = '';
+    const animation = menu.getAnimations().find(item => item.animationName === 'user-sheet-out');
+    if (!animation) {
+      closeMenu(returnFocus);
+      return;
+    }
+    exitAnimation = animation;
+    const finish = () => { if (exitAnimation === animation) closeMenu(returnFocus); };
+    animation.finished.then(finish, finish);
   }
 
   toggle.addEventListener('click', () => showMenu(!menu.open));
@@ -50,13 +78,13 @@ export function setupAccount({ onScope, onLocal }) {
     actions[event.key === 'ArrowDown' ? 0 : actions.length - 1]?.focus();
   });
   menu.addEventListener('click', event => {
-    if (event.target.closest('[data-close-user-menu]')) showMenu(false, true);
+    if (event.target.closest('[data-close-user-menu]')) showMenu(false, true, false);
   });
   menu.addEventListener('cancel', event => {
     event.preventDefault();
     showMenu(false, true);
   });
-  compact.addEventListener('change', () => showMenu(false, true));
+  compact.addEventListener('change', () => showMenu(false, true, false));
   control.addEventListener('focusout', event => {
     if (!compact.matches && event.relatedTarget && !control.contains(event.relatedTarget)) showMenu(false);
   });
@@ -107,9 +135,20 @@ export function setupAccount({ onScope, onLocal }) {
       next.focus();
     }
   });
+  function resetDrag() {
+    dragStart = undefined;
+    delete menu.dataset.dragging;
+    menu.style.removeProperty('--sheet-drag');
+  }
+
+  grip.addEventListener('click', event => {
+    if (!event.detail || !dragged) showMenu(false, true);
+  });
   grip.addEventListener('pointerdown', event => {
+    dragged = false;
     if (event.pointerType === 'mouse') return;
     dragStart = event.clientY;
+    menu.dataset.dragging = '';
     grip.setPointerCapture(event.pointerId);
   });
   grip.addEventListener('pointermove', event => {
@@ -117,14 +156,14 @@ export function setupAccount({ onScope, onLocal }) {
     menu.style.setProperty('--sheet-drag', `${Math.max(0, event.clientY - dragStart)}px`);
   });
   grip.addEventListener('pointerup', event => {
-    if (dragStart !== undefined && event.clientY - dragStart > 55) showMenu(false, true);
+    if (dragStart === undefined) return;
+    const distance = event.clientY - dragStart;
+    dragged = Math.abs(distance) > 8;
     dragStart = undefined;
-    menu.style.removeProperty('--sheet-drag');
+    if (distance > 55) showMenu(false, true);
+    else resetDrag();
   });
-  grip.addEventListener('pointercancel', () => {
-    dragStart = undefined;
-    menu.style.removeProperty('--sheet-drag');
-  });
+  grip.addEventListener('pointercancel', resetDrag);
 
   function status(message) {
     find('account-status').textContent = message;
@@ -279,7 +318,7 @@ export function setupAccount({ onScope, onLocal }) {
 
   function openAuth(nextSignup) {
     if (user || authBusy) return;
-    showMenu(false, true);
+    showMenu(false, true, false);
     selectTab(nextSignup);
     authDialog.showModal();
     find('account-email').focus();
