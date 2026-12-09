@@ -27,7 +27,7 @@
   --badge-warn-bg: #f9f1dd;
   --badge-warn-ink: #75571e;
   --radius: 18px;
-  --page-nav-height: 62px;
+  --page-nav-height: 52px;
   --page-nav-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
   --page-nav-clearance: calc(var(--page-nav-height) + var(--page-nav-bottom) + 12px);
   font-synthesis: none;
@@ -203,42 +203,48 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
   transform: translateX(-50%);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  width: min(368px, calc(100% - 24px));
+  gap: 2px;
+  width: min(288px, calc(100% - 24px));
   min-height: var(--page-nav-height);
-  padding: 5px;
+  padding: 3px;
   border: 1px solid var(--field-line);
-  border-radius: 24px;
+  border-radius: 20px;
   background: var(--white);
-  box-shadow: 0 12px 32px #10291d29, inset 0 1px #ffffff54;
+  box-shadow: 0 8px 22px #10291d24, inset 0 1px #ffffff52;
 }
 .page-tabs button {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 3px;
-  min-height: 48px;
-  padding: 4px 2px;
+  gap: 2px;
+  min-height: 44px;
+  padding: 3px 2px;
   border: 1px solid transparent;
-  border-radius: 18px;
-  color: var(--muted);
+  border-radius: 16px;
+  color: var(--ink);
   background: transparent;
   font-size: .73rem;
   font-weight: 680;
   transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
-.page-tabs .icon { width: 21px; height: 21px; }
+.page-tabs .icon { width: 18px; height: 18px; }
 .page-tabs button[aria-pressed="true"] { border-color: var(--line); color: var(--green); background: var(--soft); }
 .page-tabs button:focus-visible { outline-offset: -2px; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .page-tabs {
-    background: linear-gradient(155deg, #ffffff24, transparent 62%), color-mix(in srgb, var(--white) 78%, transparent);
-    -webkit-backdrop-filter: blur(22px) saturate(145%);
-    backdrop-filter: blur(22px) saturate(145%);
+    border-color: #ffffff77;
+    background: linear-gradient(155deg, #ffffff24, transparent 55%), color-mix(in srgb, var(--white) 49%, transparent);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    backdrop-filter: blur(28px) saturate(160%);
+  }
+  .page-tabs button[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--field-line) 42%, transparent);
+    background: color-mix(in srgb, var(--soft) 58%, transparent);
   }
   :root[data-scheme="dark"] .page-tabs {
-    background: linear-gradient(155deg, #ffffff0e, transparent 62%), color-mix(in srgb, var(--white) 86%, transparent);
-    box-shadow: 0 12px 32px #070e0b70, inset 0 1px #ffffff24;
+    border-color: #ffffff2e;
+    background: linear-gradient(155deg, #ffffff12, transparent 55%), color-mix(in srgb, var(--white) 59%, transparent);
+    box-shadow: 0 8px 22px #070e0b58, inset 0 1px #ffffff24;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
