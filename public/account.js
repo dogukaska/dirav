@@ -26,7 +26,7 @@ export function setupAccount({ onScope, onLocal }) {
   let search = '';
   let searchTime = 0;
 
-  const items = () => [...menu.querySelectorAll('.user-action, #main-currency, [data-theme-choice][aria-pressed="true"]')]
+  const items = () => [...menu.querySelectorAll('.user-action, [data-select-area], #main-currency, [data-theme-choice][aria-pressed="true"]')]
     .filter(item => !item.closest('[hidden]') && !item.disabled);
 
   function closeMenu(returnFocus) {
@@ -108,6 +108,12 @@ export function setupAccount({ onScope, onLocal }) {
     if (event.target.id === 'main-currency') return;
     const actions = items();
     const index = actions.indexOf(document.activeElement);
+    if (event.target.matches('[data-select-area]') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      (event.key === 'ArrowLeft' ? event.target.previousElementSibling : event.target.nextElementSibling)
+        ?.closest('[data-select-area]')?.focus();
+      return;
+    }
     const themeTarget = event.target.closest('[data-theme-choice]');
     if (themeTarget && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
       const options = [...menu.querySelectorAll('[data-theme-choice]')];
@@ -415,5 +421,5 @@ export function setupAccount({ onScope, onLocal }) {
   if (storedSession() || callback.searchParams.has('code')) {
     start().catch(() => status('Hesap bağlantısı açılamadı.'));
   }
-  return { requestSync };
+  return { requestSync, closeUserMenu: () => showMenu(false, true, false) };
 }

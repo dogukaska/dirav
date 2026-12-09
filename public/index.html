@@ -68,7 +68,11 @@
               </div>
             </div>
           </div>
-          <button id="area-switch" class="user-action" type="button" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Harcamalarım</span></button>
+          <div id="area-switch" class="area-switch" role="group" aria-label="Çalışma alanı" data-area-choice="savings">
+            <span class="area-switch-glass" aria-hidden="true"></span>
+            <button type="button" data-select-area="savings" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg>Birikimlerim</button>
+            <button type="button" data-select-area="spending" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg>Harcamalarım</button>
+          </div>
           <div id="account-panel" hidden>
             <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
             <button id="account-copy-local" class="user-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Yerel kayıtları hesaba kopyala</button>

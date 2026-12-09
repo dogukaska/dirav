@@ -37,10 +37,14 @@ export function spendingCents(value) {
   return units && units % (scale / 100) === 0 ? units / (scale / 100) : null;
 }
 
-export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked, showSavings }) {
+export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked, showSavings, closeUserMenu }) {
   const root = document.documentElement;
   const workspace = document.querySelector('main');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const areaSwitch = select('area-switch');
+  const areaGlass = areaSwitch.querySelector('.area-switch-glass');
+  const areaButtons = [...areaSwitch.querySelectorAll('[data-select-area]')];
+  const userMenu = select('user-menu');
   const editor = select('spending-editor');
   const form = select('spending-form');
   const category = select('spending-category');
@@ -71,6 +75,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   let edit;
   let areaTransition;
   let entrance;
+  let areaSelection;
   let budgetAccount;
   const pendingPayments = new Set();
   const csv = setupSpendingCsv({ state, scope, changeLedger, say, masked });
@@ -96,7 +101,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     root.dataset.area = active ? 'spending' : 'savings';
     select('spending-tabs').hidden = select('spending-heading').hidden = !active;
     select('savings-tabs').hidden = select('savings-heading').hidden = active;
-    select('area-switch').querySelector('span').textContent = active ? 'Birikimlerim' : 'Harcamalarım';
+    areaSwitch.dataset.areaChoice = root.dataset.area;
+    for (const button of areaButtons) button.setAttribute('aria-pressed', String(button.dataset.selectArea === root.dataset.area));
     if (active) {
       for (const page of document.querySelectorAll('[data-page]')) page.hidden = true;
     } else {
@@ -135,13 +141,35 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     transition.finished.then(cleanup, cleanup);
   }
 
-  select('area-switch').addEventListener('click', () => {
-    const url = new URL(location.href);
-    url.hash = active ? '' : 'harcamalar';
-    history.pushState(null, '', url);
+  function cancelAreaSelection() {
+    areaSelection = undefined;
+    areaSwitch.dataset.areaChoice = active ? 'spending' : 'savings';
+  }
+
+  for (const button of areaButtons) button.addEventListener('click', () => {
+    const spending = button.dataset.selectArea === 'spending';
+    if (spending === active) { cancelAreaSelection(); return; }
+    const choice = {};
+    areaSelection = choice;
+    areaSwitch.dataset.areaChoice = button.dataset.selectArea;
+    function switchArea() {
+      if (areaSelection !== choice || !userMenu.open || userMenu.hasAttribute('data-closing')) return;
+      areaSelection = undefined;
+      const url = new URL(location.href);
+      url.hash = spending ? 'harcamalar' : '';
+      history.pushState(null, '', url);
+      closeUserMenu();
+      transitionArea();
+    }
+    const slide = areaGlass.getAnimations?.().find(animation => animation.transitionProperty === 'transform');
+    if (slide && !reducedMotion.matches) slide.finished.then(switchArea, switchArea);
+    else switchArea();
+  });
+  userMenu.addEventListener('close', cancelAreaSelection);
+  window.addEventListener('hashchange', () => {
+    cancelAreaSelection();
     transitionArea();
   });
-  window.addEventListener('hashchange', transitionArea);
   for (const tab of tabs) tab.addEventListener('click', () => show(tab.dataset.spendingTab));
 
   function availableSavings(id) {
