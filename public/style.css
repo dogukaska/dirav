@@ -72,11 +72,23 @@ a { color: inherit; }
 .icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .wrap { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
 .site-header { background: var(--header); border-bottom: 1px solid var(--line); }
-.header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
+.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 72px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 28px; line-height: 1; font-weight: 770; letter-spacing: -.085em; }
 .brand-period { color: #5b7f52; }
 .quiet { display: inline-flex; align-items: center; gap: 7px; background: none; padding: 7px; border: 0; border-radius: 9px; color: var(--green); font-size: .82rem; font-weight: 650; }
 .quiet:hover { background: var(--soft); }
+.header-actions { display: flex; align-items: center; gap: 7px; }
+.area-switch {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 8px;
+  border: 1px solid var(--field-line); border-radius: 999px; background: transparent;
+  color: var(--green); font-size: .76rem; font-weight: 650; white-space: nowrap;
+}
+.area-switch:hover { background: var(--soft); }
+.area-switch .icon { width: 14px; height: 14px; flex: none; }
+@media (max-width: 360px) {
+  .header-inner .brand { gap: 6px; font-size: 24px; }
+  .header-inner .brand img { width: 31px; height: 31px; }
+}
 .user-control { position: relative; }
 .user-control .user-toggle {
   width: 42px;

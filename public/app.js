@@ -636,17 +636,20 @@ function announceLedger(key, data, animateTotal = false) {
   channel?.postMessage({ key });
 }
 
+function closeSavingsDialogs() {
+  for (const dialog of [transactionDialog, movementDialog, assetDetail, goalDialog]) {
+    if (dialog.open) dialog.close();
+  }
+  purposeUI.close();
+}
+
 function switchScope(key) {
   if (key === scope) return;
   hideToast();
   scope = key;
   ledgerLoad++;
-  if (transactionDialog.open) transactionDialog.close();
-  if (movementDialog.open) movementDialog.close();
-  if (assetDetail.open) assetDetail.close();
-  if (goalDialog.open) goalDialog.close();
+  closeSavingsDialogs();
   if (settingsDialog.open) settingsDialog.close();
-  purposeUI.close();
   spendingUI.close();
   expandedHistory.clear();
   updateLedger(newLedger());
@@ -1388,6 +1391,7 @@ for (const tab of document.querySelectorAll('[data-page-tab]')) {
 }
 const spendingUI = setupSpendingUI({
   state: () => state, funds: () => purposeFunds, scope: () => scope, changeLedger, say, masked: () => hiddenAmounts,
+  closeSavings: closeSavingsDialogs,
   showSavings: () => showPortfolioPage(document.querySelector('[data-page-tab][aria-pressed="true"]').dataset.pageTab),
 });
 const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });

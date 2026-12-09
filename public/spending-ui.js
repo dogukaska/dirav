@@ -37,9 +37,11 @@ export function spendingCents(value) {
   return units && units % (scale / 100) === 0 ? units / (scale / 100) : null;
 }
 
-export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked, showSavings }) {
+export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked, showSavings, closeSavings }) {
   const root = document.documentElement;
   const workspace = document.querySelector('main');
+  const switchButton = select('area-switch');
+  const switchLabel = switchButton.querySelector('span');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const editor = select('spending-editor');
   const form = select('spending-form');
@@ -96,8 +98,11 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     root.dataset.area = active ? 'spending' : 'savings';
     select('spending-tabs').hidden = select('spending-heading').hidden = !active;
     select('savings-tabs').hidden = select('savings-heading').hidden = active;
-    select('area-switch').querySelector('span').textContent = active ? 'Birikimlerim' : 'Harcamalarım';
+    switchLabel.textContent = active ? 'Birikimlerim' : 'Harcamalarım';
+    switchButton.setAttribute('aria-label', active ? 'Birikimlerim’e geç' : 'Harcamalarım’a geç');
+    document.title = active ? 'Dirav — Harcamalarım' : 'Dirav — Birikimlerim';
     if (active) {
+      closeSavings();
       for (const page of document.querySelectorAll('[data-page]')) page.hidden = true;
     } else {
       if (editor.open) editor.close();
@@ -135,9 +140,9 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     transition.finished.then(cleanup, cleanup);
   }
 
-  select('area-switch').addEventListener('click', () => {
+  switchButton.addEventListener('click', () => {
     const url = new URL(location.href);
-    url.hash = active ? '' : 'harcamalar';
+    url.hash = url.hash === '#harcamalar' ? '' : 'harcamalar';
     history.pushState(null, '', url);
     transitionArea();
   });

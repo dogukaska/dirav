@@ -42,7 +42,7 @@ Oturum açmadan kullanılan kayıtlar bu tarayıcıda saklanır. Kullanıcı men
 
 ## Harcamalarım
 
-Kullanıcı menüsündeki **Harcamalarım** düğmesi mavi çalışma alanını açar. Aynı menüden **Birikimlerim**’e dönersin. Harcama ve abonelik tutarları TL olarak kaydedilir. **Genel** sekmesindeki halka grafikte bir dilimi seçerek o kategorinin tutarını ve bu ayki toplam içindeki payını görebilirsin. Kategori karşılaştırması bu ayı geçen ayın aynı tarih aralığıyla karşılaştırır. Karşılaştırma listesindeki bir kategoriye dokunarak ilgili kayıtları açabilir, **Harcamalar** sekmesinde aya veya kategoriye göre filtreleyebilirsin.
+Üstteki oklu **Harcamalarım** düğmesi harcama ekranını açar. Aynı düğme **Birikimlerim** olarak görünür ve birikim ekranına döndürür. Harcama ve abonelik tutarları TL olarak kaydedilir. **Genel** sekmesindeki halka grafikte bir dilimi seçerek o kategorinin tutarını ve bu ayki toplam içindeki payını görebilirsin. Kategori karşılaştırması bu ayı geçen ayın aynı tarih aralığıyla karşılaştırır. Karşılaştırma listesindeki bir kategoriye dokunarak ilgili kayıtları açabilir, **Harcamalar** sekmesinde aya veya kategoriye göre filtreleyebilirsin.
 
 **Abonelikler** sekmesinde aylık veya yıllık bir ödeme tanımla. **Ödendi** düğmesi ödemeyi harcama listesine ekleyip sonraki tarihe geçer. **Hedeften harca** formundaki **Harcamalarım’a kaydet** seçeneğiyle gerçek TL tutarını ve kategorisini de girebilirsin. İki kayıt birlikte oluşturulur. Birikim hareketini silersen bağlı harcama görünümden kalkar ve işlemi geri aldığında yeniden görünür.
 
