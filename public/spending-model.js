@@ -1,5 +1,5 @@
-import { assets, balancesFor, changeMovement, dayInIstanbul, scale, validDate } from './model.js';
-import { assertPurposeTransaction, purposeTime } from './purpose-model.js';
+import { assets, balancesFor, changeMovement, dayInIstanbul, restoreMovement, scale, validDate } from './model.js';
+import { assertPurposeReservations, assertPurposeTransaction, purposeTime } from './purpose-model.js';
 
 export const spendingCategories = {
   groceries: 'Market', dining: 'Yeme içme', home: 'Ev ve faturalar', transport: 'Ulaşım',
@@ -82,7 +82,7 @@ export function saveSpendingRow(ledger, key, row) {
   const rows = ledger[key] ?? [];
   const previous = rows.find(item => item.id === row.id);
   const next = [...rows.filter(item => item.id !== row.id),
-    { ...row, updatedAt: Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1) }];
+    { ...row, updatedAt: Math.max(Date.now(), row.updatedAt ?? 0, (previous?.updatedAt ?? 0) + 1) }];
   return { ...ledger, ...readSpending(key === 'expenses' ? next : ledger.expenses,
     key === 'subscriptions' ? next : ledger.subscriptions, key === 'spendingBudgets' ? next : ledger.spendingBudgets) };
 }
@@ -112,10 +112,35 @@ export function saveExpenseFromSavings(ledger, expense, { code, units, goalId })
   return saveSpendingRow({ ...ledger, transactions }, 'expenses', { ...expense, source: 'savings' });
 }
 
-export function deleteExpenseFromSavings(ledger, expense) {
-  const withdrawal = ledger.transactions.find(row => row.expenseId === expense.id);
+export function deleteExpenseFromSavings(ledger, expense, original) {
+  const withdrawal = original ?? ledger.transactions.find(row => row.expenseId === expense.id);
   const current = withdrawal ? changeMovement(ledger, withdrawal, null) : ledger;
-  return saveSpendingRow(current, 'expenses', { id: expense.id, source: 'savings', deleted: true });
+  return saveSpendingRow(current, 'expenses', { id: expense.id, source: expense.source, deleted: true });
+}
+
+export function editExpenseFromSavings(ledger, expense, withdrawal, units) {
+  if (withdrawal.expenseId !== expense.id || withdrawal.mode !== 'subtract'
+      || (withdrawal.code === 'TRY' && units !== expense.cents * (scale / 100))) throw invalid();
+  const updated = changeMovement(ledger, withdrawal, units);
+  if (units > withdrawal.units) assertPurposeReservations(ledger, updated);
+  const saved = saveSpendingRow(updated, 'expenses', {
+    ...expense, updatedAt: (withdrawal.unitsUpdatedAt ?? 0) + 1,
+  });
+  const revision = saved.expenses.find(row => row.id === expense.id).updatedAt;
+  return { ...saved, transactions: saved.transactions.map(row => row.id === withdrawal.id
+    ? { ...row, unitsUpdatedAt: revision } : row) };
+}
+
+export function restoreExpenseFromSavings(ledger, expense, withdrawal, nextId, restoredId) {
+  if (!ledger.expenses?.some(row => row.id === expense.id && row.deleted)
+      || ledger.expenses.some(row => row.id === restoredId)
+      || ledger.transactions.some(row => row.expenseId === expense.id)) {
+    throw new Error('Bu harcama artık geri alınamıyor.');
+  }
+  const restored = restoreMovement(ledger, { ...withdrawal, expenseId: restoredId }, nextId, restoredId);
+  assertPurposeReservations(ledger, restored);
+  // Give the restored pair fresh IDs while retaining both deletion markers.
+  return { ...restored, ...readSpending([...ledger.expenses, { ...expense, id: restoredId }]) };
 }
 
 function shiftDate(date, months, preferredDay) {

@@ -15,7 +15,7 @@ import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
 import { assertPurposeTransaction, purposeBalances, purposeCategories, purposeTime, readPurposes } from './purpose-model.js';
 import { setupPurposeUI, showPortfolioPage } from './purpose-ui.js';
-import { saveSpendingRow } from './spending-model.js';
+import { saveSpendingRow, spendingCategories } from './spending-model.js';
 import { setupSpendingUI, spendingCents } from './spending-ui.js';
 
 const select = id => document.getElementById(id);
@@ -179,10 +179,11 @@ select('undo-movement').addEventListener('click', async event => {
   event.currentTarget.disabled = true;
   clearTimeout(toastTimer);
   try {
-    await changeLedger(current => restoreMovement(current, undo.entry, undo.nextId, undo.restoredId), undo.key, { animateTotal: true });
+    const restore = undo.restore ?? (current => restoreMovement(current, undo.entry, undo.nextId, undo.restoredId));
+    await changeLedger(restore, undo.key, { animateTotal: true });
     if (scope !== undo.key) return;
     if (undoDeletion === undo) say('İşlem geri alındı.');
-    document.querySelector('[data-edit-movement="' + undo.restoredId + '"]')?.focus({ preventScroll: true });
+    if (undo.restoredId) document.querySelector('[data-edit-movement="' + undo.restoredId + '"]')?.focus({ preventScroll: true });
   } catch (error) {
     if (undoDeletion === undo) say(error.message || 'İşlem geri alınamadı.');
   }
@@ -448,6 +449,7 @@ function renderHistory() {
   const query = searchText(historyQuery.value.trim()).split(/\s+/).filter(Boolean);
   const filtering = Boolean(query.length || historyAsset.value || historyMonth.value || historyMode.value);
   const goalNames = new Map((state.purposeGoals ?? []).map(goal => [goal.id, goal.name]));
+  const linkedExpenses = new Map((state.expenses ?? []).filter(row => !row.deleted).map(row => [row.id, row]));
   const toggle = select('history-toggle');
   toggle.hidden = filtering || all.length <= 5;
   select('history-search').hidden = !all.length;
@@ -458,8 +460,10 @@ function renderHistory() {
       || (historyMonth.value && !day.startsWith(historyMonth.value))
       || (historyMode.value && record.mode !== historyMode.value)) return false;
     const action = record.mode === 'add' ? 'eklendi ekleme' : 'çıkarıldı çıkarma';
-    const note = hiddenAmounts ? '' : record.note ?? '';
-    const text = searchText(`${assets.get(record.code).name} ${record.code} ${action} ${day} ${dateFormat.format(record.at)} ${goalNames.get(record.goalId) ?? ''} ${note}`);
+    const expense = linkedExpenses.get(record.expenseId);
+    const note = hiddenAmounts ? '' : expense?.title ?? record.note ?? '';
+    const expenseInfo = expense && !hiddenAmounts ? expense.date + ' ' + spendingCategories[expense.category] : '';
+    const text = searchText(`${assets.get(record.code).name} ${record.code} ${action} ${day} ${dateFormat.format(record.at)} ${goalNames.get(record.goalId) ?? ''} ${note} ${expenseInfo}`);
     return query.every(word => text.includes(word));
   }).reverse() : (showHistory ? all.slice() : all.slice(-5)).reverse();
   select('history-reset').hidden = !filtering;
@@ -487,7 +491,9 @@ function renderHistory() {
     meta.append(time);
     const goalName = goalNames.get(record.goalId);
     if (goalName) meta.append(' · ' + goalName);
-    if (record.note && !hiddenAmounts) meta.append(' · ' + record.note);
+    const expense = linkedExpenses.get(record.expenseId);
+    const note = expense?.title ?? record.note;
+    if (note && !hiddenAmounts) meta.append(' · ' + note);
     const title = assets.get(record.code).name + (record.mode === 'add' ? ' eklendi' : ' çıkarıldı');
     const handle = element('button', 'history-disclosure', title);
     handle.type = 'button';
@@ -505,6 +511,11 @@ function renderHistory() {
     handle.addEventListener('click', () => setExpanded(details.hidden));
     const { balance, realized } = activity.get(record.id);
     details.append(element('small', '', 'İşlem sonrası bakiye: ' + (hiddenAmounts ? '••••' : quantity(record.code, balance))));
+    if (expense && !hiddenAmounts) {
+      const cents = record.code === 'TRY' ? Math.round(record.units / (scale / 100)) : expense.cents;
+      details.append(element('small', '', 'Bağlı harcama: ' + money.format(cents / 100)
+        + ' · ' + spendingCategories[expense.category] + ' · ' + displayDate(expense.date)));
+    }
     if (record.mode === 'add' && record.code !== 'TRY') {
       const purchase = record.purchase;
       const edit = element('button', 'edit-purchase', purchase ? 'Alış: ' + displayDate(purchase.date) : 'Alış bilgisi ekle');

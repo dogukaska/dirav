@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { balancesFor, changeMovement, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
 import { purposeBalances } from '../public/purpose-model.js';
 import { planSpendingImport, readSpendingCsv } from '../public/spending-csv.js';
-import { activeExpenses, deleteExpenseFromSavings, nextSubscriptionDue, recordSubscriptionPayment,
+import { activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, nextSubscriptionDue, recordSubscriptionPayment, restoreExpenseFromSavings,
   saveExpenseFromSavings, saveSpendingRow, spendingSummary } from '../public/spending-model.js';
 
 test('monthly comparison uses the same elapsed period and calendar months', () => {
@@ -99,4 +99,44 @@ test('spending CSV keeps separate purchases and skips previously imported or del
   const deleted = saveSpendingRow(imported.data, 'expenses', { id: csv.records[0].id, deleted: true });
   assert.equal(planSpendingImport(deleted, (await readSpendingCsv(text, '2026-12-09')).records).added.length, 0);
   assert.equal((await readSpendingCsv('Date,Amount\n2026-12-09,42\n2026-12-08,-27', '2026-12-09')).hasMixedSigns, true);
+});
+
+test('editing and undoing removal of a linked expense keep the savings withdrawal paired across sync', () => {
+  const deposit = { id: crypto.randomUUID(), mode: 'add', code: 'TRY', units: 500 * scale, at: 1, note: '' };
+  const expense = { id: crypto.randomUUID(), title: 'Bilet', cents: 10_000, category: 'transport', date: '2026-12-09' };
+  const initial = saveExpenseFromSavings({ ...newLedger(), transactions: [deposit] }, expense, { code: 'TRY', units: 100 * scale });
+  const updated = editExpenseFromSavings(initial, { ...initial.expenses[0], title: 'Tren', cents: 13_000 },
+    initial.transactions.at(-1), 130 * scale);
+  assert.equal(balancesFor(updated.transactions).get('TRY'), 370 * scale);
+  assert.equal(activeExpenses(mergeBackup(initial, updated))[0].title, 'Tren');
+  assert.equal(activeExpenses(updated)[0].cents, 13_000);
+  const removed = deleteExpenseFromSavings(updated, updated.expenses[0], updated.transactions.at(-1));
+  assert.equal(balancesFor(removed.transactions).get('TRY'), 500 * scale);
+  assert.equal(activeExpenses(removed).length, 0);
+  const id = crypto.randomUUID();
+  const undo = restoreExpenseFromSavings(removed, updated.expenses[0], updated.transactions.at(-1), undefined, id);
+  const merged = mergeBackup(validateBackup(undo), updated);
+  assert.equal(balancesFor(merged.transactions).get('TRY'), 370 * scale);
+  assert.equal(activeExpenses(merged).length, 1);
+  assert.equal(activeExpenses(merged)[0].id, id);
+  assert.throws(() => restoreExpenseFromSavings(merged, updated.expenses[0], updated.transactions.at(-1), undefined, id), /geri alınamıyor/);
+});
+
+test('a linked edit and undo cannot take from a different reserved savings source', () => {
+  const goal = { id: crypto.randomUUID(), name: 'Tatil', category: 'travel', currency: 'USD', units: 100 * scale, updatedAt: 0 };
+  const deposit = { id: crypto.randomUUID(), mode: 'add', code: 'USD', units: 10 * scale, at: 1, note: '', goalId: goal.id };
+  const free = { ...deposit, id: crypto.randomUUID(), units: 10 * scale, goalId: undefined };
+  const entry = { id: crypto.randomUUID(), title: 'Bilet', cents: 10_000, category: 'transport', date: '2026-12-09' };
+  const original = saveExpenseFromSavings({ ...newLedger(), purposeGoals: [goal], transactions: [deposit, free] },
+    entry, { code: 'USD', units: 4 * scale, goalId: goal.id });
+  const expense = original.expenses[0];
+  const withdrawal = original.transactions.at(-1);
+  const later = { ...withdrawal, expenseId: undefined, id: crypto.randomUUID(), units: 6 * scale, at: withdrawal.at + 1 };
+  const spent = { ...original, transactions: [...original.transactions, later] };
+  assert.throws(() => editExpenseFromSavings(spent, expense, withdrawal, 7 * scale), /sonraki işlemler/);
+  const removed = deleteExpenseFromSavings(spent, expense, withdrawal);
+  const used = { ...removed, transactions: [...removed.transactions, { ...later, id: crypto.randomUUID(),
+    units: 4 * scale, at: later.at + 1 }] };
+  assert.throws(() => restoreExpenseFromSavings(used, expense, withdrawal, later.id, crypto.randomUUID()), /sonraki işlemler/);
+  assert.equal(activeExpenses(used).length, 0);
 });

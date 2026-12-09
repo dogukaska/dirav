@@ -1,7 +1,9 @@
 import { assets, dayInIstanbul, parseUnits, scale, scaleFor, validDate } from './model.js';
 import { setupAllocation } from './allocation.js';
 import { setupSpendingCsv } from './spending-csv.js';
-import { activeExpenses, deleteExpenseFromSavings, nextSubscriptionDue, recordSubscriptionPayment, saveExpenseFromSavings, saveSpendingRow,
+import { generatedId } from './movements-csv.js';
+import { activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, nextSubscriptionDue,
+  recordSubscriptionPayment, restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow,
   spendingCategories, spendingSummary } from './spending-model.js';
 
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
@@ -171,7 +173,9 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
 
   function openEditor(key, row) {
     const subscription = key === 'subscriptions';
-    edit = { key, row, account: scope() };
+    const withdrawal = key === 'expenses' && row
+      ? state().transactions.find(entry => entry.expenseId === row.id) : undefined;
+    edit = { key, row, withdrawal, account: scope() };
     select('spending-editor-title').textContent = row
       ? subscription ? 'Aboneliği düzenle' : 'Harcamayı düzenle'
       : subscription ? 'Abonelik ekle' : 'Harcama ekle';
@@ -182,21 +186,31 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     name.required = subscription;
     name.value = row?.title ?? '';
     amount.value = row ? String(row.cents / 100).replace('.', ',') : '';
-    amount.readOnly = row?.source === 'savings'
-      && state().transactions.some(entry => entry.expenseId === row.id && entry.code === 'TRY');
-    select('spending-savings-note').hidden = !amount.readOnly;
+    select('spending-savings-note').hidden = !withdrawal;
     date.value = row?.firstDue ?? row?.date ?? dayInIstanbul();
     date.max = subscription ? '9999-12-31' : dayInIstanbul();
     const lastManual = activeExpenses(state()).reduce((latest, expense) =>
       !expense.source && (!latest || expense.updatedAt > latest.updatedAt) ? expense : latest, null);
     category.value = row?.category ?? lastManual?.category ?? 'groceries';
     interval.value = row?.interval ?? 'monthly';
-    savings.open = false;
+    savings.open = Boolean(withdrawal);
     const sources = [{ id: '', name: 'Serbest birikim' }, ...(state().purposeGoals ?? []).filter(goal => goal.closedAt === undefined)];
-    savingsSource.replaceChildren(...sources.filter(source => [...(availableSavings(source.id)?.values() ?? [])].some(units => units > 0))
-      .map(source => new Option(source.name, source.id)));
-    savings.hidden = subscription || Boolean(row) || !savingsSource.options.length;
-    if (!savings.hidden) showSavingsAssets();
+    savingsSource.disabled = savingsAsset.disabled = Boolean(withdrawal);
+    if (withdrawal) {
+      const source = withdrawal.goalId
+        ? state().purposeGoals?.find(goal => goal.id === withdrawal.goalId)?.name ?? 'Birikim hedefi' : 'Serbest birikim';
+      savingsSource.replaceChildren(new Option(source, withdrawal.goalId ?? ''));
+      savingsAsset.replaceChildren(new Option(assets.get(withdrawal.code).name, withdrawal.code));
+      savingsUnits.value = String(withdrawal.units / scaleFor(withdrawal.code)).replace('.', ',');
+      select('spending-savings-units-field').hidden = savingsUnits.disabled = withdrawal.code === 'TRY';
+      select('spending-savings-available').textContent = withdrawal.code === 'TRY'
+        ? 'Harcama tutarı birikim hareketine de yansır.' : 'Varlık miktarını değiştirirsen birikim hareketi de güncellenir.';
+    } else {
+      savingsSource.replaceChildren(...sources.filter(source => [...(availableSavings(source.id)?.values() ?? [])].some(units => units > 0))
+        .map(source => new Option(source.name, source.id)));
+    }
+    savings.hidden = !withdrawal && (subscription || Boolean(row) || !savingsSource.options.length);
+    if (!savings.hidden && !withdrawal) showSavingsAssets();
     remove.hidden = !row;
     error('');
     editor.showModal();
@@ -214,7 +228,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
 
   async function saveEditor(deleted = false) {
     if (submit.disabled || !edit) return;
-    const { key, row, account } = edit;
+    const { key, row, account, withdrawal } = edit;
     const subscription = key === 'subscriptions';
     const id = row?.id ?? crypto.randomUUID();
     let next;
@@ -223,7 +237,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       next = { id, deleted: true, ...(row.source ? { source: row.source } : {}),
         ...(row.occurrence ? { occurrence: row.occurrence } : {}) };
     } else {
-      const cents = amount.readOnly ? state().expenses?.find(expense => expense.id === id)?.cents : spendingCents(amount.value);
+      const cents = spendingCents(amount.value);
       const title = name.value.trim();
       if (!cents) { error('En fazla iki ondalıklı geçerli bir tutar gir.'); amount.focus(); return; }
       if (!validDate(date.value) || (!subscription && date.value > dayInIstanbul())) {
@@ -234,7 +248,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         ? { interval: interval.value, firstDue: date.value }
         : { date: date.value, category: category.value, ...(row?.source ? { source: row.source } : {}),
           ...(row?.occurrence ? { occurrence: row.occurrence } : {}) }) };
-      if (!savings.hidden && savings.open) {
+      if (withdrawal || (!savings.hidden && savings.open)) {
         const code = savingsAsset.value;
         const units = code === 'TRY' ? cents * (scale / 100) : parseUnits(savingsUnits.value, { code, groupThousands: true });
         if (!code || !units) { error('Birikimden düşülecek varlığı ve miktarı gir.'); return; }
@@ -244,18 +258,30 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     submit.disabled = remove.disabled = true;
     error('');
     try {
+      let undo;
+      const restoredId = deleted && withdrawal ? await generatedId('dirav:restore-expense:' + withdrawal.id) : undefined;
       await changeLedger(current => {
-        if (row && !current[key]?.some(item => item.id === id && !item.deleted && item.updatedAt === row.updatedAt)) {
+        const original = row && current[key]?.find(item => item.id === id && !item.deleted && item.updatedAt === row.updatedAt);
+        if (row && !original) {
           throw new Error('Kayıt değişti. Ekranı kapatıp tekrar aç.');
         }
+        if (deleted && withdrawal) {
+          const index = current.transactions.findIndex(entry => entry.id === withdrawal.id);
+          const nextId = current.transactions[index + 1]?.id;
+          const updated = deleteExpenseFromSavings(current, original, withdrawal);
+          undo = { key: account, restore: latest => restoreExpenseFromSavings(latest, original, withdrawal, nextId, restoredId) };
+          return updated;
+        }
+        if (withdrawal) return editExpenseFromSavings(current, next, withdrawal, fromSavings.units);
         if (fromSavings) return saveExpenseFromSavings(current, next, fromSavings);
-        if (deleted && row?.source === 'savings') return deleteExpenseFromSavings(current, row);
         return saveSpendingRow(current, key, next);
       }, account);
       if (scope() === account) {
         editor.close();
-        say(fromSavings ? 'Harcama kaydedildi ve birikimden düşüldü.'
-          : deleted ? 'Kayıt silindi.' : subscription ? 'Abonelik kaydedildi.' : 'Harcama kaydedildi.');
+        say(undo ? 'Harcama silindi ve tutar birikime geri eklendi.'
+          : withdrawal ? 'Harcama ve birikim hareketi güncellendi.'
+          : fromSavings ? 'Harcama kaydedildi ve birikimden düşüldü.'
+          : deleted ? 'Kayıt silindi.' : subscription ? 'Abonelik kaydedildi.' : 'Harcama kaydedildi.', undo);
       }
     } catch (failure) {
       if (scope() === account) error(failure.message);
@@ -267,7 +293,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   form.addEventListener('submit', event => { event.preventDefault(); saveEditor(); });
   remove.addEventListener('click', () => {
     if (!edit?.row) return;
-    const question = edit.row.source === 'savings' ? 'Harcama silinecek ve düşülen miktar birikime geri eklenecek. Devam edilsin mi?'
+    const question = edit.withdrawal ? 'Harcama silinecek ve düşülen miktar birikime geri eklenecek. Devam edilsin mi?'
       : 'Bu kaydı silmek istiyor musun?';
     if (window.confirm(question)) saveEditor(true);
   });

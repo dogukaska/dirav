@@ -67,7 +67,7 @@ export function purposeTime(ledger) {
   return time + 1;
 }
 
-export function purposeBalances(ledger) {
+export function purposeBalances(ledger, shortages) {
   const free = new Map();
   const pockets = new Map((ledger.purposeGoals ?? []).map(goal => [goal.id, new Map()]));
   if (!pockets.size) {
@@ -110,10 +110,17 @@ export function purposeBalances(ledger) {
     }
     const { code, units } = row;
     if (kind === 1) {
-      if (closed.has(row.from)) continue;
+      if (closed.has(row.from)) {
+        shortages?.set('move:' + row.id, row.units);
+        continue;
+      }
       const from = pocket(row.from);
       const to = pocket(row.to);
-      if (from !== to) adjust(to, code, take(from, code, units));
+      if (from !== to) {
+        const moved = take(from, code, units);
+        if (moved < units) shortages?.set('move:' + row.id, units - moved);
+        adjust(to, code, moved);
+      }
       continue;
     }
     const selected = pocket(row.goalId);
@@ -122,6 +129,7 @@ export function purposeBalances(ledger) {
       continue;
     }
     let remaining = units - take(selected, code, units);
+    if (remaining) shortages?.set('withdrawal:' + row.id, remaining);
     if (selected !== free) remaining -= take(free, code, remaining);
     // Historical edits and concurrent devices can consume previously reserved units.
     // Reconcile in a fixed order so all devices retain the same reservations.
@@ -131,6 +139,18 @@ export function purposeBalances(ledger) {
     }
   }
   return { free, pockets };
+}
+
+export function assertPurposeReservations(before, after) {
+  const previous = new Map();
+  const updated = new Map();
+  purposeBalances(before, previous);
+  purposeBalances(after, updated);
+  for (const [key, shortage] of updated) {
+    if (shortage > (previous.get(key) ?? 0)) {
+      throw new Error('Bu değişiklik seçilen birikimde veya sonraki işlemler için yeterli miktar bırakmıyor.');
+    }
+  }
 }
 
 export function assertPurposeTransaction(ledger, entry) {

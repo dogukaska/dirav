@@ -46,7 +46,7 @@ Kullanıcı menüsündeki **Harcamalarım** düğmesi mavi çalışma alanını 
 
 **Abonelikler** sekmesinde aylık veya yıllık bir ödeme tanımla. **Ödendi** düğmesi ödemeyi harcama listesine ekleyip sonraki tarihe geçer. **Hedeften harca** formundaki **Harcamalarım’a kaydet** seçeneğiyle gerçek TL tutarını ve kategorisini de girebilirsin. İki kayıt birlikte oluşturulur. Birikim hareketini silersen bağlı harcama görünümden kalkar ve işlemi geri aldığında yeniden görünür.
 
-Harcama eklerken isteğe bağlı **Birikimlerimden harca** alanından serbest birikimi veya bir hedefi seçebilirsin. TL birikiminde girdiğin harcama tutarı düşülür. Diğer varlıklarda düşülecek miktarı kendi birimiyle girersin. Yetersiz bakiyede iki kayıt da oluşturulmaz. Harcamalarım’dan bağlı kaydı silerken düşülen birikimin geri eklenmesini onaylayabilirsin.
+Harcama eklerken isteğe bağlı **Birikimlerimden harca** alanından serbest birikimi veya bir hedefi seçebilirsin. TL birikiminde girdiğin harcama tutarı düşülür. Diğer varlıklarda düşülecek miktarı kendi birimiyle girersin. Harcamalarım’da bağlı harcamayı düzenleyerek birikim hareketini de güncelleyebilirsin. Harcama tarihi düzenlenebilir, birikim hareketinin kayıt zamanı korunur. Silme düşülen varlığı birikime geri ekler. **Geri al**, harcamayı ve birikim hareketini birlikte geri getirir. Bakiye yetersizse iki kayıt da korunur.
 
 **Kategori bütçeleri** her ay aynı TL sınırını izler. Bu ay harcanan, kalan veya aşılan tutarı aynı satırda görebilirsin. Harcamalar, abonelikler ve kategori bütçeleri aynı hesapla eşitlenir ve JSON yedeğine dahildir.
 
