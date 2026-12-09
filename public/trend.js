@@ -78,6 +78,12 @@ function draw(canvas, points, selected, fields) {
 
 export function setupTrend(getLivePrice) {
   const select = id => document.getElementById(id);
+  const toggle = select('trend-toggle');
+  const body = select('trend-body');
+  toggle.addEventListener('click', () => {
+    body.hidden = !body.hidden;
+    toggle.setAttribute('aria-expanded', String(!body.hidden));
+  });
   const range = select('trend-range');
   const currencyControl = select('trend-currency');
   let currency = 'TRY';

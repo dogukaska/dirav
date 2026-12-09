@@ -1,5 +1,5 @@
 const prefix = 'dirav-app-shell-';
-const version = 'a4f8e23e0bbcd4ca';
+const version = '52c68f233f5ba8db';
 const cacheName = prefix + version;
 const scope = new URL(self.registration.scope);
 const files = [

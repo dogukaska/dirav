@@ -344,9 +344,9 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 .market-footer .icon-button:hover { background: var(--line); }
 .market-footer .icon { width: 15px; height: 15px; }
 .history, .trend { grid-column: 1 / -1; }
-.trend { padding-bottom: 16px; }
+#trend-body { padding-bottom: 16px; }
 .trend .panel-heading { gap: 8px; flex-wrap: wrap; }
-.trend-controls { display: flex; gap: 5px; }
+.trend-controls { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
 .trend-controls select { min-height: 36px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--white); font-size: .79rem; }
 .trend-date { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; }
 .trend-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0 6px; }
@@ -545,17 +545,16 @@ dialog::backdrop { background: #13251c68; }
 .profit-summary small { font-size: .74rem; }
 .profit-summary [data-tone="gain"] { color: #caeaa8; background: #c0dd9920; }
 .profit-summary [data-tone="loss"] { color: #ffbfb1; background: #ffaba515; }
-.period-summary { margin-top: 12px; padding-top: 10px; border-top: 1px solid #ffffff26; }
-.period-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #d0e2d7; }
+.period-summary { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.period-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--ink); }
 .period-heading h3 { margin: 0; font-size: .83rem; font-weight: 690; }
 .section-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 3px; background: transparent; color: inherit; border: 0; border-radius: 5px; text-align: start; }
-#period-toggle:focus-visible { outline-color: #e6f2d5; }
 .section-toggle .icon { width: 12px; height: 12px; flex: none; }
 .section-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .period-heading > span:last-child { margin-inline-start: auto; font-size: .74rem; }
 .period-values { margin: 5px 0 0; }
 .period-values > div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: baseline; gap: 8px; padding-block: 4px; font-size: .78rem; overflow-wrap: anywhere; }
-.period-values dt, .period-note { color: #d0e2d7; }
+.period-values dt, .period-note { color: var(--muted); }
 .period-values dd { margin: 0; text-align: end; font-weight: 680; font-variant-numeric: tabular-nums; }
 .period-note:not(:empty) { margin-top: 4px; font-size: .74rem; }
 .history-search { margin: 0 0 8px; }
