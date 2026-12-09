@@ -35,7 +35,7 @@ export function sampleMovements() {
     + '2025-12-01;USD;Ekle;100;42,50;Örnek kayıt\r\n';
 }
 
-function readRows(text, delimiter) {
+export function readRows(text, delimiter) {
   const rows = [];
   let row = [];
   let field = '';
@@ -72,12 +72,12 @@ function readRows(text, delimiter) {
   return rows;
 }
 
-function csvDate(value) {
+export function csvDate(value) {
   const match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(value);
   return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : value;
 }
 
-function header(value) {
+export function header(value) {
   const normalized = value.trim().toLocaleLowerCase('tr-TR').replaceAll('ı', 'i')
     .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '_').replace(/_$/, '');
   return normalized === 'birim_alis_fiyati_tl' ? 'birim_fiyat_tl' : normalized;
@@ -97,7 +97,7 @@ function asPrice(value, isExport) {
   return units === null ? null : units / scale;
 }
 
-async function generatedId(key) {
+export async function generatedId(key) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
   hash[6] = (hash[6] & 15) | 128;
   hash[8] = (hash[8] & 63) | 128;

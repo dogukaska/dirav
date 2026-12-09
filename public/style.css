@@ -511,6 +511,10 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 .spending-date-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; }
 .spending-date-fields :is(input, select) { height: 48px; }
 #spending-date { appearance: none; max-width: 100%; }
+#spending-savings-available { margin-top: 7px; }
+#spending-budgets li progress { width: 100%; height: 7px; accent-color: var(--green); }
+#spending-csv-rows { margin-block: 8px; max-height: 42dvh; overflow: auto; }
+#spending-csv-rows select { max-width: 100%; min-height: 36px; color: var(--ink); background: var(--field-fill); border: 1px solid var(--field-line); border-radius: 8px; padding: 3px 5px; }
 #spending-monthly, #subscription-total, #spending-list-note, #spending-insight { margin-bottom: 7px; }
 dialog { inline-size: min(440px, calc(100% - 24px)); max-block-size: calc(100dvh - 24px); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(14px, 4vw, 22px); color: inherit; background: var(--white); box-shadow: 0 24px 88px #102b2538; }
 dialog::backdrop { background: #13251c68; }

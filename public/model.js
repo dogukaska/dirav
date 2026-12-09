@@ -202,7 +202,7 @@ export function validateBackup(value) {
       transaction.goalId = row.goalId;
     }
     if (row.expenseId !== undefined) {
-      if (!validId(row.expenseId) || mode !== 'subtract' || !row.goalId) throw invalid();
+      if (!validId(row.expenseId) || mode !== 'subtract') throw invalid();
       transaction.expenseId = row.expenseId;
     }
     if (row.unitsUpdatedAt !== undefined) {
@@ -226,7 +226,7 @@ export function validateBackup(value) {
   });
   balancesFor(transactions);
   const data = { version: 1, watched: [...new Set(value.watched)], transactions, ...purposes,
-    ...readSpending(value.expenses, value.subscriptions) };
+    ...readSpending(value.expenses, value.subscriptions, value.spendingBudgets) };
   if (deleted.length) data.deleted = [...new Set(deleted)];
   if (value.goal !== undefined) {
     const { currency, units, updatedAt, date } = value.goal ?? {};

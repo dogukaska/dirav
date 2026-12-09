@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="79ad7fc893447bec">
+<html lang="tr" data-market="direct" data-release="163215f51a1780c2">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -343,6 +343,10 @@
         <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
         <ul class="rows" id="spending-categories"></ul>
       </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-budgets-title">
+        <div class="panel-heading"><h2 id="spending-budgets-title">Kategori bütçeleri</h2><button type="button" class="quiet" id="spending-budget-open">Bütçe belirle</button></div>
+        <ul class="rows" id="spending-budgets" hidden></ul>
+      </section>
       <section class="card panel spending-panel" aria-labelledby="spending-upcoming-title">
         <div class="panel-heading"><h2 id="spending-upcoming-title">Yaklaşan abonelikler</h2></div>
         <p class="insight-note" id="spending-monthly"></p>
@@ -359,6 +363,15 @@
         <label class="field">Harcama ara<input id="spending-search" type="search" autocomplete="off"></label>
         <p id="spending-list-note" class="insight-note" role="status"></p>
         <ul class="rows" id="spending-list"></ul>
+        <details class="history-search">
+          <summary>CSV içe aktar</summary>
+          <p class="insight-note">TL harcamaları için Tarih ve Tutar sütunları gerekli. Gelirleri atlamak için Tür sütununda Gelir olarak işaretle.</p>
+          <div class="movement-actions">
+            <button type="button" id="spending-csv-example" class="quiet">Örnek CSV</button>
+            <button type="button" id="spending-csv-open" class="button secondary">Dosya seç</button>
+          </div>
+          <input type="file" id="spending-csv-file" accept=".csv,text/csv" hidden>
+        </details>
       </section>
     </div>
     <div class="dashboard goals-dashboard" id="spending-subscriptions" data-spending-page="subscriptions" hidden>
@@ -571,12 +584,43 @@
         <label id="spending-category-field" class="field">Kategori<select id="spending-category"></select></label>
         <label id="spending-interval-field" class="field" hidden>Ödeme aralığı<select id="spending-interval"><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
       </div>
+      <p class="insight-note" id="spending-savings-note" hidden>Bu tutar bağlı TL hareketinden hesaplanır. Miktarı Birikimlerim → Hareketler’den düzenleyebilirsin.</p>
+      <details class="sale-fields" id="spending-savings" hidden>
+        <summary>Birikimlerimden harca (isteğe bağlı)</summary>
+        <label class="field">Birikim kaynağı<select id="spending-savings-source"></select></label>
+        <div class="spending-date-fields">
+          <label class="field">Varlık<select id="spending-savings-asset"></select></label>
+          <label class="field" id="spending-savings-units-field">Düşülecek miktar<input id="spending-savings-units" inputmode="decimal" maxlength="24" autocomplete="off"></label>
+        </div>
+        <p id="spending-savings-available" class="insight-note"></p>
+      </details>
       <p class="error" role="alert" id="spending-error" hidden></p>
       <div class="movement-actions">
         <button type="button" class="quiet danger-text" id="spending-delete" hidden>Sil</button>
         <button type="submit" class="button primary">Kaydet</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="spending-budget-dialog" aria-labelledby="spending-budget-title">
+    <div class="dialog-heading"><h2 id="spending-budget-title">Aylık kategori bütçesi</h2><button class="icon-button" type="button" data-close aria-label="Kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <form id="spending-budget-form">
+      <label class="field">Kategori<select id="spending-budget-category"></select></label>
+      <label class="field">Aylık sınır (TL)<input id="spending-budget-amount" inputmode="decimal" maxlength="24" autocomplete="off" required></label>
+      <p id="spending-budget-error" class="error" role="alert" hidden></p>
+      <div class="movement-actions">
+        <button type="button" id="spending-budget-remove" class="quiet danger-text" hidden>Bütçeyi kaldır</button>
+        <button type="submit" class="button primary">Bütçeyi kaydet</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="spending-csv-dialog" aria-labelledby="spending-csv-title">
+    <div class="dialog-heading"><h2 id="spending-csv-title">Harcamaları önizle</h2><button class="icon-button" type="button" data-close aria-label="Kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <label class="field" id="spending-csv-sign-field" hidden>Harcamaları seç
+      <select id="spending-csv-sign"><option value="negative">Eksi tutarlar</option><option value="positive">Artı tutarlar</option><option value="all">Tüm tutarlar (yalnızca gider dosyası)</option></select>
+    </label>
+    <p class="field-note" id="spending-csv-note" role="status"></p>
+    <ul id="spending-csv-rows" class="rows"></ul>
+    <div class="movement-actions"><button type="button" class="button primary" id="spending-csv-apply" disabled>Harcamaları aktar</button></div>
   </dialog>
   <p id="app-error" class="app-error" role="alert" hidden></p>
   <div id="toast" class="toast" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span id="toast-message" role="status"></span><button id="undo-movement" type="button" hidden>Geri al</button></div>

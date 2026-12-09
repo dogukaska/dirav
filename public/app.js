@@ -1376,7 +1376,7 @@ for (const tab of document.querySelectorAll('[data-page-tab]')) {
   tab.addEventListener('click', () => showPortfolioPage(tab.dataset.pageTab));
 }
 const spendingUI = setupSpendingUI({
-  state: () => state, scope: () => scope, changeLedger, say, masked: () => hiddenAmounts,
+  state: () => state, funds: () => purposeFunds, scope: () => scope, changeLedger, say, masked: () => hiddenAmounts,
   showSavings: () => showPortfolioPage(document.querySelector('[data-page-tab][aria-pressed="true"]').dataset.pageTab),
 });
 const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });

@@ -208,7 +208,7 @@ export function setupAccount({ onScope, onLocal }) {
     try {
       const [guest, saved] = await Promise.all([ledger(null, guestKey), ledger(null, accountKey(id))]);
       if (guest.transactions.length || guest.deleted?.length || guest.goal?.units || guest.purposeGoals?.length
-          || guest.expenses?.length || guest.subscriptions?.length) {
+          || guest.expenses?.length || guest.subscriptions?.length || guest.spendingBudgets?.length) {
         try { offer = mergeLocal(saved, guest) !== saved; }
         catch { offer = true; }
       }

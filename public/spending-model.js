@@ -1,4 +1,5 @@
-import { dayInIstanbul, validDate } from './model.js';
+import { assets, balancesFor, changeMovement, dayInIstanbul, scale, validDate } from './model.js';
+import { assertPurposeTransaction, purposeTime } from './purpose-model.js';
 
 export const spendingCategories = {
   groceries: 'Market', dining: 'Yeme içme', home: 'Ev ve faturalar', transport: 'Ulaşım',
@@ -33,7 +34,7 @@ function amountAndTitle(row, optional) {
 
 function expenseFields(row) {
   const { id, deleted, source, occurrence, date, category } = row;
-  if (source !== undefined && !['goal', 'subscription'].includes(source)) throw invalid();
+  if (source !== undefined && !['goal', 'savings', 'subscription'].includes(source)) throw invalid();
   if (source === 'subscription') {
     if (!validDate(occurrence) || id.slice(36) !== '@' + occurrence || !uuid.test(id.slice(0, 36))) throw invalid();
   } else if (!uuid.test(id) || occurrence !== undefined) throw invalid();
@@ -43,7 +44,7 @@ function expenseFields(row) {
   return { ...amountAndTitle(row, true), date, category, ...link };
 }
 
-export function readSpending(expenses = [], subscriptions = []) {
+export function readSpending(expenses = [], subscriptions = [], budgets = []) {
   const spending = records(expenses, expenseFields);
   const plans = records(subscriptions, row => {
     if (!uuid.test(row.id)) throw invalid();
@@ -51,7 +52,13 @@ export function readSpending(expenses = [], subscriptions = []) {
     if (!activities.includes(row.interval) || !validDate(row.firstDue)) throw invalid();
     return { ...amountAndTitle(row, false), interval: row.interval, firstDue: row.firstDue };
   });
-  return { ...(spending.length ? { expenses: spending } : {}), ...(plans.length ? { subscriptions: plans } : {}) };
+  const limits = records(budgets, row => {
+    if (!Object.hasOwn(spendingCategories, row.id) || !Number.isSafeInteger(row.cents)
+        || row.cents < 0 || row.cents > maxCents) throw invalid();
+    return { cents: row.cents };
+  });
+  return { ...(spending.length ? { expenses: spending } : {}), ...(plans.length ? { subscriptions: plans } : {}),
+    ...(limits.length ? { spendingBudgets: limits } : {}) };
 }
 
 export function mergeSpending(left, right) {
@@ -67,7 +74,8 @@ export function mergeSpending(left, right) {
     }
     return [...rows.values()];
   };
-  return readSpending(merge(left.expenses, right.expenses), merge(left.subscriptions, right.subscriptions));
+  return readSpending(merge(left.expenses, right.expenses), merge(left.subscriptions, right.subscriptions),
+    merge(left.spendingBudgets, right.spendingBudgets));
 }
 
 export function saveSpendingRow(ledger, key, row) {
@@ -76,12 +84,38 @@ export function saveSpendingRow(ledger, key, row) {
   const next = [...rows.filter(item => item.id !== row.id),
     { ...row, updatedAt: Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1) }];
   return { ...ledger, ...readSpending(key === 'expenses' ? next : ledger.expenses,
-    key === 'subscriptions' ? next : ledger.subscriptions) };
+    key === 'subscriptions' ? next : ledger.subscriptions, key === 'spendingBudgets' ? next : ledger.spendingBudgets) };
 }
 
 export function activeExpenses(ledger) {
-  const linked = new Set(ledger.transactions.map(row => row.expenseId).filter(Boolean));
-  return (ledger.expenses ?? []).filter(row => !row.deleted && (row.source !== 'goal' || linked.has(row.id)));
+  const linked = new Map(ledger.transactions.filter(row => row.expenseId).map(row => [row.expenseId, row]));
+  return (ledger.expenses ?? []).filter(row => !row.deleted
+    && (!['savings', 'goal'].includes(row.source) || linked.has(row.id))).map(row => {
+    const withdrawal = linked.get(row.id);
+    return row.source === 'savings' && withdrawal?.code === 'TRY'
+      ? { ...row, cents: Math.round(withdrawal.units / (scale / 100)) } : row;
+  });
+}
+
+export function saveExpenseFromSavings(ledger, expense, { code, units, goalId }) {
+  if (!assets.has(code) || !Number.isSafeInteger(units) || units < 1
+      || (code === 'TRY' && units !== expense.cents * (scale / 100))) throw invalid();
+  if (ledger.expenses?.some(row => row.id === expense.id)
+      || ledger.transactions.some(row => row.id === expense.id) || ledger.deleted?.includes(expense.id)) {
+    throw new Error('Bu harcama zaten kaydedilmiş.');
+  }
+  const entry = { id: expense.id, code, units, mode: 'subtract', at: purposeTime(ledger), note: expense.title,
+    expenseId: expense.id, ...(goalId ? { goalId } : {}) };
+  assertPurposeTransaction(ledger, entry);
+  const transactions = [...ledger.transactions, entry];
+  balancesFor(transactions);
+  return saveSpendingRow({ ...ledger, transactions }, 'expenses', { ...expense, source: 'savings' });
+}
+
+export function deleteExpenseFromSavings(ledger, expense) {
+  const withdrawal = ledger.transactions.find(row => row.expenseId === expense.id);
+  const current = withdrawal ? changeMovement(ledger, withdrawal, null) : ledger;
+  return saveSpendingRow(current, 'expenses', { id: expense.id, source: 'savings', deleted: true });
 }
 
 function shiftDate(date, months, preferredDay) {

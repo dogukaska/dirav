@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeMovement, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
-import { activeExpenses, nextSubscriptionDue, recordSubscriptionPayment, saveSpendingRow, spendingSummary } from '../public/spending-model.js';
+import { balancesFor, changeMovement, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
+import { purposeBalances } from '../public/purpose-model.js';
+import { planSpendingImport, readSpendingCsv } from '../public/spending-csv.js';
+import { activeExpenses, deleteExpenseFromSavings, nextSubscriptionDue, recordSubscriptionPayment,
+  saveExpenseFromSavings, saveSpendingRow, spendingSummary } from '../public/spending-model.js';
 
 test('monthly comparison uses the same elapsed period and calendar months', () => {
   const rows = [
@@ -53,4 +56,47 @@ test('a spending tombstone takes precedence over an offline edit without resurre
   const edited = saveSpendingRow(removed, 'expenses', { ...expense, title: 'Yeni ad' });
   assert.equal(activeExpenses(mergeBackup(removed, edited)).length, 0);
   assert.deepEqual(mergeBackup(removed, edited), mergeBackup(edited, removed));
+});
+
+test('spending can debit free savings or a goal without touching funds from the other source', () => {
+  const goal = { id: crypto.randomUUID(), name: 'Tatil', category: 'travel', currency: 'USD', units: 25 * scale, updatedAt: 0 };
+  const deposit = { id: crypto.randomUUID(), mode: 'add', code: 'USD', units: 8 * scale, goalId: goal.id, at: 1, note: '' };
+  const free = { ...deposit, id: crypto.randomUUID(), goalId: undefined, units: 5 * scale };
+  const ledger = { ...newLedger(), purposeGoals: [goal], transactions: [deposit, free] };
+  const payment = { id: crypto.randomUUID(), title: 'Bilet', cents: 36_000, category: 'transport', date: '2026-12-09' };
+  assert.throws(() => saveExpenseFromSavings(ledger, payment, { code: 'USD', units: 6 * scale }), /Serbest miktar yetersiz/);
+  const paid = validateBackup(saveExpenseFromSavings(ledger, payment, { code: 'USD', units: 3 * scale }));
+  assert.equal(purposeBalances(paid).free.get('USD'), 2 * scale);
+  assert.equal(purposeBalances(paid).pockets.get(goal.id).get('USD'), 8 * scale);
+  assert.equal(activeExpenses(paid)[0].cents, 36_000);
+  const goalPaid = saveExpenseFromSavings(paid, { ...payment, id: crypto.randomUUID() }, { code: 'USD', units: 6 * scale, goalId: goal.id });
+  assert.equal(purposeBalances(goalPaid).pockets.get(goal.id).get('USD'), 2 * scale);
+  const removed = deleteExpenseFromSavings(goalPaid, activeExpenses(paid)[0]);
+  assert.equal(balancesFor(removed.transactions).get('USD'), 7 * scale);
+  assert.equal(purposeBalances(removed).free.get('USD'), 5 * scale);
+  assert.equal(activeExpenses(mergeBackup(goalPaid, removed)).length, 1);
+});
+
+test('monthly budget edits and removal survive backup and merge with older clients', () => {
+  const first = saveSpendingRow(newLedger(), 'spendingBudgets', { id: 'groceries', cents: 10_000 });
+  const second = saveSpendingRow(first, 'spendingBudgets', { id: 'groceries', cents: 20_000 });
+  const removed = saveSpendingRow(second, 'spendingBudgets', { id: 'groceries', cents: 0 });
+  assert.equal(validateBackup(second).spendingBudgets[0].cents, 20_000);
+  assert.equal(mergeBackup(removed, first).spendingBudgets[0].cents, 0);
+  assert.deepEqual(mergeBackup(removed, first), mergeBackup(first, removed));
+});
+
+test('spending CSV keeps separate purchases and skips previously imported or deleted entries', async () => {
+  const text = 'Tarih;Tutar;Açıklama;Kategori;Tür\n'
+    + '09.12.2026;-50,25;Market;Market;Gider\n09.12.2026;-50,25;Market;Market;Gider\n'
+    + '09.12.2026;500;Maaş;;Gelir\n';
+  const csv = await readSpendingCsv(text, '2026-12-09');
+  assert.equal(csv.credits, 1);
+  assert.equal(csv.records.length, 2);
+  assert.equal(csv.records[0].cents, 5025);
+  const imported = planSpendingImport(newLedger(), csv.records);
+  assert.equal(activeExpenses(imported.data).length, 2);
+  const deleted = saveSpendingRow(imported.data, 'expenses', { id: csv.records[0].id, deleted: true });
+  assert.equal(planSpendingImport(deleted, (await readSpendingCsv(text, '2026-12-09')).records).added.length, 0);
+  assert.equal((await readSpendingCsv('Date,Amount\n2026-12-09,42\n2026-12-08,-27', '2026-12-09')).hasMixedSigns, true);
 });
