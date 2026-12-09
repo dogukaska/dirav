@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { balancesFor, changeMovement, costsFor, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
 import { assertPurposeTransaction, movePurposeUnits, purposeBalances, purposeTime } from '../public/purpose-model.js';
-import { exportMovements, importMovements } from '../public/movements-csv.js';
+import { exportMovements, importMovements, planMovements } from '../public/movements-csv.js';
 import { dayNumber, summarizeTrend, trendByAsset, trendMovements, trendPoints } from '../public/trend-data.js';
 
 const at = Date.parse('2025-12-01T12:00:00Z');
@@ -16,6 +16,26 @@ function movement(sequence, mode, quantity, extra) {
 function purpose(sequence, name) {
   return { id: movement(sequence, 'add', 1).id, name, category: 'travel', currency: 'USD', units: 100 * scale, updatedAt: at };
 }
+
+test('editing, deleting or restoring a movement cannot silently spend money reserved for a goal', () => {
+  const trip = purpose(31, 'Tatil');
+  const deposit = movement(1, 'add', 100);
+  const reserve = { id: movement(10, 'add', 1).id, from: '', to: trip.id, code: 'USD', units: 60 * scale, at: at + 2 };
+  const withdrawal = movement(3, 'subtract', 25);
+  const ledger = { ...newLedger(), purposeGoals: [trip], purposeMoves: [reserve], transactions: [deposit, withdrawal] };
+  assert.throws(() => changeMovement(ledger, deposit, 80 * scale), /seçilen birikimde/);
+  assert.throws(() => changeMovement(ledger, withdrawal, 50 * scale), /seçilen birikimde/);
+  assert.equal(purposeBalances(changeMovement(ledger, withdrawal, 40 * scale)).pockets.get(trip.id).get('USD'), 60 * scale);
+  const extraDeposit = movement(2, 'add', 50);
+  assert.throws(() => changeMovement({ ...ledger, transactions: [{ ...deposit, units: 40 * scale }, extraDeposit, withdrawal] },
+    extraDeposit, null), /seçilen birikimde/);
+  const removed = changeMovement(ledger, withdrawal, null);
+  const later = movement(4, 'subtract', 30);
+  assert.throws(() => restoreMovement({ ...removed, transactions: [...removed.transactions, later] },
+    withdrawal, later.id, movement(5, 'subtract', 25).id), /seçilen birikimde/);
+  assert.throws(() => planMovements(ledger, [later]), /seçilen birikimde/);
+  assert.equal(purposeBalances(planMovements(ledger, [{ ...later, units: 15 * scale }]).data).pockets.get(trip.id).get('USD'), 60 * scale);
+});
 
 test('earmarked deposits, transfers, early spending and completion reconcile with the portfolio', () => {
   const trip = purpose(31, 'Tatil');

@@ -56,10 +56,16 @@ export async function readSpendingCsv(text, today = dayInIstanbul()) {
     if (entries.length > 500) throw new Error('Bir seferde en fazla 500 harcamayı içe aktarabilirsin.');
   }
   if (!entries.length) throw new Error('CSV içinde aktarılacak harcama yok.');
-  const hasMixedSigns = entries.some(row => row.sign === 'negative') && entries.some(row => row.sign === 'positive');
+  const needsDirection = entries.some(row => row.sign === 'positive');
   const records = await Promise.all(entries.map(async ({ key, occurrence, ...fields }) =>
     ({ ...fields, id: await generatedId(JSON.stringify(['dirav-expense', key, occurrence])) })));
-  return { records, credits, hasMixedSigns };
+  return { records, credits, needsDirection };
+}
+
+export function selectSpendingRows(preview, direction) {
+  if (!preview || (preview.needsDirection && !direction)) return [];
+  return preview.records.filter(row => !preview.needsDirection || direction === 'all'
+    || row.sign === 'expense' || row.sign === direction);
 }
 
 export function planSpendingImport(ledger, records) {
@@ -83,9 +89,7 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
   let load = 0;
 
   function candidates() {
-    if (!preview) return [];
-    return preview.records.filter(row => !preview.hasMixedSigns || sign.value === 'all'
-      || row.sign === 'expense' || row.sign === sign.value);
+    return selectSpendingRows(preview, sign.value);
   }
 
   function render() {
@@ -111,14 +115,16 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
       return item;
     }));
     const omitted = preview ? preview.credits + preview.records.length - selected.length : 0;
-    notice.textContent = `${fresh.length} eklenecek · ${selected.length - fresh.length} zaten kayıtlı`
-      + (omitted ? ` · ${omitted} dışarıda bırakıldı` : '');
+    notice.textContent = preview?.needsDirection && !sign.value
+      ? 'Yönü belirtilmemiş artı tutarlar var. Harcamaları seç.'
+      : `${fresh.length} eklenecek · ${selected.length - fresh.length} zaten kayıtlı`
+        + (omitted ? ` · ${omitted} dışarıda bırakıldı` : '');
     apply.disabled = !fresh.length;
   }
 
   select('spending-csv-open').addEventListener('click', () => upload.click());
   select('spending-csv-example').addEventListener('click', () => {
-    const text = '\uFEFFtarih;tutar;aciklama;kategori\r\n' + dayInIstanbul() + ';120,50;Örnek harcama;Market\r\n';
+    const text = '\uFEFFtarih;tutar;aciklama;kategori;tur\r\n' + dayInIstanbul() + ';120,50;Örnek harcama;Market;Gider\r\n';
     const url = URL.createObjectURL(new Blob([text], { type:'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -143,8 +149,8 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
       const result = await readSpendingCsv(await file.text());
       if (!dialog.open || request !== load || account !== scope()) return;
       preview = { ...result, account };
-      sign.value = 'negative';
-      select('spending-csv-sign-field').hidden = !result.hasMixedSigns;
+      sign.value = '';
+      select('spending-csv-sign-field').hidden = !result.needsDirection;
       render();
     } catch (error) {
       if (dialog.open && request === load && account === scope()) notice.textContent = error.message;

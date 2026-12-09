@@ -430,7 +430,7 @@
             <button id="purchase-calendar-today" class="quiet calendar-today" type="button">Bugün</button>
           </div>
         </div>
-        <label class="field">Birim alış fiyatı
+        <label id="purchase-price-field" class="field">Birim alış fiyatı
           <span class="amount-field"><input id="purchase-price" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="purchase-hint" aria-label="Birim alış fiyatı (TL)"><span aria-hidden="true">TL</span></span>
         </label>
         <p id="purchase-hint" class="field-note" role="status"></p>
@@ -619,7 +619,7 @@
   <dialog id="spending-csv-dialog" aria-labelledby="spending-csv-title">
     <div class="dialog-heading"><h2 id="spending-csv-title">Harcamaları önizle</h2><button class="icon-button" type="button" data-close aria-label="Kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <label class="field" id="spending-csv-sign-field" hidden>Harcamaları seç
-      <select id="spending-csv-sign"><option value="negative">Eksi tutarlar</option><option value="positive">Artı tutarlar</option><option value="all">Tüm tutarlar (yalnızca gider dosyası)</option></select>
+      <select id="spending-csv-sign"><option value="">Seç</option><option value="negative">Yönü belirsizlerden eksi tutarları al</option><option value="positive">Yönü belirsizlerden artı tutarları al</option><option value="all">Yönü belirsiz tutarların tümünü al</option></select>
     </label>
     <p class="field-note" id="spending-csv-note" role="status"></p>
     <ul id="spending-csv-rows" class="rows"></ul>

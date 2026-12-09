@@ -1,4 +1,5 @@
 import { assets, balancesFor, dayInIstanbul, parseUnits, purchaseSources, scale, scaleFor, validDate, validateBackup } from './model.js';
+import { assertPurposeReservations } from './purpose-model.js';
 
 const columns = ['tarih', 'varlik', 'islem', 'miktar', 'birim_fiyat_tl', 'not', 'id', 'kayit_zamani',
   'alis_tarihi', 'fiyat_tarihi', 'fiyat_kaynagi', 'fiyat_guncelleme', 'miktar_guncelleme', 'satis_fiyati_tl', 'komisyon_tl', 'satis_guncelleme'];
@@ -197,5 +198,6 @@ export function planMovements(current, rows) {
   const transactions = [...current.transactions, ...added].sort((a, b) => a.at - b.at);
   balancesFor(transactions, 'CSV aktarımı bir bakiyeyi eksiye düşürüyor. Önce ilgili ekleme işlemlerini kontrol et.');
   const data = validateBackup({ ...current, transactions, watched: [...new Set([...current.watched, ...added.map(row => row.code)])] });
+  if (current.purposeGoals?.length) assertPurposeReservations(current, data);
   return { data, added, skipped: rows.length - added.length };
 }

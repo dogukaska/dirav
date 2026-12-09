@@ -1,5 +1,5 @@
 import { assets, balancesFor, changeMovement, dayInIstanbul, restoreMovement, scale, validDate } from './model.js';
-import { assertPurposeReservations, assertPurposeTransaction, purposeTime } from './purpose-model.js';
+import { assertPurposeTransaction, purposeTime } from './purpose-model.js';
 
 export const spendingCategories = {
   groceries: 'Market', dining: 'Yeme içme', home: 'Ev ve faturalar', transport: 'Ulaşım',
@@ -36,7 +36,9 @@ function expenseFields(row) {
   const { id, deleted, source, occurrence, date, category } = row;
   if (source !== undefined && !['goal', 'savings', 'subscription'].includes(source)) throw invalid();
   if (source === 'subscription') {
-    if (!validDate(occurrence) || id.slice(36) !== '@' + occurrence || !uuid.test(id.slice(0, 36))) throw invalid();
+    const [plan, day, replacement, extra] = id.split('@');
+    if (!validDate(occurrence) || day !== occurrence || !uuid.test(plan) || extra !== undefined
+        || (replacement !== undefined && !/^[1-9]\d{0,8}$/.test(replacement))) throw invalid();
   } else if (!uuid.test(id) || occurrence !== undefined) throw invalid();
   const link = { ...(source ? { source } : {}), ...(occurrence ? { occurrence } : {}) };
   if (deleted === true) return link;
@@ -122,7 +124,6 @@ export function editExpenseFromSavings(ledger, expense, withdrawal, units) {
   if (withdrawal.expenseId !== expense.id || withdrawal.mode !== 'subtract'
       || (withdrawal.code === 'TRY' && units !== expense.cents * (scale / 100))) throw invalid();
   const updated = changeMovement(ledger, withdrawal, units);
-  if (units > withdrawal.units) assertPurposeReservations(ledger, updated);
   const saved = saveSpendingRow(updated, 'expenses', {
     ...expense, updatedAt: (withdrawal.unitsUpdatedAt ?? 0) + 1,
   });
@@ -138,7 +139,6 @@ export function restoreExpenseFromSavings(ledger, expense, withdrawal, nextId, r
     throw new Error('Bu harcama artık geri alınamıyor.');
   }
   const restored = restoreMovement(ledger, { ...withdrawal, expenseId: restoredId }, nextId, restoredId);
-  assertPurposeReservations(ledger, restored);
   // Give the restored pair fresh IDs while retaining both deletion markers.
   return { ...restored, ...readSpending([...ledger.expenses, { ...expense, id: restoredId }]) };
 }
@@ -156,7 +156,7 @@ function shiftDate(date, months, preferredDay) {
 export function nextSubscriptionDue(plan, expenses = []) {
   let date = plan.firstDue;
   const billingDay = Number(date.slice(-2));
-  const paid = new Set(expenses.filter(row => row.source === 'subscription'
+  const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription'
     && row.id.startsWith(plan.id + '@')).map(row => row.occurrence));
   while (paid.has(date)) date = shiftDate(date, plan.interval === 'yearly' ? 12 : 1, billingDay);
   return date;
@@ -165,8 +165,14 @@ export function nextSubscriptionDue(plan, expenses = []) {
 export function recordSubscriptionPayment(ledger, id, due, today = dayInIstanbul()) {
   const plan = ledger.subscriptions?.find(row => row.id === id && !row.deleted);
   if (!due || !plan || due !== nextSubscriptionDue(plan, ledger.expenses)) throw new Error('Bu ödeme değişti. Listeyi tekrar kontrol et.');
+  const baseId = id + '@' + due;
+  const existing = new Set((ledger.expenses ?? []).map(row => row.id));
+  // Keep deleted payments so offline copies cannot revive them. Devices correcting
+  // the same payment choose the same replacement ID and merge into one expense.
+  let paymentId = baseId;
+  for (let attempt = 1; existing.has(paymentId); attempt++) paymentId = baseId + '@' + attempt;
   return saveSpendingRow(ledger, 'expenses', {
-    id: id + '@' + due, source: 'subscription', occurrence: due,
+    id: paymentId, source: 'subscription', occurrence: due,
     title: plan.title, cents: plan.cents, date: today, category: 'subscription',
   });
 }

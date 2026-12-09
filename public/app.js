@@ -15,7 +15,7 @@ import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
 import { assertPurposeTransaction, purposeBalances, purposeCategories, purposeTime, readPurposes } from './purpose-model.js';
 import { setupPurposeUI, showPortfolioPage } from './purpose-ui.js';
-import { saveSpendingRow, spendingCategories } from './spending-model.js';
+import { activeExpenses, saveSpendingRow, spendingCategories } from './spending-model.js';
 import { setupSpendingUI, spendingCents } from './spending-ui.js';
 
 const select = id => document.getElementById(id);
@@ -449,7 +449,7 @@ function renderHistory() {
   const query = searchText(historyQuery.value.trim()).split(/\s+/).filter(Boolean);
   const filtering = Boolean(query.length || historyAsset.value || historyMonth.value || historyMode.value);
   const goalNames = new Map((state.purposeGoals ?? []).map(goal => [goal.id, goal.name]));
-  const linkedExpenses = new Map((state.expenses ?? []).filter(row => !row.deleted).map(row => [row.id, row]));
+  const linkedExpenses = new Map(activeExpenses(state).map(row => [row.id, row]));
   const toggle = select('history-toggle');
   toggle.hidden = filtering || all.length <= 5;
   select('history-search').hidden = !all.length;
@@ -512,8 +512,7 @@ function renderHistory() {
     const { balance, realized } = activity.get(record.id);
     details.append(element('small', '', 'İşlem sonrası bakiye: ' + (hiddenAmounts ? '••••' : quantity(record.code, balance))));
     if (expense && !hiddenAmounts) {
-      const cents = record.code === 'TRY' ? Math.round(record.units / (scale / 100)) : expense.cents;
-      details.append(element('small', '', 'Bağlı harcama: ' + money.format(cents / 100)
+      details.append(element('small', '', 'Bağlı harcama: ' + money.format(expense.cents / 100)
         + ' · ' + spendingCategories[expense.category] + ' · ' + displayDate(expense.date)));
     }
     if (record.mode === 'add' && record.code !== 'TRY') {
@@ -683,6 +682,8 @@ function syncAvailable() {
   if (!assets.has(code)) return;
   transactionAmountInput.update();
   select('transaction-sale').hidden = mode !== 'subtract' || code === 'TRY';
+  select('purchase-price-field').hidden = code === 'TRY';
+  purchasePrice.disabled = mode !== 'add' || code === 'TRY';
   const pocket = transactionPurpose.value ? purposeFunds.pockets.get(transactionPurpose.value) : purposeFunds.free;
   const held = hiddenAmounts ? '••••' : quantity(code, (mode === 'subtract' ? pocket : balances)?.get(code) ?? 0);
   setText('available', (mode === 'subtract' ? 'Çıkarılabilir miktar: ' : 'Mevcut miktar: ') + held);
@@ -758,8 +759,9 @@ function setMode(nextMode, preferred = transactionAsset.value) {
   mode = nextMode;
   const source = lockedPurpose ? purposeFunds.pockets.get(lockedPurpose) ?? new Map() : balances;
   const held = [...source].filter(([, units]) => units > 0).map(([code]) => code);
+  const depositAssets = [...defaultAssets, 'TRY'];
   const options = editingPurchase ? [editingPurchase.code]
-    : mode === 'add' ? defaultAssets : held.length ? held : defaultAssets;
+    : mode === 'add' ? depositAssets : held.length ? held : depositAssets;
   transactionAsset.replaceChildren(...options.map(code => new Option(assets.get(code).name, code)));
   transactionAsset.value = options.includes(preferred) ? preferred : options[0];
   if (transactionAsset.value !== preferred) resetSale('transaction');
@@ -785,7 +787,6 @@ function setMode(nextMode, preferred = transactionAsset.value) {
   transactionAsset.disabled = Boolean(editingPurchase);
   select('purchase-fields').hidden = mode !== 'add';
   purchaseDate.disabled = mode !== 'add';
-  purchasePrice.disabled = mode !== 'add';
   warn('transaction-error', '');
   syncAvailable();
   refreshPurchaseQuote();
@@ -1123,7 +1124,8 @@ transactionForm.addEventListener('submit', async event => {
       warn('transaction-error', 'Geçerli bir alış tarihi gir.');
       return;
     }
-    const manual = purchasePrice.value.trim() ? parseUnits(purchasePrice.value, { groupThousands: true }) : undefined;
+    const manual = code === 'TRY' ? scale
+      : purchasePrice.value.trim() ? parseUnits(purchasePrice.value, { groupThousands: true }) : undefined;
     if (manual === null) {
       warn('transaction-error', 'Geçerli bir birim alış fiyatı gir.');
       purchasePrice.setAttribute('aria-invalid', 'true');

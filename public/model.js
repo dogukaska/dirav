@@ -1,4 +1,4 @@
-import { mergePurposes, readPurposes } from './purpose-model.js';
+import { assertPurposeReservations, mergePurposes, readPurposes } from './purpose-model.js';
 import { mergeSpending, readSpending } from './spending-model.js';
 
 export const scale = 1_000_000;
@@ -149,6 +149,10 @@ export function changeMovement(current, original, units, sale) {
     transactions.splice(index, 1);
   } else {
     if (!Number.isSafeInteger(units) || units < 1 || units > maxUnitsFor(entry.code)) throw new Error('Geçerli bir miktar gir.');
+    if (units !== entry.units && entry.code === 'TRY' && entry.expenseId && units % (scale / 100)
+        && current.expenses?.some(row => row.id === entry.expenseId && row.source === 'savings' && !row.deleted)) {
+      throw new Error('Bağlı harcamanın TL tutarı en fazla iki ondalık basamak içerebilir.');
+    }
     const next = { ...entry };
     if (entry.units !== units) {
       next.units = units;
@@ -161,10 +165,12 @@ export function changeMovement(current, original, units, sale) {
     transactions[index] = next;
   }
   balancesFor(transactions, 'Bu değişiklik bir işlemin bakiyesini eksiye düşürüyor.');
+  const updated = { ...current, transactions };
+  if (current.purposeGoals?.length) assertPurposeReservations(current, updated);
   if (units === null) {
-    return { ...current, transactions, deleted: [...(current.deleted ?? []), entry.id] };
+    return { ...updated, deleted: [...(current.deleted ?? []), entry.id] };
   }
-  return { ...current, transactions };
+  return updated;
 }
 
 export function restoreMovement(current, original, nextId, restoredId) {
@@ -176,8 +182,10 @@ export function restoreMovement(current, original, nextId, restoredId) {
   const transactions = [...current.transactions];
   transactions.splice(next < 0 ? transactions.length : next, 0, { ...original, id: restoredId });
   balancesFor(transactions, 'Bakiye değiştiği için işlem geri alınamadı.');
+  const updated = { ...current, transactions };
+  if (current.purposeGoals?.length) assertPurposeReservations(current, updated);
   // Keep the old tombstone so an offline device cannot resurrect a duplicate.
-  return { ...current, transactions };
+  return updated;
 }
 
 export function validateBackup(value) {

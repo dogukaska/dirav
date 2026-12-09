@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { balancesFor, changeMovement, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
 import { purposeBalances } from '../public/purpose-model.js';
-import { planSpendingImport, readSpendingCsv } from '../public/spending-csv.js';
+import { planSpendingImport, readSpendingCsv, selectSpendingRows } from '../public/spending-csv.js';
 import { activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, nextSubscriptionDue, recordSubscriptionPayment, restoreExpenseFromSavings,
   saveExpenseFromSavings, saveSpendingRow, spendingSummary } from '../public/spending-model.js';
 
@@ -33,6 +33,23 @@ test('monthly subscription keeps its billing day and concurrent payments merge o
   const again = recordSubscriptionPayment(merged, plan.id, '2028-02-29', '2028-02-29');
   assert.equal(nextSubscriptionDue(plan, again.expenses), '2028-03-31');
   assert.deepEqual(validateBackup(again).subscriptions, again.subscriptions);
+});
+
+test('deleting a subscription expense reopens that due date and offline copies cannot duplicate the replacement', () => {
+  const date = '2026-12-09';
+  const plan = { id: crypto.randomUUID(), title: 'Müzik', cents: 9_900, firstDue: date, interval: 'monthly' };
+  const ledger = saveSpendingRow(newLedger(), 'subscriptions', plan);
+  const paid = recordSubscriptionPayment(ledger, plan.id, date, date);
+  const removed = saveSpendingRow(paid, 'expenses', { ...paid.expenses[0], deleted: true });
+  const synced = mergeBackup(removed, paid);
+  assert.equal(activeExpenses(synced).length, 0);
+  assert.equal(nextSubscriptionDue(plan, synced.expenses), date);
+  const left = recordSubscriptionPayment(removed, plan.id, date, date);
+  const right = recordSubscriptionPayment(synced, plan.id, date, '2026-12-10');
+  const merged = mergeBackup(validateBackup(left), validateBackup(right));
+  assert.equal(nextSubscriptionDue(plan, merged.expenses), '2027-01-09');
+  assert.equal(activeExpenses(mergeBackup(merged, paid)).length, 1);
+  assert.deepEqual(mergeBackup(right, left), merged);
 });
 
 test('a linked goal spend survives backup, deletion hides it and undo restores a single expense', () => {
@@ -98,13 +115,25 @@ test('spending CSV keeps separate purchases and skips previously imported or del
   assert.equal(activeExpenses(imported.data).length, 2);
   const deleted = saveSpendingRow(imported.data, 'expenses', { id: csv.records[0].id, deleted: true });
   assert.equal(planSpendingImport(deleted, (await readSpendingCsv(text, '2026-12-09')).records).added.length, 0);
-  assert.equal((await readSpendingCsv('Date,Amount\n2026-12-09,42\n2026-12-08,-27', '2026-12-09')).hasMixedSigns, true);
+});
+
+test('CSV does not select unlabeled positive transactions until the user confirms their direction', async () => {
+  const date = '2026-12-09';
+  const mixed = await readSpendingCsv('Tarih;Tutar;Açıklama;Tür\n2026-12-09;42;İade;\n2026-12-08;-27;Bilet;\n2026-12-08;15;Kahve;Gider', date);
+  assert.deepEqual(selectSpendingRows(mixed, ''), []);
+  assert.deepEqual(selectSpendingRows(mixed, 'negative').map(row => row.title), ['Bilet', 'Kahve']);
+  const sample = await readSpendingCsv('Date,Amount\n2026-12-09,+42', date);
+  assert.deepEqual(selectSpendingRows(sample, ''), []);
+  assert.equal(selectSpendingRows(sample, 'positive')[0].cents, 4_200);
+  const negative = await readSpendingCsv('Date,Amount\n2026-12-09,-42', date);
+  assert.equal(selectSpendingRows(negative, '')[0].cents, 4_200);
 });
 
 test('editing and undoing removal of a linked expense keep the savings withdrawal paired across sync', () => {
   const deposit = { id: crypto.randomUUID(), mode: 'add', code: 'TRY', units: 500 * scale, at: 1, note: '' };
   const expense = { id: crypto.randomUUID(), title: 'Bilet', cents: 10_000, category: 'transport', date: '2026-12-09' };
   const initial = saveExpenseFromSavings({ ...newLedger(), transactions: [deposit] }, expense, { code: 'TRY', units: 100 * scale });
+  assert.throws(() => changeMovement(initial, initial.transactions.at(-1), 501), /iki ondalık/);
   const updated = editExpenseFromSavings(initial, { ...initial.expenses[0], title: 'Tren', cents: 13_000 },
     initial.transactions.at(-1), 130 * scale);
   assert.equal(balancesFor(updated.transactions).get('TRY'), 370 * scale);

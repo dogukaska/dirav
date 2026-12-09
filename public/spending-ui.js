@@ -131,6 +131,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }
     root.dataset.areaTransition = spending ? 'forward' : 'back';
     const transition = document.startViewTransition(syncArea);
+    // Rapid navigation can cancel the animation before it becomes ready.
+    transition.ready.catch(() => {});
     areaTransition = transition;
     function cleanup() {
       if (areaTransition !== transition) return;

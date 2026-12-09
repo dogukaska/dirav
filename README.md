@@ -28,7 +28,7 @@ Codex Cloud önizlemesi için sunucuyu `HOST=0.0.0.0 PORT=3000 npm start` komutu
 
 ## Birikimler
 
-Gram altın, dolar, gram gümüş, sterlin, euro, Bitcoin ve Ethereum için miktar kaydedebilirsin. Bir alış tarihi seçtiğinde Dirav, veri varsa o güne ait referans fiyatı doldurur. Ödediğin birim alış fiyatını yazarsan hesapta o tutar kullanılır. Geçmiş kurlar Frankfurter’dan gelir. Altın ve gümüşün ons fiyatları grama çevrilir. Geçmiş kripto fiyatı, İstanbul saatiyle günün ilk saatindeki Coinbase açılış fiyatı ve o gün için bulunan USD/TL kuru üzerinden hesaplanır. [Frankfurter](https://frankfurter.dev/) · [Coinbase](https://exchange.coinbase.com/)
+Türk lirası, gram altın, dolar, gram gümüş, sterlin, euro, Bitcoin ve Ethereum için miktar kaydedebilirsin. Bir alış tarihi seçtiğinde Dirav, veri varsa o güne ait referans fiyatı doldurur. Ödediğin birim alış fiyatını yazarsan hesapta o tutar kullanılır. Geçmiş kurlar Frankfurter’dan gelir. Altın ve gümüşün ons fiyatları grama çevrilir. Geçmiş kripto fiyatı, İstanbul saatiyle günün ilk saatindeki Coinbase açılış fiyatı ve o gün için bulunan USD/TL kuru üzerinden hesaplanır. [Frankfurter](https://frankfurter.dev/) · [Coinbase](https://exchange.coinbase.com/)
 
 **Genel** sekmesinde toplam birikimin, varlık dağılımın ve piyasa fiyatları yer alır. Dağılımda bir döviz seçtiğinde elindeki miktarı kendi para biriminde görürsün. Dağılım yüzdeleri portföy değerinden hesaplanır. Kullanıcı menüsündeki **Ana para birimi** ayarı toplamı ve varlık değerlerini TL, USD, EUR veya GBP cinsinden gösterir. İlk seçim TL’dir. Seçimin tarayıcıda hatırlanır. **Hareketler** sekmesinde kayıtlarını arayabilir, filtreleyebilir ve düzenleyebilirsin. Listenin üstündeki **Birikim grafiği** düğmesi grafiği ve dönem özetini açar.
 
@@ -44,13 +44,13 @@ Oturum açmadan kullanılan kayıtlar bu tarayıcıda saklanır. Kullanıcı men
 
 Üstteki oklu **Harcamalarım** düğmesi harcama ekranını açar. Aynı düğme **Birikimlerim** olarak görünür ve birikim ekranına döndürür. Harcama ve abonelik tutarları TL olarak kaydedilir. **Genel** sekmesindeki halka grafikte bir dilimi seçerek o kategorinin tutarını ve bu ayki toplam içindeki payını görebilirsin. Kategori karşılaştırması bu ayı geçen ayın aynı tarih aralığıyla karşılaştırır. Karşılaştırma listesindeki bir kategoriye dokunarak ilgili kayıtları açabilir, **Harcamalar** sekmesinde aya veya kategoriye göre filtreleyebilirsin.
 
-**Abonelikler** sekmesinde aylık veya yıllık bir ödeme tanımla. **Ödendi** düğmesi ödemeyi harcama listesine ekleyip sonraki tarihe geçer. **Hedeften harca** formundaki **Harcamalarım’a kaydet** seçeneğiyle gerçek TL tutarını ve kategorisini de girebilirsin. İki kayıt birlikte oluşturulur. Birikim hareketini silersen bağlı harcama görünümden kalkar ve işlemi geri aldığında yeniden görünür.
+**Abonelikler** sekmesinde aylık veya yıllık bir ödeme tanımla. **Ödendi** düğmesi ödemeyi harcama listesine ekleyip sonraki tarihe geçer. Harcamalar listesinden ödemeyi silersen o tarih yeniden ödenecek olarak görünür. **Hedeften harca** formundaki **Harcamalarım’a kaydet** seçeneğiyle gerçek TL tutarını ve kategorisini de girebilirsin. İki kayıt birlikte oluşturulur. Birikim hareketini silersen bağlı harcama görünümden kalkar ve işlemi geri aldığında yeniden görünür.
 
 Harcama eklerken isteğe bağlı **Birikimlerimden harca** alanından serbest birikimi veya bir hedefi seçebilirsin. TL birikiminde girdiğin harcama tutarı düşülür. Diğer varlıklarda düşülecek miktarı kendi birimiyle girersin. Harcamalarım’da bağlı harcamayı düzenleyerek birikim hareketini de güncelleyebilirsin. Harcama tarihi düzenlenebilir, birikim hareketinin kayıt zamanı korunur. Silme düşülen varlığı birikime geri ekler. **Geri al**, harcamayı ve birikim hareketini birlikte geri getirir. Bakiye yetersizse iki kayıt da korunur.
 
 **Kategori bütçeleri** her ay aynı TL sınırını izler. Bu ay harcanan, kalan veya aşılan tutarı aynı satırda görebilirsin. Harcamalar, abonelikler ve kategori bütçeleri aynı hesapla eşitlenir ve JSON yedeğine dahildir.
 
-**Harcamalar → CSV içe aktar** bölümünde Tarih ve Tutar sütunları olan TL dosyasını seç. Açıklama, Kategori ve Tür sütunları isteğe bağlıdır. Tür sütunundaki gelirler atlanır. Eksi ve artı satırlar aynı dosyadaysa önizlemede içe alınacak işareti seçebilirsin. Kategorileri onaylamadan önce düzenleyebilirsin. Aynı dosyayı tekrar açtığında içe aktarılmış satırlar atlanır.
+**Harcamalar → CSV içe aktar** bölümünde Tarih ve Tutar sütunları olan TL dosyasını seç. Açıklama, Kategori ve Tür sütunları isteğe bağlıdır. Tür sütununda gelir veya iade olarak işaretlenen satırlar atlanır. Yönü belirtilmemiş artı tutarlar varsa önizlemede hangi tutarların harcama olduğunu seç. Kategorileri onaylamadan önce düzenleyebilirsin. Aynı dosyayı tekrar açtığında içe aktarılmış satırlar atlanır.
 
 ## Excel ve CSV
 
