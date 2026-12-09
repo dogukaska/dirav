@@ -317,10 +317,28 @@
         <p class="spending-comparison" id="spending-comparison"></p>
         <button type="button" class="button spending-quick" data-new-spending="expenses"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Harcama ekle</button>
       </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-distribution-title">
+        <div class="panel-heading"><h2 id="spending-distribution-title">Harcama dağılımı</h2></div>
+        <div id="spending-distribution-layout" class="allocation-layout" hidden>
+          <div class="allocation-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100" focusable="false">
+              <circle class="allocation-track" cx="50" cy="50" r="41"/>
+              <g id="spending-distribution-segments" transform="rotate(-90 50 50)"></g>
+            </svg>
+            <div class="allocation-center">
+              <span id="spending-distribution-label">Toplam</span>
+              <strong id="spending-distribution-amount"></strong>
+              <span id="spending-distribution-share"></span>
+            </div>
+          </div>
+          <ul id="spending-distribution-bars" class="rows allocation-legend" aria-label="Harcama payları"></ul>
+        </div>
+        <p class="insight-note" id="spending-distribution-note"></p>
+      </section>
       <section class="card panel spending-panel" aria-labelledby="spending-categories-title">
         <div class="panel-heading"><h2 id="spending-categories-title">Kategori karşılaştırması</h2></div>
         <p class="insight-note" id="spending-insight" hidden></p>
-        <p class="insight-note" id="spending-categories-empty">İlk harcamanı eklediğinde dağılım burada görünecek.</p>
+        <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
         <ul class="rows" id="spending-categories"></ul>
       </section>
       <section class="card panel spending-panel" aria-labelledby="spending-upcoming-title">
@@ -546,9 +564,11 @@
     <form id="spending-form">
       <label class="field"><span id="spending-title-label">Açıklama</span><input id="spending-title" maxlength="100" autocomplete="off"></label>
       <label class="field">Tutar (TL)<input id="spending-amount" inputmode="decimal" maxlength="24" autocomplete="off" required></label>
-      <label class="field"><span id="spending-date-label">Tarih</span><input id="spending-date" type="date" min="1900-01-01" max="9999-12-31" required></label>
-      <label id="spending-category-field" class="field">Kategori<select id="spending-category"></select></label>
-      <label id="spending-interval-field" class="field" hidden>Ödeme aralığı<select id="spending-interval"><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
+      <div class="spending-date-fields">
+        <label class="field date-field"><span id="spending-date-label">Tarih</span><input id="spending-date" type="date" min="1900-01-01" max="9999-12-31" required></label>
+        <label id="spending-category-field" class="field">Kategori<select id="spending-category"></select></label>
+        <label id="spending-interval-field" class="field" hidden>Ödeme aralığı<select id="spending-interval"><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
+      </div>
       <p class="error" role="alert" id="spending-error" hidden></p>
       <div class="movement-actions">
         <button type="button" class="quiet danger-text" id="spending-delete" hidden>Sil</button>

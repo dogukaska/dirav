@@ -1,4 +1,5 @@
 import { dayInIstanbul, parseUnits, scale, validDate } from './model.js';
+import { setupAllocation } from './allocation.js';
 import { activeExpenses, nextSubscriptionDue, recordSubscriptionPayment, saveSpendingRow,
   spendingCategories, spendingSummary } from './spending-model.js';
 
@@ -8,6 +9,10 @@ const monthFormat = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'num
 const dateText = date => dateFormat.format(new Date(date + 'T00:00:00Z'));
 const select = id => document.getElementById(id);
 const subscriptionNames = { monthly: 'Aylık', yearly: 'Yıllık' };
+const categoryColors = {
+  groceries: '#5086ae', dining: '#bc8556', home: '#5c9381', transport: '#776ca4',
+  shopping: '#b97996', health: '#68a4ad', leisure: '#a38648', subscription: '#546c9b', other: '#85919d',
+};
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -44,6 +49,7 @@ export function setupSpendingUI({ state, scope, changeLedger, say, masked, showS
   const date = select('spending-date');
   const amount = select('spending-amount');
   const interval = select('spending-interval');
+  const paintDistribution = setupAllocation('spending-distribution', categoryColors);
   const panels = [...document.querySelectorAll('[data-spending-page]')];
   const tabs = [...document.querySelectorAll('[data-spending-tab]')];
   let active = false;
@@ -202,6 +208,12 @@ export function setupSpendingUI({ state, scope, changeLedger, say, masked, showS
     select('spending-today').textContent = dateText(today);
     select('spending-today').dateTime = today;
     select('spending-total').textContent = format(summary.total);
+    paintDistribution(masked() ? [] : summary.categories.map(row => ({
+      code: row.key, label: spendingCategories[row.key], value: row.current, amount: format(row.current),
+    })), format);
+    const distributionNote = select('spending-distribution-note');
+    distributionNote.hidden = !masked() && summary.total > 0;
+    distributionNote.textContent = masked() ? 'Tutarlar gizli.' : 'Bu ay henüz harcama yok.';
     const comparison = select('spending-comparison');
     const hasPrevious = rows.some(row => row.date.startsWith(summary.previousDate.slice(0, 7)));
     const delta = summary.total - summary.previousTotal;
@@ -232,14 +244,6 @@ export function setupSpendingUI({ state, scope, changeLedger, say, masked, showS
         detail.append(element('small', (row.change > 0 ? '+' : '−') + format(Math.abs(row.change))));
       }
       control.append(title, detail);
-      if (!masked()) {
-        const bar = element('progress');
-        bar.max = summary.total || 1;
-        bar.value = row.current;
-        const share = Math.round(row.current / (summary.total || 1) * 100);
-        bar.setAttribute('aria-label', spendingCategories[row.key] + ' harcamaların %' + share);
-        control.append(bar);
-      }
       item.append(control);
       return item;
     }));

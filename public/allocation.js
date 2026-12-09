@@ -4,14 +4,14 @@ const other = ['#637975', '#aa7796', '#aa9764'];
 const percent = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 1 });
 const shareText = share => share < .001 ? '<' + percent.format(.001) : percent.format(share);
 
-export function setupAllocation() {
-  const select = id => document.getElementById(id);
-  const layout = select('allocation-layout');
-  const ring = select('allocation-segments');
-  const list = select('allocation-bars');
-  const label = select('allocation-label');
-  const amount = select('allocation-amount');
-  const share = select('allocation-share');
+export function setupAllocation(prefix = 'allocation', palette = colors) {
+  const select = name => document.getElementById(prefix + '-' + name);
+  const layout = select('layout');
+  const ring = select('segments');
+  const list = select('bars');
+  const label = select('label');
+  const amount = select('amount');
+  const share = select('share');
   let entries = [];
   let format;
   let pinned;
@@ -42,7 +42,7 @@ export function setupAllocation() {
     const part = document.createElementNS(svgNS, 'circle');
     for (const [attribute, value] of Object.entries({ cx: 50, cy: 50, r: 41, pathLength: 100 })) part.setAttribute(attribute, value);
     part.setAttribute('class', 'allocation-arc');
-    const tint = colors[code] ?? other[[...code].reduce((sum, char) => sum + char.charCodeAt(0), 0) % other.length];
+    const tint = palette[code] ?? other[[...code].reduce((sum, char) => sum + char.charCodeAt(0), 0) % other.length];
     part.setAttribute('stroke', tint);
     const item = document.createElement('li');
     const button = document.createElement('button');
