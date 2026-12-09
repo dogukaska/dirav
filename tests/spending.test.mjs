@@ -212,3 +212,12 @@ test('a linked edit and undo cannot take from a different reserved savings sourc
   assert.throws(() => restoreExpenseFromSavings(used, expense, withdrawal, later.id, crypto.randomUUID()), /sonraki işlemler/);
   assert.equal(activeExpenses(used).length, 0);
 });
+
+test('expense imports handle quoted headers and refuse ambiguous or malformed amounts', async () => {
+  const parse = (header, row) => readSpendingCsv(header + '\n' + row, '2026-12-09');
+  const read = await parse('"ek; bilgi",tarih,tutar', 'not,2026-01-01,(₺12.50)');
+  assert.equal(read.records[0].cents, 1250);
+  assert.equal(read.records[0].sign, 'negative');
+  await assert.rejects(parse('tarih;tutar', '2026-01-01;12TL34'), /tutar/);
+  await assert.rejects(parse('tarih;tutar;amount', '2026-01-01;10;100'), /Birden fazla tutar/);
+});
