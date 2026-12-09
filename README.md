@@ -29,7 +29,9 @@ Codex Cloud önizlemesi için sunucuyu `HOST=0.0.0.0 PORT=3000 npm start` komutu
 
 Gram altın, dolar, gram gümüş, sterlin, euro, Bitcoin ve Ethereum için miktar kaydedebilirsin. Bir alış tarihi seçtiğinde Dirav, veri varsa o güne ait referans fiyatı doldurur. Ödediğin birim alış fiyatını yazarsan hesapta o tutar kullanılır. Geçmiş kurlar Frankfurter’dan gelir. Altın ve gümüşün ons fiyatları grama çevrilir. Geçmiş kripto fiyatı, İstanbul saatiyle günün ilk saatindeki Coinbase açılış fiyatı ve o gün için bulunan USD/TL kuru üzerinden hesaplanır. [Frankfurter](https://frankfurter.dev/) · [Coinbase](https://exchange.coinbase.com/)
 
-**Toplam Birikim** kartında TL ve USD arasında geçiş yapabilirsin. **Varlık dağılımı** halkasına veya yanındaki varlık listesine dokunarak bir varlığın tutarını ve güncel payını görebilirsin. **Birikim hedefi** kartında TL veya USD cinsinden hedef belirleyip ilerlemeni takip edebilirsin.
+**Genel** sekmesinde toplam birikimin, varlık dağılımın, grafik ve piyasa fiyatları yer alır. Kullanıcı menüsündeki **Ana para birimi** ayarı toplamı ve varlık değerlerini TL, USD, EUR veya GBP cinsinden gösterir. İlk seçim TL’dir. Seçimin tarayıcıda hatırlanır. **Hareketler** sekmesinde kayıtlarını arayabilir, filtreleyebilir ve düzenleyebilirsin.
+
+**Hedefler** sekmesinde portföyün tamamı için bir genel hedef ve Araba, Tatil, Ev, Eğitim, Acil durum veya Diğer kategorilerinde amaçlı hedefler belirleyebilirsin. Para eklerken bir hedef seçebilir veya varlıklarından sonradan pay ayırabilirsin. Ayırma ve hedefler arası aktarım toplam birikimi korur. **Hedeften harca**, hedef tutarını ve toplam birikimi azaltan bir çıkarma kaydı oluşturur. Hedefe ulaşınca harcamayı sen başlatırsın. **Tamamla**, hedefi kapatıp kalan varlıkları serbest birikime aktarır.
 
 **Birikim grafiği**, son 30 gün, 90 gün veya 1 yıl için piyasa değerini ve tahmini net eklenen tutarı TL veya USD cinsinden gösterir. Dönem özeti de grafikteki para birimini kullanır. Bir tarihe dokunarak veya kaydırıcıyı kullanarak o günün tutarlarına bakabilirsin. Net tutarda kayıtlı alış fiyatı ve komisyon sonrası satış tutarı kullanılır. USD görünümünde kayıtlı TL tutarları işlem gününün kuruyla çevrilir. Alış veya satış fiyatı girilmemişse ilgili tarihin referans fiyatı kullanılır. Gerekli fiyatlar eksikse grafikte boşluk görünür. Geçmiş döviz ve metal fiyatları Frankfurter’dan, kripto kapanışları Coinbase’den gelir.
 
@@ -47,7 +49,7 @@ Güncel USD/TL kuru Harem Altın’ın canlı akışından alınır. Diğer döv
 
 ## Hesap ve eşitleme
 
-Kullanıcı menüsünde Dijital Çakı e-postan ve parolanla giriş yapabilir veya üye olabilirsin. Aynı hesapla başka bir cihazdan giriş yaptığında birikimlerin ve hedefin eşitlenir. Kullanıcı menüsündeki **Yenile** sayfayı yeniden yükler, **Hesabı düzenle** profilini açar. **Yerel kayıtları hesaba kopyala** seçeneği bu tarayıcıdaki misafir kayıtlarını hesabına taşır.
+Kullanıcı menüsünde Dijital Çakı e-postan ve parolanla giriş yapabilir veya üye olabilirsin. Aynı hesapla başka bir cihazdan giriş yaptığında birikimlerin, hedeflerin ve hedefler için ayırdığın tutarlar eşitlenir. Kullanıcı menüsündeki **Yenile** sayfayı yeniden yükler, **Hesabı düzenle** profilini açar. **Yerel kayıtları hesaba kopyala** seçeneği bu tarayıcıdaki misafir kayıtlarını hesabına taşır.
 
 Dirav’ı kendi Supabase projenle kuruyorsan istemci ayarlarını `public/cloud-config.js` dosyasında güncelle ve SQL dosyasını projenin SQL Editor ekranında çalıştır. Kurulum, her hesabın yalnızca kendi kayıtlarına erişebildiği tabloyu oluşturur. [Dirav SQL dosyası](supabase/migrations/20261208133000_dirav_ledgers.sql)
 

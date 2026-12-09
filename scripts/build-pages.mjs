@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const source = new URL('public/', root);
 const assets = [
-  'style.css', 'theme.js', 'app.js', 'model.js', 'market.js', 'quote-feed.js', 'purchase-prices.js', 'logo.svg',
+  'style.css', 'theme.js', 'app.js', 'model.js', 'purpose-model.js', 'purpose-ui.js', 'market.js', 'quote-feed.js', 'purchase-prices.js', 'logo.svg',
   'trend.js', 'trend-data.js', 'movements-csv.js', 'money-input.js', 'date-picker.js', 'tooltip.js', 'allocation.js', 'goal-meter.js', 'total-counter.js',
   'account.js', 'cloud.js', 'cloud-config.js', 'vendor/supabase.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

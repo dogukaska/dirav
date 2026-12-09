@@ -126,6 +126,8 @@ a { color: inherit; }
 .user-action .icon { width: 17px; height: 17px; }
 .user-action:hover:not(:disabled), .user-action:focus-visible { background: var(--soft); }
 .user-action:focus-visible { outline-offset: -2px; }
+.user-currency { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 4px 8px; font-size: .82rem; font-weight: 650; }
+.user-currency select { min-height: 36px; padding-inline: 8px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--field-fill); color: var(--ink); font: inherit; }
 .user-theme { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 8px 8px 6px; margin-top: 5px; border-top: 1px solid var(--line); font-size: .82rem; font-weight: 650; }
 .user-theme-options { display: flex; gap: 2px; padding: 3px; background: var(--soft); border-radius: 10px; }
 .user-theme-options button { display: inline-grid; place-items: center; width: 38px; height: 34px; border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: transparent; }
@@ -155,6 +157,10 @@ h1, h2, p { margin: 0; }
 h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -.063em; line-height: 1.08; }
 .today { color: var(--muted); font-size: .82rem; white-space: nowrap; }
 .dashboard { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; }
+.goals-dashboard { grid-template-columns: minmax(0, 1fr); }
+.page-tabs { display: flex; flex-wrap: wrap; gap: 3px; width: fit-content; max-width: 100%; padding: 3px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.page-tabs button { min-height: 38px; padding: 5px 13px; border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: transparent; font-size: .84rem; font-weight: 680; }
+.page-tabs button[aria-pressed="true"] { border-color: var(--line); color: var(--green); background: var(--white); }
 .card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; box-shadow: 0 2px 4px #1b2d1d04; }
 .card h2 { font-size: 1.04rem; font-weight: 700; letter-spacing: -.038em; }
 .summary { position: relative; isolation: isolate; overflow: hidden; color: #f3f7ed; background: var(--dark); border-radius: var(--radius); min-height: 190px; padding: 24px 27px; }
@@ -284,6 +290,14 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 .goal-legend button::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--goal-color); }
 #goal-readout:not(:empty) { margin-top: 5px; }
 .goal-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.goal-overview, .purpose-list { padding-bottom: 13px; }
+.purpose-card { display: grid; gap: 5px; padding: 13px 0; border-top: 1px solid var(--row-line); overflow-wrap: anywhere; }
+.purpose-card h3 { margin: 0; font-size: .98rem; }
+.purpose-card .insight-note:empty { display: none; }
+.purpose-card progress { width: 100%; height: 10px; accent-color: var(--green); }
+.purpose-card .goal-amounts { font-size: .91rem; font-weight: 650; }
+.purpose-actions { display: flex; flex-wrap: wrap; gap: 3px 6px; margin-top: 2px; }
+.purpose-actions button { min-height: 38px; }
 .allocation-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: 10px; align-items: center; }
 .allocation-layout + .insight-note { margin-top: 6px; }
 .allocation-ring { position: relative; justify-self: center; width: min(146px, 100%); aspect-ratio: 1; }
@@ -400,6 +414,7 @@ dialog::backdrop { background: #13251c68; }
   .quick h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
   .quick button { justify-content: center; padding-inline: 6px; }
   .panel { padding: 0 13px; }
+  .goal-overview, .purpose-list { padding-bottom: 13px; }
   .field input, .field select { font-size: 1rem; }
   .history { grid-column: auto; }
   .footer { margin: 16px 0 18px; }

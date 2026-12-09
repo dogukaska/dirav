@@ -24,7 +24,7 @@ export function setupAccount({ onScope, onLocal }) {
   let search = '';
   let searchTime = 0;
 
-  const items = () => [...menu.querySelectorAll('.user-action, [data-theme-choice][aria-pressed="true"]')]
+  const items = () => [...menu.querySelectorAll('.user-action, #main-currency, [data-theme-choice][aria-pressed="true"]')]
     .filter(item => !item.closest('[hidden]') && !item.disabled);
 
   function showMenu(open, returnFocus = false) {
@@ -77,6 +77,7 @@ export function setupAccount({ onScope, onLocal }) {
       showMenu(false, true);
       return;
     }
+    if (event.target.id === 'main-currency') return;
     const actions = items();
     const index = actions.indexOf(document.activeElement);
     const themeTarget = event.target.closest('[data-theme-choice]');
@@ -167,7 +168,7 @@ export function setupAccount({ onScope, onLocal }) {
     let offer = false;
     try {
       const [guest, saved] = await Promise.all([ledger(null, guestKey), ledger(null, accountKey(id))]);
-      if (guest.transactions.length || guest.deleted?.length || guest.goal?.units) {
+      if (guest.transactions.length || guest.deleted?.length || guest.goal?.units || guest.purposeGoals?.length) {
         try { offer = mergeLocal(saved, guest) !== saved; }
         catch { offer = true; }
       }

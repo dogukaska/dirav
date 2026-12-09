@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeMovement, costsFor, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
+import { balancesFor, changeMovement, costsFor, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
+import { assertPurposeTransaction, movePurposeUnits, purposeBalances, purposeTime } from '../public/purpose-model.js';
 import { exportMovements, importMovements } from '../public/movements-csv.js';
 import { dayNumber, summarizeTrend, trendByAsset, trendMovements, trendPoints } from '../public/trend-data.js';
 
@@ -11,6 +12,61 @@ function movement(sequence, mode, quantity, extra) {
   return { id: '00000000-0000-4000-8000-' + String(sequence).padStart(12, '0'),
     at: at + sequence, code: 'USD', units: quantity * scale, note: '', mode, ...extra };
 }
+
+function purpose(sequence, name) {
+  return { id: movement(sequence, 'add', 1).id, name, category: 'travel', currency: 'USD', units: 100 * scale, updatedAt: at };
+}
+
+test('earmarked deposits, transfers, early spending and completion reconcile with the portfolio', () => {
+  const trip = purpose(31, 'Tatil');
+  const other = purpose(32, 'Yaz tatili');
+  const add = movement(1, 'add', 80, { goalId: trip.id });
+  const spare = movement(2, 'add', 10);
+  let ledger = { ...newLedger(), transactions: [add, spare], purposeGoals: [trip, other] };
+  ledger = movePurposeUnits(ledger, trip.id, other.id, 'USD', 20 * scale);
+  ledger = movePurposeUnits(ledger, '', trip.id, 'USD', 5 * scale);
+  assert.throws(() => movePurposeUnits(ledger, '', other.id, 'USD', 6 * scale), /yetersiz/);
+  assert.throws(() => assertPurposeTransaction(ledger, movement(3, 'subtract', 6)), /Serbest miktar yetersiz/);
+  const spend = movement(4, 'subtract', 15, { goalId: trip.id, at: purposeTime(ledger) });
+  assert.doesNotThrow(() => assertPurposeTransaction(ledger, spend));
+  ledger = { ...ledger, transactions: [...ledger.transactions, spend] };
+  let { free, pockets } = purposeBalances(ledger);
+  assert.equal(pockets.get(trip.id).get('USD'), 50 * scale);
+  assert.equal(pockets.get(other.id).get('USD'), 20 * scale);
+  assert.equal(free.get('USD'), 5 * scale);
+  assert.equal(balancesFor(ledger.transactions).get('USD'), 75 * scale);
+  const closedAt = purposeTime(ledger);
+  ledger.purposeGoals[0] = { ...trip, updatedAt: closedAt, closedAt };
+  ledger = validateBackup(JSON.parse(JSON.stringify(ledger)));
+  ({ free, pockets } = purposeBalances(ledger));
+  assert.equal(pockets.get(trip.id).size, 0);
+  assert.equal(free.get('USD'), 55 * scale);
+  assert.equal(ledger.transactions.at(-1).goalId, trip.id);
+  assert.equal(balancesFor(ledger.transactions).get('USD'), 75 * scale);
+});
+
+test('sync converges when concurrent transfers exceed free funds or a stale edit follows completion', () => {
+  const first = purpose(31, 'Tatil');
+  const second = purpose(32, 'Yaz tatili');
+  const start = { ...newLedger(), watched: ['USD'], transactions: [movement(1, 'add', 40)], purposeGoals: [first, second] };
+  const left = movePurposeUnits(start, '', first.id, 'USD', 30 * scale);
+  const right = movePurposeUnits(start, '', second.id, 'USD', 30 * scale);
+  let merged = mergeBackup(left, right);
+  assert.deepEqual(merged, mergeBackup(right, left));
+  let { free, pockets } = purposeBalances(merged);
+  assert.equal(free.size, 0);
+  assert.equal(pockets.get(first.id).get('USD') + pockets.get(second.id).get('USD'), 40 * scale);
+  const closedAt = purposeTime(merged);
+  const closed = { ...merged, purposeGoals: [{ ...first, updatedAt: closedAt, closedAt }, second] };
+  const edited = { ...merged, purposeGoals: [{ ...first, name: 'Kış tatili', updatedAt: closedAt + 1 }, second] };
+  const remaining = pockets.get(first.id).get('USD');
+  merged = mergeBackup(closed, edited);
+  assert.deepEqual(merged, mergeBackup(edited, closed));
+  ({ free, pockets } = purposeBalances(merged));
+  assert.equal(merged.purposeGoals[0].closedAt, closedAt);
+  assert.equal(pockets.get(first.id).size, 0);
+  assert.equal(free.get('USD'), remaining);
+});
 
 test('sale uses the moving average before the withdrawal and subtracts the fee', () => {
   const entries = [movement(1, 'add', 5, { purchase: { ...purchase, price: 30 } }),

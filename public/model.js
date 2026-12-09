@@ -1,3 +1,5 @@
+import { mergePurposes, readPurposes } from './purpose-model.js';
+
 export const scale = 1_000_000;
 export const maxUnits = 1_000_000_000 * scale;
 export const cryptoAssets = ['BTC', 'ETH'];
@@ -184,6 +186,8 @@ export function validateBackup(value) {
   const deleted = value.deleted === undefined ? [] : value.deleted;
   if (!Array.isArray(deleted) || deleted.some(id => !validId(id))) throw invalid();
   const ids = new Set(deleted);
+  const purposes = readPurposes(value.purposeGoals, value.purposeMoves);
+  const goalIds = new Set((purposes.purposeGoals ?? []).map(goal => goal.id));
   const transactions = value.transactions.map(row => {
     const { id, code, units, mode, note, at } = row ?? {};
     if (!validId(id) || ids.has(id)
@@ -192,6 +196,10 @@ export function validateBackup(value) {
         || !Number.isSafeInteger(at) || at < 0 || at > 8_640_000_000_000_000) throw invalid();
     ids.add(id);
     const transaction = { id, code, units, mode, note, at };
+    if (row.goalId !== undefined) {
+      if (!goalIds.has(row.goalId)) throw invalid();
+      transaction.goalId = row.goalId;
+    }
     if (row.unitsUpdatedAt !== undefined) {
       if (!Number.isSafeInteger(row.unitsUpdatedAt) || row.unitsUpdatedAt < 0 || row.unitsUpdatedAt > 8_640_000_000_000_000) throw invalid();
       transaction.unitsUpdatedAt = row.unitsUpdatedAt;
@@ -212,7 +220,7 @@ export function validateBackup(value) {
     return transaction;
   });
   balancesFor(transactions);
-  const data = { version: 1, watched: [...new Set(value.watched)], transactions };
+  const data = { version: 1, watched: [...new Set(value.watched)], transactions, ...purposes };
   if (deleted.length) data.deleted = [...new Set(deleted)];
   if (value.goal !== undefined) {
     const { currency, units, updatedAt, date } = value.goal ?? {};
@@ -238,11 +246,13 @@ export function mergeBackup(current, backup) {
     const incomingRevision = row.unitsUpdatedAt ?? -1;
     const existingRevision = existing.unitsUpdatedAt ?? -1;
     if (['code', 'mode', 'note', 'at'].some(key => row[key] !== existing[key])
+        || (row.goalId && existing.goalId && row.goalId !== existing.goalId)
         || (incomingRevision === existingRevision && row.units !== existing.units)) {
       throw new Error('Yedekte mevcut bir işlemle çakışan kayıt var.');
     }
 
     const merged = { ...(incomingRevision > existingRevision ? row : existing) };
+    if (row.goalId || existing.goalId) merged.goalId = row.goalId ?? existing.goalId;
     const purchase = (row.purchase?.updatedAt ?? -1) > (existing.purchase?.updatedAt ?? -1)
       ? row.purchase : existing.purchase;
     if (purchase) merged.purchase = purchase;
@@ -253,7 +263,7 @@ export function mergeBackup(current, backup) {
   const transactions = [...rows.values()].sort((a, b) => a.at - b.at);
   const balances = balancesFor(transactions, 'Yedek birleştirilirse bir işlemin bakiyesi eksiye düşüyor.');
   const active = [...balances].filter(([, balance]) => balance > 0).map(([code]) => code);
-  const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions };
+  const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions, ...mergePurposes(current, backup) };
   if (deleted.size) data.deleted = [...deleted];
   const [goal] = [current.goal, backup.goal].filter(Boolean).sort((a, b) =>
     b.updatedAt - a.updatedAt || a.units - b.units || a.currency.localeCompare(b.currency) || (a.date ?? '').localeCompare(b.date ?? ''));
