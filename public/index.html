@@ -6,12 +6,13 @@
   <meta name="theme-color" content="#f8f9f5">
   <meta name="description" content="Dirav, kişisel birikim ve canlı piyasa takibi.">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.frankfurter.dev https://api.exchange.coinbase.com https://fipnkknquezczlohssms.supabase.co; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.frankfurter.dev https://api.exchange.coinbase.com https://fipnkknquezczlohssms.supabase.co; img-src 'self' blob:; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Dirav — Birikimlerim</title>
   <link rel="icon" href="./logo.svg" type="image/svg+xml">
   <script src="./theme.js"></script>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
+<link rel="stylesheet" href="/footer-links.css?v=1">
 </head>
 <body>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -56,13 +57,13 @@
           <svg class="icon" aria-hidden="true"><use href="#i-switch"/></svg><span>Harcamalarım</span>
         </button>
         <div class="user-control" id="user-control">
-          <button id="user-toggle" class="icon-button user-toggle" type="button" aria-label="Kullanıcı menüsü" aria-haspopup="dialog" aria-expanded="false" aria-controls="user-menu" data-tooltip>
+          <button id="user-toggle" data-dc-portrait class="icon-button user-toggle" type="button" aria-label="Kullanıcı menüsü" aria-haspopup="dialog" aria-expanded="false" aria-controls="user-menu" data-tooltip>
             <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
           </button>
           <dialog id="user-menu" class="user-menu" aria-label="Kullanıcı işlemleri">
             <button class="user-grip" type="button" aria-label="Menüyü kapat"></button>
             <div class="user-identity">
-              <span class="user-avatar" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
+              <span class="user-avatar" data-dc-portrait aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
               <div>
                 <p id="account-display-name">Hesap</p>
                 <p id="account-email-address" class="user-email" hidden></p>
@@ -386,7 +387,7 @@
         <ul class="rows" id="subscriptions-list"></ul>
       </section>
     </div>
-    <footer class="footer"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a></nav></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
