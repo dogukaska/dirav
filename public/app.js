@@ -1388,7 +1388,6 @@ for (const tab of document.querySelectorAll('[data-page-tab]')) {
 }
 const spendingUI = setupSpendingUI({
   state: () => state, funds: () => purposeFunds, scope: () => scope, changeLedger, say, masked: () => hiddenAmounts,
-  closeUserMenu: () => account.closeUserMenu(),
   showSavings: () => showPortfolioPage(document.querySelector('[data-page-tab][aria-pressed="true"]').dataset.pageTab),
 });
 const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });
