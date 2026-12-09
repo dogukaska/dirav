@@ -248,8 +248,9 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 .market-footer .icon { width: 15px; height: 15px; }
 .history, .trend { grid-column: 1 / -1; }
 .trend { padding-bottom: 16px; }
-.trend .panel-heading { gap: 8px; }
-#trend-range { flex: none; min-height: 36px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--white); font-size: .79rem; }
+.trend .panel-heading { gap: 8px; flex-wrap: wrap; }
+.trend-controls { display: flex; gap: 5px; }
+.trend-controls select { min-height: 36px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--white); font-size: .79rem; }
 .trend-date { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; }
 .trend-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0 6px; }
 .trend-legend dt { color: var(--muted); font-size: .78rem; }
@@ -382,6 +383,8 @@ dialog::backdrop { background: #13251c68; }
 #csv-rows { margin-top: 10px; }
 #csv-rows li { padding: 6px 0; border-top: 1px solid var(--line); font-size: .81rem; overflow-wrap: anywhere; }
 .toast, .app-error { position: fixed; z-index: 2; bottom: 18px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); display: flex; align-items: center; gap: 8px; padding: 10px 13px; border-radius: 10px; background: #163f34; color: #fff; box-shadow: 0 5px 15px #14291b33; font-size: .85rem; }
+#undo-movement { flex: none; min-height: 34px; border: 1px solid #ffffff70; border-radius: 6px; background: transparent; color: #fff; padding: 3px 8px; }
+#undo-movement:hover { background: #ffffff20; }
 .app-error { background: #822c24; }
 @media (max-width: 765px) {
   .wrap { width: calc(100% - 34px); }

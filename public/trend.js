@@ -1,8 +1,12 @@
 import { assets, dayInIstanbul } from './model.js';
 import { dateAt, dayNumber, loadTrendRates, summarizeTrend, trendByAsset, trendMovements, trendPoints } from './trend-data.js';
 
-const lira = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
-const signedLira = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', signDisplay: 'exceptZero' });
+const units = { TRY: 'TL', USD: 'USD' };
+const formatters = new Map(Object.keys(units).map(currency => {
+  const options = { style: 'currency', currency, currencyDisplay: 'narrowSymbol' };
+  return [currency, { plain: new Intl.NumberFormat('tr-TR', options),
+    signed: new Intl.NumberFormat('tr-TR', { ...options, signDisplay: 'exceptZero' }) }];
+}));
 const axisNumber = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const longDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' });
@@ -75,6 +79,10 @@ function draw(canvas, points, selected, fields) {
 export function setupTrend(getLivePrice) {
   const select = id => document.getElementById(id);
   const range = select('trend-range');
+  const currencyControl = select('trend-currency');
+  let currency = 'TRY';
+  try { if (localStorage.getItem('dirav-trend-currency') === 'USD') currency = 'USD'; } catch {}
+  currencyControl.value = currency;
   const canvas = select('trend-chart');
   const details = select('trend-details');
   const slider = select('trend-day');
@@ -100,10 +108,11 @@ export function setupTrend(getLivePrice) {
   let lastDraw = 0;
 
   function paintPeriod(summary, status, rows = []) {
-    periodRange.textContent = range.selectedOptions[0].textContent + ' · TL';
+    const { signed } = formatters.get(currency);
+    periodRange.textContent = range.selectedOptions[0].textContent + ' · ' + units[currency];
     for (const field of ['change', 'net', 'effect']) {
       const value = summary?.[field];
-      select('period-' + field).textContent = masked ? '••••' : value == null ? '—' : signedLira.format(value);
+      select('period-' + field).textContent = masked ? '••••' : value == null ? '—' : signed.format(value);
     }
     periodNote.textContent = status;
     const entries = rows.sort(([code], [other]) => assets.get(code).name.localeCompare(assets.get(other).name, 'tr'));
@@ -112,7 +121,7 @@ export function setupTrend(getLivePrice) {
       const name = document.createElement('dt');
       const value = document.createElement('dd');
       name.textContent = assets.get(code).name;
-      value.textContent = amount === null ? '—' : signedLira.format(amount);
+      value.textContent = amount === null ? '—' : signed.format(amount);
       row.append(name, value);
       return row;
     }));
@@ -128,15 +137,16 @@ export function setupTrend(getLivePrice) {
     const label = longDate.format(date);
     select('trend-date').textContent = label;
     select('trend-date').dateTime = dateAt(point.day);
+    select('trend-unit').textContent = units[currency];
     for (const field of Object.keys(seriesNames)) {
       const item = select('trend-' + field);
       item.hidden = !shownSeries.includes(field);
-      item.textContent = point[field] === null ? '—' : lira.format(point[field]);
+      item.textContent = point[field] === null ? '—' : formatters.get(currency).plain.format(point[field]);
     }
     const labels = shownSeries.map(field => seriesNames[field] + ' ' + select('trend-' + field).textContent);
     slider.setAttribute('aria-valuetext', [label, ...labels].join('. '));
     canvas.hidden = slider.hidden = !shownSeries.length;
-    canvas.setAttribute('aria-label', shownSeries.map(field => seriesNames[field]).join(' ve ') + ' · TL zaman grafiği');
+    canvas.setAttribute('aria-label', shownSeries.map(field => seriesNames[field]).join(' ve ') + ' · ' + units[currency] + ' zaman grafiği');
     const missing = points.some(point => shownSeries.some(field => point[field] === null));
     note.textContent = !shownSeries.length ? 'Grafikte göstermek için bir çizgi seç.'
       : missing ? 'Fiyatı eksik günler veya hareketler grafikte boş kalır.' : '';
@@ -147,7 +157,7 @@ export function setupTrend(getLivePrice) {
     if (!rates || masked) return;
     lastDraw = Date.now();
     const last = selected === undefined || selected === points.length - 1;
-    const [opening, ...visible] = trendPoints(movements, first - 1, today, rates, getLivePrice);
+    const [opening, ...visible] = trendPoints(movements, first - 1, today, rates, getLivePrice, currency);
     points = visible;
     const summary = summarizeTrend(opening, points);
     const summaryStatus = summary.partial ? 'Net etki kısmi. Bazı hareketlerin fiyatı eksik.'
@@ -183,7 +193,7 @@ export function setupTrend(getLivePrice) {
     first = Math.max(earliest, today - Number(range.value) + 1);
     note.textContent = 'Geçmiş fiyatlar yükleniyor…';
     const controller = request = new AbortController();
-    const loaded = await loadTrendRates(movements, first - 1, today, controller.signal);
+    const loaded = await loadTrendRates(movements, first - 1, today, controller.signal, currency);
     if (controller.signal.aborted) return;
     rates = loaded;
     render();
@@ -201,6 +211,11 @@ export function setupTrend(getLivePrice) {
     });
   }
   range.addEventListener('change', reload);
+  currencyControl.addEventListener('change', () => {
+    currency = currencyControl.value;
+    try { localStorage.setItem('dirav-trend-currency', currency); } catch {}
+    reload();
+  });
   slider.addEventListener('input', () => { selected = Number(slider.value); updateReadout(); });
   canvas.addEventListener('pointerdown', event => {
     if (points.length < 2) return;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeMovement, costsFor, mergeBackup, newLedger, scale, validateBackup } from '../public/model.js';
+import { changeMovement, costsFor, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
 import { exportMovements, importMovements } from '../public/movements-csv.js';
 import { dayNumber, summarizeTrend, trendByAsset, trendMovements, trendPoints } from '../public/trend-data.js';
 
@@ -79,6 +79,39 @@ test('trend uses recorded net sale proceeds and estimates withdrawals without a 
   assert.equal(saleDay.unpriced, 0);
   assert.deepEqual(summarizeTrend(opening, [saleDay, withdrawalDay]),
     { change: 225, net: 163, effect: 62, partial: false });
+});
+
+test('USD trend converts cash flows on each transaction day and values USD holdings directly', () => {
+  const entries = [movement(1, 'add', 10, { purchase }), movement(2, 'subtract', 2, {
+    at: at + 86_400_000, sale: { ...sale, price: 60, fee: 5 },
+  })];
+  const day = dayNumber('2025-12-01');
+  const rates = (code, date, currency) => currency === 'USD' ? 1 : date === day ? 40 : 50;
+  const live = (_code, currency) => currency === 'USD' ? 1 : 65;
+  const [opening, first, second, third] = trendPoints(trendMovements(entries), day - 1, day + 2, rates, live, 'USD');
+  assert.equal(first.net, 10);
+  assert.equal(second.net, 7.7);
+  assert.equal(third.value, 8);
+  assert.equal(summarizeTrend(opening, [first, second, third]).net, 7.7);
+  const [missing] = trendPoints(trendMovements(entries), day, day, () => undefined,
+    (_code, currency) => currency === 'USD' ? 1 : undefined, 'USD');
+  assert.equal(missing.value, 10);
+  assert.equal(missing.net, null);
+});
+
+test('undo restores movement details without resurrecting a duplicate from a stale device', () => {
+  const added = movement(1, 'add', 5, { purchase });
+  const removed = movement(2, 'subtract', 3, { sale, note: 'Satış notu' });
+  const restoredId = movement(3, 'subtract', 3).id;
+  const original = { ...newLedger(), transactions: [added, removed] };
+  const deleted = changeMovement(original, removed, null);
+  const restored = restoreMovement(deleted, removed, undefined, restoredId);
+  assert.deepEqual(restored.transactions, [added, { ...removed, id: restoredId }]);
+  assert.deepEqual(mergeBackup(original, restored).transactions, restored.transactions);
+  assert.deepEqual(mergeBackup(restored, deleted).transactions, restored.transactions);
+  assert.throws(() => restoreMovement(restored, removed, undefined, restoredId));
+  const changed = { ...deleted, transactions: [{ ...added, units: scale }] };
+  assert.throws(() => restoreMovement(changed, removed, undefined, restoredId), /Bakiye değiştiği/);
 });
 
 test('goal segments group assets, preserve a known remainder and mark incomplete prices', async () => {

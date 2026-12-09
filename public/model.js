@@ -164,6 +164,19 @@ export function changeMovement(current, original, units, sale) {
   return { ...current, transactions };
 }
 
+export function restoreMovement(current, original, nextId, restoredId) {
+  const deleted = new Set(current.deleted ?? []);
+  if (!deleted.has(original.id) || deleted.has(restoredId) || current.transactions.some(row => row.id === restoredId)) {
+    throw new Error('Bu işlem artık geri alınamıyor.');
+  }
+  const next = current.transactions.findIndex(row => row.id === nextId || row.at > original.at);
+  const transactions = [...current.transactions];
+  transactions.splice(next < 0 ? transactions.length : next, 0, { ...original, id: restoredId });
+  balancesFor(transactions, 'Bakiye değiştiği için işlem geri alınamadı.');
+  // Keep the old tombstone so an offline device cannot resurrect a duplicate.
+  return { ...current, transactions };
+}
+
 export function validateBackup(value) {
   const invalid = () => new Error('Geçerli bir Dirav yedek dosyası seç.');
   if (value?.version !== 1 || !Array.isArray(value.watched) || !Array.isArray(value.transactions)) throw invalid();

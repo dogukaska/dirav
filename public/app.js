@@ -1,6 +1,6 @@
 import {
   assets, balancesFor, changeMovement, costsFor, cryptoAssets, dayInIstanbul, defaultAssets, defaultMarket,
-  ledger, mergeBackup, newLedger, parseUnits, purchaseSources, scale, scaleFor, validDate, validateBackup,
+  ledger, mergeBackup, newLedger, parseUnits, purchaseSources, restoreMovement, scale, scaleFor, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
 import { exportMovements, importMovements, planMovements, sampleMovements } from './movements-csv.js';
@@ -64,15 +64,21 @@ let savingMovement = false;
 let purchaseQuote;
 let priceRequest;
 let market = { prices: new Map(), crypto: new Map(), status: 'pending', sources: {} };
-const trend = setupTrend(code => {
-  if (code === 'TRY') return 1;
+const trend = setupTrend((code, currency) => {
+  if (code === currency) return 1;
+  const fresh = row => row?.fresh && dayInIstanbul(row.time) === dayInIstanbul();
   const row = market.prices.get(code);
-  if (row?.fresh && dayInIstanbul(row.time) === dayInIstanbul()) return row.buy;
+  if (currency === 'TRY') return fresh(row) ? row.buy : undefined;
+  const native = market.crypto.get(code);
+  if (fresh(native)) return native.buy;
+  const dollar = market.prices.get('USD');
+  if (fresh(dollar) && (code === 'TRY' || fresh(row))) return (code === 'TRY' ? 1 : row.buy) / dollar.buy;
 });
 let mode = 'add';
 let showHistory = false;
 let updating = false;
 let toastTimer;
+let undoDeletion;
 let hiddenAmounts = false;
 let totalCurrency = 'TRY';
 const paintAllocation = setupAllocation();
@@ -127,13 +133,39 @@ function warn(id, message) {
   node.hidden = !message;
 }
 
-function say(message) {
+function hideToast() {
   clearTimeout(toastTimer);
-  const toast = select('toast');
-  toast.querySelector('span').textContent = message;
-  toast.hidden = false;
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 3_800);
+  undoDeletion = undefined;
+  select('toast').hidden = true;
+  select('undo-movement').hidden = true;
 }
+
+function say(message, undo) {
+  hideToast();
+  undoDeletion = undo;
+  const toast = select('toast');
+  setText('toast-message', message);
+  const button = select('undo-movement');
+  button.hidden = !undo;
+  button.disabled = false;
+  toast.hidden = false;
+  toastTimer = setTimeout(hideToast, undo ? 12_000 : 3_800);
+}
+
+select('undo-movement').addEventListener('click', async event => {
+  const undo = undoDeletion;
+  if (!undo || undo.key !== scope) return;
+  event.currentTarget.disabled = true;
+  clearTimeout(toastTimer);
+  try {
+    await changeLedger(current => restoreMovement(current, undo.entry, undo.nextId, undo.restoredId), undo.key, { animateTotal: true });
+    if (scope !== undo.key) return;
+    if (undoDeletion === undo) say('İşlem geri alındı.');
+    document.querySelector('[data-edit-movement="' + undo.restoredId + '"]')?.focus({ preventScroll: true });
+  } catch (error) {
+    if (undoDeletion === undo) say(error.message || 'İşlem geri alınamadı.');
+  }
+});
 
 function quantity(code, units) {
   const amountText = quantityFormat.format(units / scaleFor(code));
@@ -560,6 +592,7 @@ function announceLedger(key, data, animateTotal = false) {
 
 function switchScope(key) {
   if (key === scope) return;
+  hideToast();
   scope = key;
   ledgerLoad++;
   if (transactionDialog.open) transactionDialog.close();
@@ -762,15 +795,25 @@ function openMovement(record) {
 async function saveMovement(units, errorId, sale) {
   if (savingMovement || !editingMovement) return;
   const original = editingMovement;
+  const key = scope;
   const actions = movementDialog.querySelectorAll('button');
   savingMovement = true;
   for (const button of actions) button.disabled = true;
   try {
-    await changeLedger(current => changeMovement(current, original, units, sale), scope, { animateTotal: true });
+    let undo;
+    await changeLedger(current => {
+      const updated = changeMovement(current, original, units, sale);
+      if (units === null) {
+        const index = current.transactions.findIndex(row => row.id === original.id);
+        undo = { key, entry: current.transactions[index], nextId: current.transactions[index + 1]?.id, restoredId: crypto.randomUUID() };
+      }
+      return updated;
+    }, key, { animateTotal: true });
+    if (scope !== key) return;
     movementDialog.close();
     const target = document.querySelector('[data-edit-movement="' + original.id + '"]') ?? select('history-section-toggle');
     target.focus({ preventScroll: true });
-    say(units === null ? 'İşlem silindi.' : 'İşlem güncellendi.');
+    say(units === null ? 'İşlem silindi.' : 'İşlem güncellendi.', undo);
   } catch (error) {
     warn(errorId, error.message || 'İşlem kaydedilemedi.');
   } finally {
