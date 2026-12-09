@@ -31,7 +31,7 @@ Gram altın, dolar, gram gümüş, sterlin, euro, Bitcoin ve Ethereum için mikt
 
 **Toplam Birikim** kartında TL ve USD arasında geçiş yapabilirsin. **Varlık dağılımı** halkasına veya yanındaki varlık listesine dokunarak bir varlığın tutarını ve güncel payını görebilirsin. **Birikim hedefi** kartında TL veya USD cinsinden hedef belirleyip ilerlemeni takip edebilirsin.
 
-**Birikim grafiği**, son 30 gün, 90 gün veya 1 yıl için piyasa değerini ve tahmini net eklenen tutarı TL cinsinden gösterir. Bir tarihe dokunarak veya kaydırıcıyı kullanarak o günün tutarlarına bakabilirsin. Net tutarda kayıtlı alış fiyatı kullanılır. Alış fiyatı boş olan eklemeler ve çıkarma işlemleri için ilgili tarihin referans fiyatı kullanılır. Gerekli fiyatlar eksikse grafikte boşluk görünür. Geçmiş döviz ve metal fiyatları Frankfurter’dan, kripto kapanışları Coinbase’den gelir.
+**Birikim grafiği**, son 30 gün, 90 gün veya 1 yıl için piyasa değerini ve tahmini net eklenen tutarı TL cinsinden gösterir. Bir tarihe dokunarak veya kaydırıcıyı kullanarak o günün tutarlarına bakabilirsin. Net tutarda kayıtlı alış fiyatı ve komisyon sonrası satış tutarı kullanılır. Alış veya satış fiyatı girilmemişse ilgili tarihin referans fiyatı kullanılır. Gerekli fiyatlar eksikse grafikte boşluk görünür. Geçmiş döviz ve metal fiyatları Frankfurter’dan, kripto kapanışları Coinbase’den gelir.
 
 Kâr veya zarar, kalan birikimin TL değeriyle maliyeti arasındaki farkı ve yüzde değişimini gösterir. Çıkarmalar kalan maliyeti ortalama alış fiyatıyla azaltır. Eksik maliyet verileri kısmi hesap olarak işaretlenir. **Son hareketler** bölümünde işlemler kayıt gününe göre gruplanır. İşlemin adına dokunarak alış ayrıntılarını, kalem simgesine dokunarak miktar düzenleme ve silme seçeneklerini açabilirsin.
 

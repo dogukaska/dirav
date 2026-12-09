@@ -126,7 +126,7 @@
           <div class="period-heading">
             <h3 id="period-title"><button type="button" id="period-toggle" class="section-toggle" aria-expanded="false" aria-controls="period-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Dönem özeti</button></h3>
             <button class="icon-button reveal metric-help" type="button" aria-label="Dönem özeti nasıl hesaplanır?" aria-describedby="period-help" aria-expanded="false" data-tooltip-source="period-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
-            <span id="period-help" hidden>Aralık, Birikim grafiği seçimine bağlıdır. Toplam değişim, dönem sonu ile dönem başındaki piyasa değerinin farkıdır. Net etki, eklemelerden tahmini çıkarma tutarlarını düşer. Kalan fark, fiyat ve kur etkisinin tahminidir.</span>
+            <span id="period-help" hidden>Aralık, Birikim grafiği seçimine bağlıdır. Toplam değişim, dönem sonu ile dönem başındaki piyasa değerinin farkıdır. Net etki, eklemelerden komisyon sonrası satış tutarını düşer. Satış fiyatı eksikse çıkarma tutarı tahmin edilir. Kalan fark, fiyat ve kur etkisinin tahminidir.</span>
             <span id="period-range"></span>
           </div>
           <div id="period-body" hidden>
@@ -220,7 +220,7 @@
           <div class="panel-title-with-help">
             <h2 id="trend-title">Birikim grafiği</h2>
             <button class="icon-button metric-help" type="button" aria-label="Grafik hesabı" aria-describedby="trend-help" aria-expanded="false" data-tooltip-source="trend-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
-            <span id="trend-help" hidden>Net tutar, alış maliyetinden tahmini çıkarma değerleri düşülerek hesaplanır.</span>
+            <span id="trend-help" hidden>Net tutar, alış maliyetinden komisyon sonrası satış tutarı düşülerek hesaplanır. Satış fiyatı eksikse çıkarma tutarı tahmin edilir.</span>
           </div>
           <select id="trend-range" aria-label="Grafik aralığı" disabled>
             <option value="30">30 gün</option><option value="90">90 gün</option><option value="365">1 yıl</option>

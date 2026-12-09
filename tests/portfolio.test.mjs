@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { changeMovement, costsFor, mergeBackup, newLedger, scale, validateBackup } from '../public/model.js';
 import { exportMovements, importMovements } from '../public/movements-csv.js';
-import { summarizeTrend, trendByAsset, trendPoints } from '../public/trend-data.js';
+import { dayNumber, summarizeTrend, trendByAsset, trendMovements, trendPoints } from '../public/trend-data.js';
 
 const at = Date.parse('2025-12-01T12:00:00Z');
 const purchase = { date: '2025-12-01', price: 40, priceDate: '2025-12-01', source: 'manual', updatedAt: at };
@@ -67,6 +67,18 @@ test('known assets still show their change when a different asset has no price',
   const [open, end] = trendPoints(entries, 1, 2, (code, day) => code === 'USD' ? 40 + day : undefined, () => undefined);
   assert.deepEqual(trendByAsset(open, end), [['USD', 10], ['EUR', null]]);
   assert.equal(summarizeTrend(open, [end]).change, null);
+});
+
+test('trend uses recorded net sale proceeds and estimates withdrawals without a sale price', () => {
+  const entries = [movement(1, 'add', 10, { purchase }), movement(2, 'subtract', 3, { sale }),
+    movement(3, 'subtract', 2, { at: at + 86_400_000 })];
+  const day = dayNumber('2025-12-01');
+  const [opening, saleDay, withdrawalDay] = trendPoints(trendMovements(entries), day - 1, day + 1,
+    (_code, date) => date > day ? 45 : undefined, () => undefined);
+  assert.equal(saleDay.net, 253); // 400 TL spent, 150 TL received, 3 TL fee.
+  assert.equal(saleDay.unpriced, 0);
+  assert.deepEqual(summarizeTrend(opening, [saleDay, withdrawalDay]),
+    { change: 225, net: 163, effect: 62, partial: false });
 });
 
 test('goal segments group assets, preserve a known remainder and mark incomplete prices', async () => {

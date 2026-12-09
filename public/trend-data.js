@@ -14,9 +14,11 @@ function needsRate(code) {
 }
 
 export function trendMovements(transactions) {
-  return transactions.map(({ at, code, mode, purchase, units }) => ({
+  return transactions.map(({ at, code, mode, purchase, sale, units }) => ({
     day: dayNumber(mode === 'add' && purchase ? purchase.date : dayInIstanbul(at)),
-    at, code, mode, units, price: code === 'TRY' ? 1 : purchase?.price,
+    at, code, mode, units,
+    price: code === 'TRY' ? 1 : (mode === 'add' ? purchase?.price : sale?.price),
+    fee: sale?.fee ?? 0,
   })).filter(row => Number.isFinite(row.day)).sort((a, b) => a.day - b.day || a.at - b.at);
 }
 
@@ -136,7 +138,7 @@ export function trendPoints(movements, first, today, history, livePrice) {
     let priced = 0;
     let unpriced = 0;
     while (next < movements.length && movements[next].day <= day) {
-      const { code, mode, units, price, day: eventDay } = movements[next++];
+      const { code, mode, units, price, fee = 0, day: eventDay } = movements[next++];
       const delta = mode === 'add' ? units : -units;
       holdings.set(code, (holdings.get(code) ?? 0) + delta);
       const unitPrice = price ?? history(code, eventDay) ?? (eventDay === today ? livePrice(code) : undefined);
@@ -144,7 +146,7 @@ export function trendPoints(movements, first, today, history, livePrice) {
         netKnown = false;
         unpriced++;
       } else {
-        const amount = delta / scaleFor(code) * unitPrice;
+        const amount = delta / scaleFor(code) * unitPrice + fee;
         net += amount;
         flow += amount;
         priced++;
