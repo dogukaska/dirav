@@ -30,6 +30,8 @@ export function spendingCents(value) {
 
 export function setupSpendingUI({ state, scope, changeLedger, say, masked, showSavings }) {
   const root = document.documentElement;
+  const workspace = document.querySelector('main');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const editor = select('spending-editor');
   const form = select('spending-form');
   const category = select('spending-category');
@@ -47,6 +49,8 @@ export function setupSpendingUI({ state, scope, changeLedger, say, masked, showS
   let active = false;
   let section = 'overview';
   let edit;
+  let areaTransition;
+  let entrance;
   const pendingPayments = new Set();
 
   for (const field of [category, categoryFilter, select('linked-spending-category')]) {
@@ -80,8 +84,40 @@ export function setupSpendingUI({ state, scope, changeLedger, say, masked, showS
     show(section);
   }
 
-  select('area-switch').addEventListener('click', () => { location.hash = active ? '' : 'harcamalar'; });
-  window.addEventListener('hashchange', syncArea);
+  function transitionArea() {
+    areaTransition?.skipTransition();
+    entrance?.cancel();
+    const spending = location.hash === '#harcamalar';
+    if (spending === active || reducedMotion.matches || document.hidden) {
+      syncArea();
+      return;
+    }
+    if (!document.startViewTransition) {
+      syncArea();
+      entrance = workspace.animate?.([
+        { opacity: .25, transform: `translateX(${spending ? 24 : -24}px) scale(.98)` },
+        { opacity: 1, transform: 'none' },
+      ], { duration: 300, easing: 'cubic-bezier(.22, .75, .24, 1)' });
+      return;
+    }
+    root.dataset.areaTransition = spending ? 'forward' : 'back';
+    const transition = document.startViewTransition(syncArea);
+    areaTransition = transition;
+    function cleanup() {
+      if (areaTransition !== transition) return;
+      delete root.dataset.areaTransition;
+      areaTransition = undefined;
+    }
+    transition.finished.then(cleanup, cleanup);
+  }
+
+  select('area-switch').addEventListener('click', () => {
+    const url = new URL(location.href);
+    url.hash = active ? '' : 'harcamalar';
+    history.pushState(null, '', url);
+    transitionArea();
+  });
+  window.addEventListener('hashchange', transitionArea);
   for (const tab of tabs) tab.addEventListener('click', () => show(tab.dataset.spendingTab));
 
   function openEditor(key, row) {

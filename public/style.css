@@ -252,6 +252,26 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
   @keyframes portfolio-section-in { from { opacity: .55; } to { opacity: 1; } }
 }
 @media (prefers-reduced-motion: reduce) { .page-tabs button { transition: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-area-transition="forward"] { --area-in: 44px; --area-out: -30px; }
+  :root[data-area-transition="back"] { --area-in: -44px; --area-out: 30px; }
+  :root[data-area-transition] [data-page]:not([hidden]) { animation: none; }
+  :root[data-area-transition]::view-transition { background: var(--canvas); }
+  :root[data-area-transition]::view-transition-old(root) {
+    animation: area-slide-out 320ms cubic-bezier(.33,.15,.28,1) both;
+    mix-blend-mode: normal;
+  }
+  :root[data-area-transition]::view-transition-new(root) {
+    animation: area-slide-in 360ms cubic-bezier(.22,.75,.24,1) both;
+    mix-blend-mode: normal;
+  }
+  @keyframes area-slide-out {
+    to { opacity: 0; transform: translateX(var(--area-out)) scale(.965); }
+  }
+  @keyframes area-slide-in {
+    from { opacity: 0; transform: translateX(var(--area-in)) scale(.98); }
+  }
+}
 .card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; box-shadow: 0 2px 4px #1b2d1d04; }
 .card h2 { font-size: 1.04rem; font-weight: 700; letter-spacing: -.038em; }
 .summary { position: relative; isolation: isolate; overflow: hidden; color: #f3f7ed; background: var(--dark); border-radius: var(--radius); min-height: 190px; padding: 24px 27px; }
