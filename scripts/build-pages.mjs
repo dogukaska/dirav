@@ -13,7 +13,7 @@ const assetPaths = assets.map(path => './public/' + path);
 const shellPaths = ['./', './index.html', './manifest.webmanifest', ...assetPaths];
 
 const html = (await readFile(new URL('index.html', source), 'utf8'))
-  .replace('<html lang="tr">', '<html lang="tr" data-market="direct">')
+  .replace('<html lang="tr">', '<html lang="tr" data-market="direct" data-release="%%DIRAV_RELEASE%%">')
   .replace("connect-src 'self' ", "connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com ")
   .replace(/(["'])\.\/(logo\.svg|style\.css|theme\.js|app\.js)\1/g, '$1./public/$2$1')
   .replace('  <title>', [
@@ -30,10 +30,11 @@ const worker = (await readFile(new URL('sw.js', source), 'utf8'))
   .replace("JSON.parse('%%DIRAV_SHELL%%')", JSON.stringify(shellPaths, null, 2));
 const hash = createHash('sha256').update(worker).update(html).update(manifestText);
 for (const path of assets) hash.update(path).update(await readFile(new URL(path, source)));
-const workerText = worker.replace('%%DIRAV_RELEASE%%', hash.digest('hex').slice(0, 16));
+const release = hash.digest('hex').slice(0, 16);
+const workerText = worker.replace('%%DIRAV_RELEASE%%', release);
 
 await Promise.all([
-  writeFile(new URL('index.html', root), html),
+  writeFile(new URL('index.html', root), html.replace('%%DIRAV_RELEASE%%', release)),
   writeFile(new URL('manifest.webmanifest', root), manifestText),
   writeFile(new URL('sw.js', root), workerText),
 ]);

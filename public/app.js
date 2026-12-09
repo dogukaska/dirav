@@ -1329,5 +1329,11 @@ select('refresh').addEventListener('click', async event => {
 });
 
 if (document.documentElement.dataset.market === 'direct' && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const worker = navigator.serviceWorker;
+  if (worker.controller) {
+    worker.addEventListener('controllerchange', () => {
+      if (!document.querySelector('dialog[open]:not(#user-menu)')) location.reload();
+    }, { once: true });
+  }
+  worker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 }

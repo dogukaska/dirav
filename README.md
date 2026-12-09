@@ -10,6 +10,7 @@ Telefonunda veya bilgisayarında [Dirav’ın GitHub Pages sürümünü aç](htt
 - Android’de Chrome menüsünden **Uygulamayı yükle** veya **Ana ekrana ekle** seçeneğini kullan.
 
 İlk açılıştan sonra Dirav çevrimdışı da açılır. Birikimlerini kaydedebilir ve önceden alınan fiyatları görebilirsin.
+Eski arayüz görünüyorsa [güncelleme bağlantısını aç](https://dogukaska.github.io/dirav/yenile.html). Bu sayfa uygulamanın güncel dosyalarını yükleyip Dirav’a döner.
 
 ## Bilgisayarda çalıştır
 

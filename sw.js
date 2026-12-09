@@ -1,5 +1,5 @@
 const prefix = 'dirav-app-shell-';
-const version = '7b890576fd37ac45';
+const version = '1827c5995d163f25';
 const cacheName = prefix + version;
 const scope = new URL(self.registration.scope);
 const files = [
@@ -38,7 +38,17 @@ const shell = new Set(files.map(path => new URL(path, scope).href));
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll([...shell].map(url => new Request(url, { cache: 'reload' })));
+    await Promise.all([...shell].map(async key => {
+      const url = new URL(key);
+      url.searchParams.set('release', version);
+      const response = await fetch(url, { cache: 'reload' });
+      if (!response.ok) throw new Error('Dirav dosyası alınamadı.');
+      if (response.headers.get('content-type')?.includes('text/html')
+          && !(await response.clone().text()).includes(`data-release="${version}"`)) {
+        throw new Error('Dirav yayını henüz hazır değil.');
+      }
+      await cache.put(key, response);
+    }));
     await self.skipWaiting();
   })());
 });
