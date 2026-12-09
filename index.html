@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="705e090df5e86f99">
+<html lang="tr" data-market="direct" data-release="e1f82e3a11cb3a2f">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -41,6 +41,9 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M5 17v3h14v-3"/></symbol>
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 15v-3m4 3V9m4 6v-4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M4 7h.01m0 5h.01m0 5h.01M8 7h12M8 12h12M8 17h12"/></symbol>
   </svg>
   <header class="site-header">
     <div class="wrap header-inner">
@@ -48,8 +51,58 @@
         <img src="./public/logo.svg" width="35" height="35" alt="">
         <span>dirav<span class="brand-period">.</span></span>
       </a>
+      <div class="user-control" id="user-control">
+        <button id="user-toggle" class="icon-button user-toggle" type="button" aria-label="Kullanıcı menüsü" aria-haspopup="dialog" aria-expanded="false" aria-controls="user-menu" data-tooltip>
+          <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+        </button>
+        <dialog id="user-menu" class="user-menu" aria-label="Kullanıcı işlemleri">
+          <button class="user-grip" type="button" aria-label="Menüyü kapat"></button>
+          <div class="user-identity">
+            <span class="user-avatar" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
+            <div>
+              <p id="account-display-name">Hesap</p>
+              <p id="account-email-address" class="user-email" hidden></p>
+              <div class="user-sync">
+                <span id="account-status" role="status">Kayıtlar bu cihazda saklanır.</span>
+                <button type="button" class="sync-help" aria-label="Kayıtların nerede saklandığı" aria-describedby="sync-help-text" aria-expanded="false" data-tooltip-source="sync-help-text">?</button>
+                <span id="sync-help-text" hidden>Oturum açtığında hesap kayıtların eşitlenir. Çevrimdışı değişiklikler bağlantı geldiğinde hesaba aktarılır. Misafir kayıtlarını menüden hesabına kopyalayabilirsin.</span>
+              </div>
+            </div>
+          </div>
+          <div id="account-panel" hidden>
+            <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
+            <button id="account-copy-local" class="user-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Yerel kayıtları hesaba kopyala</button>
+          </div>
+          <div id="account-menu-guest">
+            <button id="account-menu-login" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sign-in"/></svg> Giriş yap</button>
+            <button id="account-menu-signup" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Üye ol</button>
+          </div>
+          <button id="reload-page" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Yenile</button>
+          <button class="user-action" type="button" data-dialog="settings" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Yedekler</button>
+          <label class="user-currency">Ana para birimi
+            <select id="main-currency"><option value="TRY">Türk lirası</option><option value="USD">ABD doları</option><option value="EUR">Euro</option><option value="GBP">Sterlin</option></select>
+          </label>
+          <div class="user-theme" role="group" aria-label="Tema">
+            <span>Tema</span>
+            <div class="user-theme-options">
+              <button type="button" data-theme-choice="light" aria-label="Açık tema" data-tooltip aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
+              <button type="button" data-theme-choice="dark" aria-label="Koyu tema" data-tooltip aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+              <button type="button" data-theme-choice="system" aria-label="Sistem teması" data-tooltip aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-system"/></svg></button>
+            </div>
+          </div>
+          <div id="account-exit" class="user-exit" hidden>
+            <button id="account-sign-out" class="user-action user-sign-out" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sign-out"/></svg><span id="account-sign-out-label">Çıkış yap</span></button>
+          </div>
+        </dialog>
+      </div>
     </div>
   </header>
+
+  <nav class="page-tabs" aria-label="Birikim bölümleri">
+    <button type="button" data-page-tab="overview" aria-controls="page-overview" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg>Genel</button>
+    <button type="button" data-page-tab="goals" aria-controls="page-goals" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>Hedefler</button>
+    <button type="button" data-page-tab="history" aria-controls="page-history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Hareketler</button>
+  </nav>
 
   <main class="wrap">
     <div class="page-heading">
@@ -57,11 +110,6 @@
       <time id="today" class="today"></time>
     </div>
 
-    <nav class="page-tabs" aria-label="Birikim bölümleri">
-      <button type="button" data-page-tab="overview" aria-controls="page-overview" aria-pressed="true">Genel</button>
-      <button type="button" data-page-tab="goals" aria-controls="page-goals" aria-pressed="false">Hedefler</button>
-      <button type="button" data-page-tab="history" aria-controls="page-history" aria-pressed="false">Hareketler</button>
-    </nav>
     <div class="dashboard" id="page-overview" data-page="overview">
       <section class="summary" aria-labelledby="total-label">
         <div class="summary-top">
@@ -259,51 +307,6 @@
     </div>
     <footer class="footer"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a></footer>
   </main>
-
-  <div class="user-control" id="user-control">
-    <button id="user-toggle" class="icon-button user-toggle" type="button" aria-label="Kullanıcı menüsü" aria-haspopup="dialog" aria-expanded="false" aria-controls="user-menu" data-tooltip>
-      <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
-    </button>
-    <dialog id="user-menu" class="user-menu" aria-label="Kullanıcı işlemleri">
-      <button class="user-grip" type="button" aria-label="Menüyü kapat"></button>
-      <div class="user-identity">
-        <span class="user-avatar" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
-        <div>
-          <p id="account-display-name">Hesap</p>
-          <p id="account-email-address" class="user-email" hidden></p>
-          <div class="user-sync">
-            <span id="account-status" role="status">Kayıtlar bu cihazda saklanır.</span>
-            <button type="button" class="sync-help" aria-label="Kayıtların nerede saklandığı" aria-describedby="sync-help-text" aria-expanded="false" data-tooltip-source="sync-help-text">?</button>
-            <span id="sync-help-text" hidden>Oturum açtığında hesap kayıtların eşitlenir. Çevrimdışı değişiklikler bağlantı geldiğinde hesaba aktarılır. Misafir kayıtlarını menüden hesabına kopyalayabilirsin.</span>
-          </div>
-        </div>
-      </div>
-      <div id="account-panel" hidden>
-        <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
-        <button id="account-copy-local" class="user-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Yerel kayıtları hesaba kopyala</button>
-      </div>
-      <div id="account-menu-guest">
-        <button id="account-menu-login" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sign-in"/></svg> Giriş yap</button>
-        <button id="account-menu-signup" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Üye ol</button>
-      </div>
-      <button id="reload-page" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Yenile</button>
-      <button class="user-action" type="button" data-dialog="settings" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Yedekler</button>
-      <label class="user-currency">Ana para birimi
-        <select id="main-currency"><option value="TRY">Türk lirası</option><option value="USD">ABD doları</option><option value="EUR">Euro</option><option value="GBP">Sterlin</option></select>
-      </label>
-      <div class="user-theme" role="group" aria-label="Tema">
-        <span>Tema</span>
-        <div class="user-theme-options">
-          <button type="button" data-theme-choice="light" aria-label="Açık tema" data-tooltip aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
-          <button type="button" data-theme-choice="dark" aria-label="Koyu tema" data-tooltip aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
-          <button type="button" data-theme-choice="system" aria-label="Sistem teması" data-tooltip aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-system"/></svg></button>
-        </div>
-      </div>
-      <div id="account-exit" class="user-exit" hidden>
-        <button id="account-sign-out" class="user-action user-sign-out" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sign-out"/></svg><span id="account-sign-out-label">Çıkış yap</span></button>
-      </div>
-    </dialog>
-  </div>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
     <div class="dialog-heading"><h2 id="transaction-title" tabindex="-1" autofocus>Birikim ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>

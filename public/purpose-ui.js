@@ -212,7 +212,9 @@ export function setupPurposeUI({ state, funds, scope, changeLedger, say, spend, 
 }
 
 export function showPortfolioPage(page) {
+  const changed = document.querySelector('[data-page]:not([hidden])')?.dataset.page !== page;
   for (const panel of document.querySelectorAll('[data-page]')) panel.hidden = panel.dataset.page !== page;
   for (const tab of document.querySelectorAll('[data-page-tab]')) tab.setAttribute('aria-pressed', String(tab.dataset.pageTab === page));
   if (page === 'history' && select('history-body').hidden) select('history-section-toggle').click();
+  if (changed) window.scrollTo(0, 0);
 }
