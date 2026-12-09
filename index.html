@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="c9af97d9e310c2aa">
+<html lang="tr" data-market="direct" data-release="c624feee46107bc5">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -42,6 +42,7 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M5 17v3h14v-3"/></symbol>
     <symbol id="i-overview" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 15v-3m4 3V9m4 6v-4"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5m-5-2h.01"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></symbol>
     <symbol id="i-activity" viewBox="0 0 24 24"><path d="M4 7h.01m0 5h.01m0 5h.01M8 7h12M8 12h12M8 17h12"/></symbol>
   </svg>
@@ -69,6 +70,7 @@
               </div>
             </div>
           </div>
+          <button id="area-switch" class="user-action" type="button" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Harcamalarım</span></button>
           <div id="account-panel" hidden>
             <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
             <button id="account-copy-local" class="user-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Yerel kayıtları hesaba kopyala</button>
@@ -98,14 +100,19 @@
     </div>
   </header>
 
-  <nav class="page-tabs" aria-label="Birikim bölümleri">
+  <nav class="page-tabs" id="savings-tabs" aria-label="Birikim bölümleri">
     <button type="button" data-page-tab="overview" aria-controls="page-overview" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg>Genel</button>
     <button type="button" data-page-tab="goals" aria-controls="page-goals" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>Hedefler</button>
     <button type="button" data-page-tab="history" aria-controls="page-history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Hareketler</button>
   </nav>
+  <nav class="page-tabs" id="spending-tabs" aria-label="Harcama bölümleri" hidden>
+    <button type="button" data-spending-tab="overview" aria-controls="spending-overview" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg>Genel</button>
+    <button type="button" data-spending-tab="entries" aria-controls="spending-entries" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Harcamalar</button>
+    <button type="button" data-spending-tab="subscriptions" aria-controls="spending-subscriptions" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Abonelikler</button>
+  </nav>
 
   <main class="wrap">
-    <div class="page-heading">
+    <div class="page-heading" id="savings-heading">
       <h1>Birikimlerim</h1>
       <time id="today" class="today"></time>
     </div>
@@ -298,6 +305,51 @@
       </section>
 
     </div>
+    <div class="page-heading" id="spending-heading" hidden>
+      <h1>Harcamalarım</h1>
+      <time id="spending-today" class="today"></time>
+    </div>
+    <div class="dashboard goals-dashboard" id="spending-overview" data-spending-page="overview" hidden>
+      <section class="summary spending-summary" aria-labelledby="spending-total-title">
+        <div class="summary-top">
+          <h2 id="spending-total-title">BU AY HARCANAN</h2>
+          <button id="spending-visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+        </div>
+        <p class="total" id="spending-total"></p>
+        <p class="spending-comparison" id="spending-comparison"></p>
+        <button type="button" class="button spending-quick" data-new-spending="expenses"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Harcama ekle</button>
+      </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-categories-title">
+        <div class="panel-heading"><h2 id="spending-categories-title">Kategori karşılaştırması</h2></div>
+        <p class="insight-note" id="spending-insight" hidden></p>
+        <p class="insight-note" id="spending-categories-empty">İlk harcamanı eklediğinde dağılım burada görünecek.</p>
+        <ul class="rows" id="spending-categories"></ul>
+      </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-upcoming-title">
+        <div class="panel-heading"><h2 id="spending-upcoming-title">Yaklaşan abonelikler</h2></div>
+        <p class="insight-note" id="spending-monthly"></p>
+        <ul class="rows" id="spending-upcoming"></ul>
+      </section>
+    </div>
+    <div class="dashboard goals-dashboard" id="spending-entries" data-spending-page="entries" hidden>
+      <section class="card panel spending-panel" aria-labelledby="spending-list-title">
+        <div class="panel-heading"><h2 id="spending-list-title">Harcamalar</h2><button type="button" class="quiet" data-new-spending="expenses">Harcama ekle</button></div>
+        <div class="spending-filters">
+          <label class="field">Ay<select id="spending-month"></select></label>
+          <label class="field">Kategori<select id="spending-filter-category"></select></label>
+        </div>
+        <label class="field">Harcama ara<input id="spending-search" type="search" autocomplete="off"></label>
+        <p id="spending-list-note" class="insight-note" role="status"></p>
+        <ul class="rows" id="spending-list"></ul>
+      </section>
+    </div>
+    <div class="dashboard goals-dashboard" id="spending-subscriptions" data-spending-page="subscriptions" hidden>
+      <section class="card panel spending-panel" aria-labelledby="subscriptions-title">
+        <div class="panel-heading"><h2 id="subscriptions-title">Abonelikler</h2><button type="button" class="quiet" data-new-spending="subscriptions">Abonelik ekle</button></div>
+        <p class="insight-note" id="subscription-total"></p>
+        <ul class="rows" id="subscriptions-list"></ul>
+      </section>
+    </div>
     <footer class="footer"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a></footer>
   </main>
 
@@ -321,6 +373,11 @@
         <p id="available" class="field-note"></p>
       </div>
       <label id="transaction-purpose-field" class="field" hidden><span id="transaction-purpose-label">Hedefe ayır</span><select id="transaction-purpose"></select></label>
+      <details id="linked-spending" class="sale-fields" hidden>
+        <summary>Harcamalarım’a kaydet (isteğe bağlı)</summary>
+        <label class="field">Harcadığın toplam (TL)<input id="linked-spending-amount" inputmode="decimal" autocomplete="off" maxlength="24"></label>
+        <label class="field">Harcama kategorisi<select id="linked-spending-category"></select></label>
+      </details>
       <div id="purchase-fields" class="purchase-fields">
         <div class="field date-field">
           <label for="purchase-date">Alış tarihi</label>
@@ -486,6 +543,21 @@
     </section>
   </dialog>
 
+  <dialog id="spending-editor" aria-labelledby="spending-editor-title">
+    <div class="dialog-heading"><h2 id="spending-editor-title"></h2><button class="icon-button" type="button" data-close aria-label="Kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <form id="spending-form">
+      <label class="field"><span id="spending-title-label">Açıklama</span><input id="spending-title" maxlength="100" autocomplete="off"></label>
+      <label class="field">Tutar (TL)<input id="spending-amount" inputmode="decimal" maxlength="24" autocomplete="off" required></label>
+      <label class="field"><span id="spending-date-label">Tarih</span><input id="spending-date" type="date" min="1900-01-01" max="9999-12-31" required></label>
+      <label id="spending-category-field" class="field">Kategori<select id="spending-category"></select></label>
+      <label id="spending-interval-field" class="field" hidden>Ödeme aralığı<select id="spending-interval"><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
+      <p class="error" role="alert" id="spending-error" hidden></p>
+      <div class="movement-actions">
+        <button type="button" class="quiet danger-text" id="spending-delete" hidden>Sil</button>
+        <button type="submit" class="button primary">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
   <p id="app-error" class="app-error" role="alert" hidden></p>
   <div id="toast" class="toast" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span id="toast-message" role="status"></span><button id="undo-movement" type="button" hidden>Geri al</button></div>
 </body>

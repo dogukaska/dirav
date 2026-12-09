@@ -15,6 +15,8 @@ import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
 import { assertPurposeTransaction, purposeBalances, purposeCategories, purposeTime, readPurposes } from './purpose-model.js';
 import { setupPurposeUI, showPortfolioPage } from './purpose-ui.js';
+import { saveSpendingRow } from './spending-model.js';
+import { setupSpendingUI, spendingCents } from './spending-ui.js';
 
 const select = id => document.getElementById(id);
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
@@ -49,6 +51,8 @@ const movementDeleteForm = select('movement-delete-form');
 const movementAmount = select('movement-amount');
 const mainCurrency = select('main-currency');
 const transactionPurpose = select('transaction-purpose');
+const linkedSpending = select('linked-spending');
+const linkedSpendingAmount = select('linked-spending-amount');
 const currencyButtons = select('total-currency').querySelectorAll('button');
 const goalDialog = select('goal-dialog');
 const goalAmount = select('goal-amount');
@@ -609,6 +613,7 @@ function updateLedger(data, animateTotal = false) {
   renderHistory();
   renderMarket();
   trend.update(state.transactions, hiddenAmounts);
+  spendingUI.render();
   if (transactionDialog.open) syncAvailable();
 }
 
@@ -631,6 +636,7 @@ function switchScope(key) {
   if (goalDialog.open) goalDialog.close();
   if (settingsDialog.open) settingsDialog.close();
   purposeUI.close();
+  spendingUI.close();
   expandedHistory.clear();
   updateLedger(newLedger());
   loadLedger();
@@ -658,6 +664,7 @@ async function loadLedger() {
 }
 
 function syncAvailable() {
+  linkedSpending.hidden = Boolean(editingPurchase) || mode !== 'subtract' || !(lockedPurpose || transactionPurpose.value);
   const code = transactionAsset.value;
   if (!assets.has(code)) return;
   transactionAmountInput.update();
@@ -798,6 +805,7 @@ function openTransaction(nextMode, code, record = null, purpose = '') {
   editingPurchase = record;
   lockedPurpose = purpose;
   transactionForm.reset();
+  linkedSpending.open = false;
   resetSale('transaction');
   amount.removeAttribute('aria-invalid');
   purchasePrice.removeAttribute('aria-invalid');
@@ -871,6 +879,7 @@ function renderVisibility() {
   renderAmounts();
   renderHistory();
   trend.update(state.transactions, hiddenAmounts);
+  spendingUI.render();
 }
 
 document.addEventListener('click', event => {
@@ -1081,6 +1090,19 @@ transactionForm.addEventListener('submit', async event => {
     note: prior?.note ?? transactionForm.elements.note.value.trim(), at: prior?.at ?? now,
   };
   if (!prior && (lockedPurpose || transactionPurpose.value)) record.goalId = lockedPurpose || transactionPurpose.value;
+  let linkedExpense;
+  if (!linkedSpending.hidden && linkedSpending.open) {
+    const cents = spendingCents(linkedSpendingAmount.value);
+    if (!cents) {
+      warn('transaction-error', 'Harcamalarım’a kaydetmek için geçerli bir TL tutarı gir.');
+      linkedSpendingAmount.focus();
+      return;
+    }
+    record.expenseId = crypto.randomUUID();
+    linkedExpense = { id: record.expenseId, source: 'goal', cents, date: dayInIstanbul(now),
+      category: select('linked-spending-category').value,
+      title: (record.note || state.purposeGoals?.find(goal => goal.id === record.goalId)?.name || '').slice(0, 100) };
+  }
   if (mode === 'add') {
     const date = purchaseDate.value;
     if (!validDate(date) || date > dayInIstanbul()) {
@@ -1126,10 +1148,12 @@ transactionForm.addEventListener('submit', async event => {
       const transactions = [...current.transactions, entry];
       balancesFor(transactions);
       if (current.purposeGoals?.length || entry.goalId) assertPurposeTransaction(current, entry);
-      return { ...current, transactions, watched: [...new Set([...current.watched, code])] };
+      const next = { ...current, transactions, watched: [...new Set([...current.watched, code])] };
+      return linkedExpense ? saveSpendingRow(next, 'expenses', linkedExpense) : next;
     }, scope, { animateTotal: true });
     transactionDialog.close();
-    say(prior ? 'Alış bilgisi güncellendi.' : record.mode === 'add' ? 'Birikim eklendi.' : 'Birikim çıkarıldı.');
+    say(linkedExpense ? 'Harcama kaydedildi ve hedef bakiyesi güncellendi.'
+      : prior ? 'Alış bilgisi güncellendi.' : record.mode === 'add' ? 'Birikim eklendi.' : 'Birikim çıkarıldı.');
   } catch (error) {
     warn('transaction-error', error.message || 'İşlem kaydedilemedi.');
   } finally {
@@ -1351,6 +1375,10 @@ const purposeUI = setupPurposeUI({
 for (const tab of document.querySelectorAll('[data-page-tab]')) {
   tab.addEventListener('click', () => showPortfolioPage(tab.dataset.pageTab));
 }
+const spendingUI = setupSpendingUI({
+  state: () => state, scope: () => scope, changeLedger, say, masked: () => hiddenAmounts,
+  showSavings: () => showPortfolioPage(document.querySelector('[data-page-tab][aria-pressed="true"]').dataset.pageTab),
+});
 const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });
 channel?.addEventListener('message', event => {
   if ((event.data === 'updated' ? 'main' : event.data?.key) === scope) loadLedger();
@@ -1360,6 +1388,7 @@ window.addEventListener('pageshow', loadLedger);
 select('today').textContent = dateFormat.format(Date.now());
 select('today').dateTime = dayInIstanbul();
 renderCurrency();
+if (location.hash === '#harcamalar') spendingUI.syncArea();
 updateLedger(state);
 renderVisibility();
 loadLedger();

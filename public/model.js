@@ -1,4 +1,5 @@
 import { mergePurposes, readPurposes } from './purpose-model.js';
+import { mergeSpending, readSpending } from './spending-model.js';
 
 export const scale = 1_000_000;
 export const maxUnits = 1_000_000_000 * scale;
@@ -200,6 +201,10 @@ export function validateBackup(value) {
       if (!goalIds.has(row.goalId)) throw invalid();
       transaction.goalId = row.goalId;
     }
+    if (row.expenseId !== undefined) {
+      if (!validId(row.expenseId) || mode !== 'subtract' || !row.goalId) throw invalid();
+      transaction.expenseId = row.expenseId;
+    }
     if (row.unitsUpdatedAt !== undefined) {
       if (!Number.isSafeInteger(row.unitsUpdatedAt) || row.unitsUpdatedAt < 0 || row.unitsUpdatedAt > 8_640_000_000_000_000) throw invalid();
       transaction.unitsUpdatedAt = row.unitsUpdatedAt;
@@ -220,7 +225,8 @@ export function validateBackup(value) {
     return transaction;
   });
   balancesFor(transactions);
-  const data = { version: 1, watched: [...new Set(value.watched)], transactions, ...purposes };
+  const data = { version: 1, watched: [...new Set(value.watched)], transactions, ...purposes,
+    ...readSpending(value.expenses, value.subscriptions) };
   if (deleted.length) data.deleted = [...new Set(deleted)];
   if (value.goal !== undefined) {
     const { currency, units, updatedAt, date } = value.goal ?? {};
@@ -247,12 +253,14 @@ export function mergeBackup(current, backup) {
     const existingRevision = existing.unitsUpdatedAt ?? -1;
     if (['code', 'mode', 'note', 'at'].some(key => row[key] !== existing[key])
         || (row.goalId && existing.goalId && row.goalId !== existing.goalId)
+        || (row.expenseId && existing.expenseId && row.expenseId !== existing.expenseId)
         || (incomingRevision === existingRevision && row.units !== existing.units)) {
       throw new Error('Yedekte mevcut bir işlemle çakışan kayıt var.');
     }
 
     const merged = { ...(incomingRevision > existingRevision ? row : existing) };
     if (row.goalId || existing.goalId) merged.goalId = row.goalId ?? existing.goalId;
+    if (row.expenseId || existing.expenseId) merged.expenseId = row.expenseId ?? existing.expenseId;
     const purchase = (row.purchase?.updatedAt ?? -1) > (existing.purchase?.updatedAt ?? -1)
       ? row.purchase : existing.purchase;
     if (purchase) merged.purchase = purchase;
@@ -263,7 +271,8 @@ export function mergeBackup(current, backup) {
   const transactions = [...rows.values()].sort((a, b) => a.at - b.at);
   const balances = balancesFor(transactions, 'Yedek birleştirilirse bir işlemin bakiyesi eksiye düşüyor.');
   const active = [...balances].filter(([, balance]) => balance > 0).map(([code]) => code);
-  const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions, ...mergePurposes(current, backup) };
+  const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions,
+    ...mergePurposes(current, backup), ...mergeSpending(current, backup) };
   if (deleted.size) data.deleted = [...deleted];
   const [goal] = [current.goal, backup.goal].filter(Boolean).sort((a, b) =>
     b.updatedAt - a.updatedAt || a.units - b.units || a.currency.localeCompare(b.currency) || (a.date ?? '').localeCompare(b.date ?? ''));

@@ -1,0 +1,131 @@
+import { dayInIstanbul, validDate } from './model.js';
+
+export const spendingCategories = {
+  groceries: 'Market', dining: 'Yeme içme', home: 'Ev ve faturalar', transport: 'Ulaşım',
+  shopping: 'Alışveriş', health: 'Sağlık', leisure: 'Eğlence', subscription: 'Abonelikler', other: 'Diğer',
+};
+
+const activities = ['monthly', 'yearly'];
+const uuid = /^[\da-f-]{36}$/i;
+const maxCents = 100_000_000_000;
+const invalid = () => new Error('Harcama veya abonelik bilgisi geçersiz.');
+
+function records(input, parse) {
+  if (!Array.isArray(input)) throw invalid();
+  const seen = new Set();
+  return input.map(row => {
+    if (!row || typeof row !== 'object' || typeof row.id !== 'string' || seen.has(row.id)
+        || !Number.isSafeInteger(row.updatedAt) || row.updatedAt < 0 || row.updatedAt > 8_640_000_000_000_000) throw invalid();
+    seen.add(row.id);
+    const { id, updatedAt } = row;
+    const fields = parse(row);
+    if (row.deleted === true) return { id, updatedAt, deleted: true, ...fields };
+    if (row.deleted !== undefined) throw invalid();
+    return { id, updatedAt, ...fields };
+  }).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function amountAndTitle(row, optional) {
+  if (!Number.isSafeInteger(row.cents) || row.cents < 1 || row.cents > maxCents
+      || typeof row.title !== 'string' || row.title.length > 100 || (!optional && !row.title.trim())) throw invalid();
+  return { title: row.title, cents: row.cents };
+}
+
+function expenseFields(row) {
+  const { id, deleted, source, occurrence, date, category } = row;
+  if (source !== undefined && !['goal', 'subscription'].includes(source)) throw invalid();
+  if (source === 'subscription') {
+    if (!validDate(occurrence) || id.slice(36) !== '@' + occurrence || !uuid.test(id.slice(0, 36))) throw invalid();
+  } else if (!uuid.test(id) || occurrence !== undefined) throw invalid();
+  const link = { ...(source ? { source } : {}), ...(occurrence ? { occurrence } : {}) };
+  if (deleted === true) return link;
+  if (!validDate(date) || !Object.hasOwn(spendingCategories, category)) throw invalid();
+  return { ...amountAndTitle(row, true), date, category, ...link };
+}
+
+export function readSpending(expenses = [], subscriptions = []) {
+  const spending = records(expenses, expenseFields);
+  const plans = records(subscriptions, row => {
+    if (!uuid.test(row.id)) throw invalid();
+    if (row.deleted === true) return {};
+    if (!activities.includes(row.interval) || !validDate(row.firstDue)) throw invalid();
+    return { ...amountAndTitle(row, false), interval: row.interval, firstDue: row.firstDue };
+  });
+  return { ...(spending.length ? { expenses: spending } : {}), ...(plans.length ? { subscriptions: plans } : {}) };
+}
+
+export function mergeSpending(left, right) {
+  const merge = (a = [], b = []) => {
+    const rows = new Map(a.map(row => [row.id, row]));
+    for (const row of b) {
+      const previous = rows.get(row.id);
+      const newer = previous && (row.updatedAt > previous.updatedAt
+        || (row.updatedAt === previous.updatedAt && JSON.stringify(row) > JSON.stringify(previous)));
+      if (!previous || (Boolean(row.deleted) !== Boolean(previous.deleted) ? row.deleted : newer)) {
+        rows.set(row.id, row);
+      }
+    }
+    return [...rows.values()];
+  };
+  return readSpending(merge(left.expenses, right.expenses), merge(left.subscriptions, right.subscriptions));
+}
+
+export function saveSpendingRow(ledger, key, row) {
+  const rows = ledger[key] ?? [];
+  const previous = rows.find(item => item.id === row.id);
+  const next = [...rows.filter(item => item.id !== row.id),
+    { ...row, updatedAt: Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1) }];
+  return { ...ledger, ...readSpending(key === 'expenses' ? next : ledger.expenses,
+    key === 'subscriptions' ? next : ledger.subscriptions) };
+}
+
+export function activeExpenses(ledger) {
+  const linked = new Set(ledger.transactions.map(row => row.expenseId).filter(Boolean));
+  return (ledger.expenses ?? []).filter(row => !row.deleted && (row.source !== 'goal' || linked.has(row.id)));
+}
+
+function shiftDate(date, months, preferredDay) {
+  const [year, month] = date.split('-').map(Number);
+  const target = new Date(0);
+  target.setUTCFullYear(year, month - 1 + months + 1, 0);
+  if (target.getUTCFullYear() > 9999) return null;
+  const lastDay = target.getUTCDate();
+  target.setUTCDate(Math.min(preferredDay, lastDay));
+  return target.toISOString().slice(0, 10);
+}
+
+export function nextSubscriptionDue(plan, expenses = []) {
+  let date = plan.firstDue;
+  const billingDay = Number(date.slice(-2));
+  const paid = new Set(expenses.filter(row => row.source === 'subscription'
+    && row.id.startsWith(plan.id + '@')).map(row => row.occurrence));
+  while (paid.has(date)) date = shiftDate(date, plan.interval === 'yearly' ? 12 : 1, billingDay);
+  return date;
+}
+
+export function recordSubscriptionPayment(ledger, id, due, today = dayInIstanbul()) {
+  const plan = ledger.subscriptions?.find(row => row.id === id && !row.deleted);
+  if (!due || !plan || due !== nextSubscriptionDue(plan, ledger.expenses)) throw new Error('Bu ödeme değişti. Listeyi tekrar kontrol et.');
+  return saveSpendingRow(ledger, 'expenses', {
+    id: id + '@' + due, source: 'subscription', occurrence: due,
+    title: plan.title, cents: plan.cents, date: today, category: 'subscription',
+  });
+}
+
+export function spendingSummary(rows, today = dayInIstanbul()) {
+  const month = today.slice(0, 7);
+  const previousDate = shiftDate(today, -1, Number(today.slice(-2)));
+  const previous = previousDate.slice(0, 7);
+  const categories = Object.keys(spendingCategories).map(key => ({ key, current: 0, previous: 0 }));
+  const lookup = new Map(categories.map(row => [row.key, row]));
+  for (const row of rows) {
+    const category = lookup.get(row.category);
+    if (row.date.startsWith(month) && row.date <= today) category.current += row.cents;
+    if (row.date.startsWith(previous) && row.date <= previousDate) category.previous += row.cents;
+  }
+  const total = categories.reduce((sum, row) => sum + row.current, 0);
+  const previousTotal = categories.reduce((sum, row) => sum + row.previous, 0);
+  return { total, previousTotal, previousDate, categories: categories
+    .filter(row => row.current || row.previous).map(row => ({ ...row, change: row.current - row.previous }))
+    .sort((a, b) => b.current - a.current || b.previous - a.previous) };
+}

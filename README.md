@@ -40,6 +40,14 @@ Kâr veya zarar, kalan birikimin TL değeriyle maliyeti arasındaki farkı ve y�
 
 Oturum açmadan kullanılan kayıtlar bu tarayıcıda saklanır. Kullanıcı menüsündeki **Yedekler** bölümünden JSON yedeği indirip başka bir tarayıcıya aktarabilirsin.
 
+## Harcamalarım
+
+Kullanıcı menüsündeki **Harcamalarım** düğmesi mavi çalışma alanını açar. Aynı menüden **Birikimlerim**’e dönersin. Harcama ve abonelik tutarları TL olarak kaydedilir. **Genel** sekmesi bu ayı geçen ayın aynı tarih aralığıyla karşılaştırır ve öne çıkan kategori farkını gösterir. Kategoriye dokunarak ilgili kayıtları açabilir, **Harcamalar** sekmesinde aya veya kategoriye göre filtreleyebilirsin.
+
+**Abonelikler** sekmesinde aylık veya yıllık bir ödeme tanımla. **Ödendi** düğmesi ödemeyi harcama listesine ekleyip sonraki tarihe geçer. **Hedeften harca** formundaki **Harcamalarım’a kaydet** seçeneğiyle gerçek TL tutarını ve kategorisini de girebilirsin. İki kayıt birlikte oluşturulur. Birikim hareketini silersen bağlı harcama görünümden kalkar ve işlemi geri aldığında yeniden görünür.
+
+Harcamalar ve abonelikler aynı hesapla eşitlenir ve JSON yedeğine dahildir.
+
 ## Excel ve CSV
 
 Kullanıcı menüsünden **Yedekler → CSV indir** seçeneğiyle hareketlerini Excel’de açılabilecek bir dosya olarak indir. Excel’de hazırladığın hareketleri aktarmak için **Örnek CSV indir** seçeneğiyle şablonu al, doldur ve CSV olarak kaydet. **CSV içe aktar** ile dosyayı seçtikten sonra önizlemedeki işlemleri onayla.
