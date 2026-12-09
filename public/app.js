@@ -13,7 +13,7 @@ import { setupTotalCounter } from './total-counter.js';
 import { setupAccount } from './account.js';
 import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
-import { assertPurposeTransaction, purposeBalances, purposeTime } from './purpose-model.js';
+import { assertPurposeTransaction, purposeBalances, purposeCategories, purposeTime, readPurposes } from './purpose-model.js';
 import { setupPurposeUI, showPortfolioPage } from './purpose-ui.js';
 
 const select = id => document.getElementById(id);
@@ -54,6 +54,11 @@ const goalDialog = select('goal-dialog');
 const goalAmount = select('goal-amount');
 const goalCurrency = select('goal-currency');
 const goalDate = select('goal-date');
+const goalCategory = select('goal-category');
+const goalName = select('goal-name');
+const generalCategory = new Option('Genel', 'general');
+goalCategory.replaceChildren(generalCategory, ...Object.entries(purposeCategories)
+  .map(([key, label]) => new Option(label, key)));
 const settingsDialog = select('settings');
 const lira = { buy: 1, fresh: true };
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dirav-ledger') : null;
@@ -94,6 +99,9 @@ const expandedHistory = new Set();
 let lastHistory = new Set();
 let historyRecords;
 let savingGoal = false;
+let goalBeingEdited;
+let goalEditorScope;
+let previousGoalCategory;
 let csvPreview;
 let csvRead = 0;
 const paintTotal = setupTotalCounter(select('total-visual'), select('total-readout'));
@@ -284,7 +292,6 @@ function renderGoal(portfolio) {
   const goal = state.goal;
   const hasGoal = Boolean(goal?.units);
   select('goal-details').hidden = !hasGoal;
-  setText('edit-goal', hasGoal ? 'Hedefi düzenle' : 'Hedef belirle');
   if (!hasGoal) {
     paintGoalMeter([], money);
     return;
@@ -896,35 +903,78 @@ document.addEventListener('click', event => {
   }
 });
 
-select('edit-goal').addEventListener('click', () => {
-  const goal = state.goal;
-  goalAmount.removeAttribute('aria-invalid');
+function setGoalAmountFields(goal) {
   goalAmount.value = goal?.units ? editableNumber.format(goal.units / scale) : '';
   goalCurrency.value = goal?.units ? goal.currency : totalCurrency === 'USD' ? 'USD' : 'TRY';
   goalDate.value = goal?.date ?? '';
+}
+
+function renderGoalFields() {
+  const general = goalCategory.value === 'general';
+  const custom = goalCategory.value === 'other';
+  select('goal-name-field').hidden = goalName.disabled = !custom;
+  goalName.required = custom;
+  select('goal-date-field').hidden = goalDate.disabled = !general;
+  select('remove-goal').hidden = !general || !state.goal?.units;
+  goalAmount.removeAttribute('aria-invalid');
   updateGoalInput();
-  select('remove-goal').hidden = !goal?.units;
   warn('goal-error', '');
+}
+
+function openGoalEditor(purpose) {
+  goalEditorScope = scope;
+  goalBeingEdited = purpose;
+  generalCategory.disabled = Boolean(purpose);
+  goalCategory.value = previousGoalCategory = purpose?.category ?? 'general';
+  goalName.value = purpose?.name ?? '';
+  setGoalAmountFields(purpose ?? state.goal);
+  renderGoalFields();
   goalDialog.showModal();
-  goalAmount.select();
+  if (purpose) goalAmount.select();
+}
+
+select('edit-goal').addEventListener('click', () => openGoalEditor());
+goalCategory.addEventListener('change', () => {
+  const category = goalCategory.value;
+  if (category === 'general') setGoalAmountFields(state.goal?.units ? state.goal : undefined);
+  else if (previousGoalCategory === 'general' && state.goal?.units) setGoalAmountFields();
+  previousGoalCategory = category;
+  renderGoalFields();
 });
 
 async function saveGoal(units, date) {
   if (savingGoal) return;
   const currency = goalCurrency.value;
-  const key = scope;
+  const key = goalEditorScope;
+  const category = goalCategory.value;
+  const purpose = goalBeingEdited;
+  const general = category === 'general';
+  const customName = goalName.value.trim();
   savingGoal = true;
   select('save-goal').disabled = select('remove-goal').disabled = true;
   try {
-    await changeLedger(current => ({ ...current, goal: {
-      currency, units, updatedAt: Math.max(Date.now(), (current.goal?.updatedAt ?? 0) + 1), ...(date ? { date } : {}),
-    } }), key);
+    await changeLedger(current => {
+      if (general) {
+        return { ...current, goal: {
+          currency, units, updatedAt: Math.max(Date.now(), (current.goal?.updatedAt ?? 0) + 1), ...(date ? { date } : {}),
+        } };
+      }
+      const goals = current.purposeGoals ?? [];
+      const existing = purpose && goals.find(goal => goal.id === purpose.id && goal.closedAt === undefined);
+      if (purpose && !existing) {
+        throw new Error('Bu hedef tamamlanmış.');
+      }
+      const name = category === 'other' ? customName
+        : existing?.category === category ? existing.name : purposeCategories[category];
+      const goal = { id: purpose?.id ?? crypto.randomUUID(), name, category, currency, units, updatedAt: purposeTime(current) };
+      return { ...current, ...readPurposes([...goals.filter(row => row.id !== goal.id), goal], current.purposeMoves) };
+    }, key);
     if (key === scope) {
       goalDialog.close();
       say(units ? 'Birikim hedefi kaydedildi.' : 'Birikim hedefi kaldırıldı.');
     }
-  } catch {
-    if (key === scope) warn('goal-error', 'Hedef kaydedilemedi. Tekrar dene.');
+  } catch (error) {
+    if (key === scope) warn('goal-error', error.message || 'Hedef kaydedilemedi. Tekrar dene.');
   } finally {
     savingGoal = false;
     select('save-goal').disabled = select('remove-goal').disabled = false;
@@ -947,13 +997,19 @@ select('goal-form').addEventListener('submit', event => {
     goalAmount.focus();
     return;
   }
-  if (goalDate.value && !validDate(goalDate.value)) {
+  if (goalCategory.value === 'other' && !goalName.value.trim()) {
+    warn('goal-error', 'Hedef adı gir.');
+    goalName.focus();
+    return;
+  }
+  const date = goalDate.disabled ? '' : goalDate.value;
+  if (date && !validDate(date)) {
     warn('goal-error', 'Geçerli bir hedef tarihi gir.');
     goalDate.focus();
     return;
   }
   warn('goal-error', '');
-  saveGoal(units, goalDate.value);
+  saveGoal(units, date);
 });
 select('remove-goal').addEventListener('click', () => saveGoal(0));
 
@@ -1283,19 +1339,13 @@ setupTooltips();
 
 const purposeUI = setupPurposeUI({
   state: () => state, funds: () => purposeFunds, scope: () => scope, changeLedger, say,
+  edit: openGoalEditor,
   spend: id => openTransaction('subtract', undefined, null, id),
   value: portfolioValue, quantity, masked: () => hiddenAmounts,
 });
 for (const tab of document.querySelectorAll('[data-page-tab]')) {
   tab.addEventListener('click', () => showPortfolioPage(tab.dataset.pageTab));
 }
-for (const link of document.querySelectorAll('[data-page-link]')) {
-  link.addEventListener('click', () => {
-    showPortfolioPage(link.dataset.pageLink);
-    document.querySelector('[data-page-tab="' + link.dataset.pageLink + '"]').focus();
-  });
-}
-
 const account = setupAccount({ onScope: switchScope, onLocal: announceLedger });
 channel?.addEventListener('message', event => {
   if ((event.data === 'updated' ? 'main' : event.data?.key) === scope) loadLedger();

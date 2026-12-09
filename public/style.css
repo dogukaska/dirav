@@ -233,17 +233,17 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .page-tabs {
     border-color: #ffffff77;
-    background: linear-gradient(155deg, #ffffff24, transparent 55%), color-mix(in srgb, var(--white) 49%, transparent);
-    -webkit-backdrop-filter: blur(28px) saturate(160%);
-    backdrop-filter: blur(28px) saturate(160%);
+    background: linear-gradient(155deg, #ffffff20, transparent 50%), color-mix(in srgb, var(--white) 33%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(155%);
+    backdrop-filter: blur(16px) saturate(155%);
   }
   .page-tabs button[aria-pressed="true"] {
     border-color: color-mix(in srgb, var(--field-line) 42%, transparent);
-    background: color-mix(in srgb, var(--soft) 58%, transparent);
+    background: color-mix(in srgb, var(--soft) 36%, transparent);
   }
   :root[data-scheme="dark"] .page-tabs {
     border-color: #ffffff2e;
-    background: linear-gradient(155deg, #ffffff12, transparent 55%), color-mix(in srgb, var(--white) 59%, transparent);
+    background: linear-gradient(155deg, #ffffff10, transparent 50%), color-mix(in srgb, var(--white) 43%, transparent);
     box-shadow: 0 8px 22px #070e0b58, inset 0 1px #ffffff24;
   }
 }
@@ -381,7 +381,7 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 .goal-legend button::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--goal-color); }
 #goal-readout:not(:empty) { margin-top: 5px; }
 .goal-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
-.goal-overview, .purpose-list { padding-bottom: 13px; }
+.goal #purpose-empty { padding-bottom: 13px; }
 .purpose-card { display: grid; gap: 5px; padding: 13px 0; border-top: 1px solid var(--row-line); overflow-wrap: anywhere; }
 .purpose-card h3 { margin: 0; font-size: .98rem; }
 .purpose-card .insight-note:empty { display: none; }
@@ -505,7 +505,6 @@ dialog::backdrop { background: #13251c68; }
   .quick h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
   .quick button { justify-content: center; padding-inline: 6px; }
   .panel { padding: 0 13px; }
-  .goal-overview, .purpose-list { padding-bottom: 13px; }
   .field input, .field select { font-size: 1rem; }
   .history { grid-column: auto; }
   .footer { margin: 16px 0 18px; }

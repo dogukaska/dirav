@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="6cba053ca2ea81ff">
+<html lang="tr" data-market="direct" data-release="a4f8e23e0bbcd4ca">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -168,11 +168,6 @@
         <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-minus"/></svg> Birikim çıkar</button>
       </section>
 
-      <section class="card panel goal-overview" aria-labelledby="goal-overview-title">
-        <div class="panel-heading"><h2 id="goal-overview-title">Hedefler</h2><button type="button" class="quiet" data-page-link="goals">Hedeflere git</button></div>
-        <p id="purpose-overview" class="insight-note">Aktif amaçlı hedef yok.</p>
-      </section>
-
       <section class="card panel allocation" aria-labelledby="allocation-title">
         <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
         <div id="allocation-layout" class="allocation-layout" hidden>
@@ -251,10 +246,11 @@
     <div class="dashboard goals-dashboard" id="page-goals" data-page="goals" hidden>
       <section class="card panel goal" aria-labelledby="goal-title">
         <div class="panel-heading">
-          <h2 id="goal-title">Genel birikim hedefi</h2>
+          <h2 id="goal-title">Birikim hedefi</h2>
           <button id="edit-goal" class="quiet" type="button">Hedef belirle</button>
         </div>
-        <div id="goal-details" hidden>
+        <div id="goal-details" class="purpose-card" hidden>
+          <h3>Genel</h3>
           <p class="goal-amounts"><strong id="goal-current"></strong><span id="goal-target"></span></p>
           <div id="goal-meter" hidden>
             <div id="goal-track" class="goal-track" aria-hidden="true"></div>
@@ -264,11 +260,7 @@
           <p id="goal-note" class="insight-note"></p>
           <p id="goal-plan" class="insight-note"></p>
         </div>
-      </section>
-
-      <section class="card panel purpose-list" aria-labelledby="purpose-title">
-        <div class="panel-heading"><h2 id="purpose-title">Amaçlı hedefler</h2><button id="new-purpose" type="button" class="button primary">Hedef ekle</button></div>
-        <p id="purpose-empty" class="insight-note">Henüz amaçlı hedef yok.</p>
+        <p id="purpose-empty" class="insight-note">Henüz hedef yok.</p>
         <ul id="purpose-cards" class="rows"></ul>
       </section>
     </div>
@@ -408,31 +400,19 @@
   <dialog id="goal-dialog" aria-labelledby="goal-dialog-title">
     <div class="dialog-heading"><h2 id="goal-dialog-title">Birikim hedefi</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="goal-form">
+      <label class="field">Kategori<select id="goal-category"></select></label>
+      <label id="goal-name-field" class="field" hidden>Hedef adı<input id="goal-name" maxlength="70" autocomplete="off" disabled></label>
       <div class="goal-fields">
         <label class="field">Hedef tutarı<span class="amount-field"><input id="goal-amount" inputmode="decimal" maxlength="24" placeholder="0,00" autocomplete="off" aria-describedby="goal-error" required><span id="goal-unit" aria-hidden="true">TL</span></span></label>
         <label class="field">Para birimi<select id="goal-currency"><option value="TRY">TL</option><option value="USD">USD</option></select></label>
       </div>
-      <label class="field date-field">Hedef tarihi <span class="optional">(isteğe bağlı)</span><input id="goal-date" type="date" max="9999-12-31" aria-describedby="goal-error"></label>
+      <label id="goal-date-field" class="field date-field">Hedef tarihi <span class="optional">(isteğe bağlı)</span><input id="goal-date" type="date" max="9999-12-31" aria-describedby="goal-error"></label>
       <div id="goal-presets" class="money-presets" role="group" aria-label="Hedefe hızlı tutar ekle"></div>
       <p id="goal-error" class="error" role="alert" hidden></p>
       <div class="movement-actions">
         <button id="remove-goal" type="button" class="quiet danger-text" hidden>Hedefi kaldır</button>
         <button id="save-goal" type="submit" class="button primary">Hedefi kaydet</button>
       </div>
-    </form>
-  </dialog>
-
-  <dialog id="purpose-dialog" aria-labelledby="purpose-dialog-title">
-    <div class="dialog-heading"><h2 id="purpose-dialog-title">Amaçlı hedef ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
-    <form id="purpose-form">
-      <label class="field">Hedef adı<input id="purpose-name" maxlength="70" required></label>
-      <label class="field">Kategori<select id="purpose-category"></select></label>
-      <div class="goal-fields">
-        <label class="field">Hedef tutarı<input id="purpose-amount" inputmode="decimal" maxlength="24" required></label>
-        <label class="field">Para birimi<select id="purpose-currency"><option value="TRY">TL</option><option value="USD">USD</option></select></label>
-      </div>
-      <p id="purpose-error" class="error" role="alert" hidden></p>
-      <button class="button primary full" type="submit">Hedefi kaydet</button>
     </form>
   </dialog>
 
