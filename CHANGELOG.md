@@ -1,5 +1,14 @@
 # Sürüm notları
 
+## v1.8.0
+
+- Önceki ana ekranlar korunarak mevcut panellere isteğe bağlı işlem ve analiz araçları eklendi.
+- Geçmiş tarihli serbest hareket, atomik varlık dönüşümü, alış masrafı, referans fiyat önizlemesi, işlem şablonu, 2 ve 5 yıllık grafik, dönem rekoru, manuel enflasyon ve hedef oranı.
+- Harcama ortalamaları, ay sonu tahmini, mükerrer inceleme, kategori önerisi, ödeme yöntemi, taksit, toplu kategori, bağımsız harcama bölme, abonelik ödeme geçmişi, banka CSV sütunları.
+- Yedi günlük yerel yedek, şifreli JSON, ayrı harcama CSV, kayıt denetimi, yerel değişiklik geçmişi, oturum PIN kilidi, güvenli geri alma ve eşitleme yeniden denemeleri.
+- Mevcut fiyat kaynakları korunur, eksik canlı fiyat yerine son bilinen fiyat açıkça eski olarak işaretlenir. Eşitleme çakışmaları kayıt bazında incelenir; otomatik veri ezme yapılmaz.
+
+
 ## v1.7.2
 
 - v1.7.1 ana ekran tasarımı geri alındı; önceki özet kartları, halka grafikleri ve ayrı birikim işlem düğmeleri geri geldi.

@@ -3,12 +3,13 @@ import { csvDate, generatedId, header, readRows } from './movements-csv.js';
 import { readSpending, spendingCategories } from './spending-model.js';
 
 const aliases = {
-  date: ['tarih', 'islem_tarihi', 'date', 'transaction_date'],
-  amount: ['tutar', 'tutar_tl', 'islem_tutari', 'amount', 'amount_tl', 'borc'],
-  title: ['aciklama', 'islem_aciklamasi', 'merchant', 'description', 'not', 'payee'],
+  date: ['tarih', 'islem_tarihi', 'date', 'transaction_date','islem_tarih','hareket_tarihi','muhasebe_tarihi','posting_date'],
+  amount: ['tutar', 'tutar_tl', 'islem_tutari', 'amount', 'amount_tl', 'borc','borc_tutari','harcama_tutari','islem_tutari_tl','amount_try'],
+  creditAmount: ['alacak','alacak_tutari','credit_amount'],
+  title: ['aciklama', 'islem_aciklamasi', 'merchant', 'description', 'not', 'payee','islem_detayi','isyeri','isyeri_adi','aciklama_detay','transaction_description'],
   category: ['kategori', 'category'],
-  type: ['yon', 'tur', 'islem_turu', 'type', 'direction', 'debit_credit'],
-  currency: ['para_birimi', 'currency', 'doviz_cinsi'],
+  type: ['yon', 'tur', 'islem_turu', 'type', 'direction', 'debit_credit','borc_alacak','islem_yonu'],
+  currency: ['para_birimi', 'currency', 'doviz_cinsi','para_cinsi','currency_code'],
 };
 const names = new Map(Object.entries(spendingCategories).flatMap(([key, value]) => [[key, key], [header(value), key]]));
 const credit = new Set(['gelir', 'alacak', 'iade', 'credit', 'income', 'refund', 'a', 'c']);
@@ -38,6 +39,18 @@ export async function readSpendingCsv(text, today = dayInIstanbul()) {
     const field = key => (cells[columns[key]] ?? '').trim();
     if (cells.length !== headers.length) throw fail('Sütun sayısı başlıklarla uyuşmuyor.');
     const kind = header(field('type'));
+    if(columns.creditAmount>=0){
+      const isZero=value=>!value||/^0(?:[.,]0+)?$/.test(value.replace(/(?:₺|TRY|TL)/gi,'').trim());
+      const isDebit=!isZero(field('amount')),isCredit=!isZero(field('creditAmount'));
+      if(isDebit&&isCredit)throw fail('Borç ve alacak sütunları aynı anda dolu.');
+      if((isDebit&&credit.has(kind))||(isCredit&&debit.has(kind)))throw fail('İşlem yönü ile borç/alacak sütunları çelişiyor.');
+      if(isCredit){
+        const value=field('creditAmount').replace(/(?:₺|TRY|TL)/gi,'').trim().replace(/^[+−-]/,'');
+        if(!parseUnits(value,{groupThousands:true}))throw fail('Alacak tutarı geçersiz.');
+        credits++;continue;
+      }
+      if(!isDebit)continue;
+    }
     if (credit.has(kind)) { credits++; continue; }
     if (kind && !debit.has(kind)) throw fail('İşlem türü tanınmadı. Harcama veya gelir olarak belirt.');
     if (field('currency') && !['try','tl'].includes(field('currency').toLowerCase())) throw fail('Yalnızca TL harcamaları içe aktarılabilir.');
@@ -56,7 +69,7 @@ export async function readSpendingCsv(text, today = dayInIstanbul()) {
     const key = JSON.stringify([...identity, 'expense']);
     const occurrence = (occurrences.get(key) ?? 0) + 1;
     occurrences.set(key, occurrence);
-    entries.push({ key, identity, occurrence, sign: kind ? 'expense' : sign, title, cents, date,
+    entries.push({ key, identity, occurrence, sign: kind || columns.creditAmount>=0 ? 'expense' : sign, title, cents, date,
       category: names.get(header(field('category'))) ?? 'other' });
     if (entries.length > 500) throw new Error('Bir seferde en fazla 500 harcamayı içe aktarabilirsin.');
   }

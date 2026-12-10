@@ -96,7 +96,7 @@ export function costsFor(transactions, activity) {
       position.units += units;
       if (price) {
         position.known += units;
-        position.cost += units / scaleFor(code) * price;
+        position.cost += units / scaleFor(code) * price + (purchase?.fee ?? 0);
       }
     } else {
       const remaining = position.units - units;
@@ -127,11 +127,12 @@ export const purchaseSources = {
 
 function parsePurchase(value) {
   if (!value || !validDate(value.date) || !Number.isSafeInteger(value.updatedAt) || value.updatedAt < 0) return;
-  const { date, price, source, priceDate, updatedAt } = value;
+  const { date, price, source, priceDate, updatedAt, fee } = value;
+  if(fee!==undefined&&(!Number.isFinite(fee)||fee<0||fee>1_000_000_000||!price))return;
   if (price === null && source === null && priceDate === null) return { date, price, source, priceDate, updatedAt };
   if (typeof price !== 'number' || !(price > 0 && price <= 1_000_000_000)
       || !Object.hasOwn(purchaseSources, source) || !validDate(priceDate) || priceDate > date) return;
-  return { date, price, source, priceDate, updatedAt };
+  return { date, price, source, priceDate, updatedAt, ...(fee?{fee}:{}) };
 }
 
 const validId = id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
@@ -392,8 +393,29 @@ export async function ledger(update, key = 'main') {
           if (read.result) {
             let snapshot;
             try { snapshot = validateBackup(previous); } catch { /* never overwrite a valid backup with corrupt data */ }
-            if (snapshot) store.put({ at: Date.now(), data: snapshot }, 'backup:' + key);
+            if (snapshot) {
+              const at=Date.now();
+              store.put({ at, data: snapshot }, 'backup:' + key);
+              const day=dayInIstanbul(at);
+              const dailyKey='daily-backup:'+key+':'+(Math.floor(Date.parse(day)/86400000)%7);
+              const daily=store.get(dailyKey);
+              daily.onsuccess=()=>{if(!daily.result||dayInIstanbul(daily.result.at)!==day)store.put({at,data:snapshot},dailyKey);};
+            }
           }
+          const journalKey='journal:'+key, journal=store.get(journalKey);
+          journal.onsuccess=()=>{
+            const changes=[];
+            for(const field of ['transactions','expenses','subscriptions','spendingBudgets','purposeGoals','purposeMoves']){
+              if(previous[field]===data[field])continue;
+              const before=new Map((previous[field]??[]).map(r=>[r.id,r]));
+              const after=new Map((data[field]??[]).map(r=>[r.id,r]));
+              for(const id of new Set([...before.keys(),...after.keys()])){
+                const a=before.get(id),b=after.get(id);
+                if(JSON.stringify(a)!==JSON.stringify(b))changes.push({field,id,kind:!a?'add':!b||b.deleted?'delete':'edit',before:a??null,after:b??null});
+              }
+            }
+            if(changes.length)store.put([{at:Date.now(),count:changes.length,changes:changes.slice(0,100)},...(journal.result??[])].slice(0,50),journalKey);
+          };
           store.put(data, key);
         }
       } catch (error) {
@@ -417,5 +439,23 @@ export async function previousBackup(key = 'main') {
         resolve(row ? { at: row.at, data: validateBackup(row.data) } : null);
       } catch (error) { reject(error); }
     };
+  });
+}
+
+export async function dailyBackups(key='main', now=Date.now()) {
+  const db=await openDatabase();
+  const tx=db.transaction('ledger','readonly'), store=tx.objectStore('ledger');
+  return Promise.all(Array.from({length:7},(_,i)=>new Promise((resolve,reject)=>{
+    const date=dayInIstanbul(now-i*86400000), request=store.get('daily-backup:'+key+':'+(Math.floor(Date.parse(date)/86400000)%7));
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{try{const row=request.result;resolve(row&&dayInIstanbul(row.at)===date?{at:row.at,date,data:validateBackup(row.data)}:null);}catch(e){reject(e);}};
+  }))).then(rows=>rows.filter(Boolean));
+}
+
+export async function ledgerJournal(key='main') {
+  const db=await openDatabase();
+  return new Promise((resolve,reject)=>{
+    const req=db.transaction('ledger','readonly').objectStore('ledger').get('journal:'+key);
+    req.onerror=()=>reject(req.error); req.onsuccess=()=>resolve(req.result??[]);
   });
 }

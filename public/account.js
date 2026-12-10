@@ -10,6 +10,7 @@ export function setupAccount({ onScope, onLocal }) {
   let client;
   let starting;
   let syncing;
+  let retryTimer, retryDelay=2000;
   let conflict;
   let queued = false;
   let authBusy = false;
@@ -231,6 +232,7 @@ export function setupAccount({ onScope, onLocal }) {
       status('Çevrimdışı. Kayıtlar bu cihazda saklanıyor.');
       return;
     }
+    clearTimeout(retryTimer);
     const id = user.id;
     const controller = syncing = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20_000);
@@ -242,6 +244,7 @@ export function setupAccount({ onScope, onLocal }) {
         conflict = value;
         find('account-conflict').hidden = false;
       } });
+      retryDelay=2000;
       if (syncing === controller && !queued) {
         conflict = undefined;
         find('account-conflict').hidden = true;
@@ -250,6 +253,9 @@ export function setupAccount({ onScope, onLocal }) {
       }
     } catch (error) {
       if (syncing !== controller) return;
+      if(!(error instanceof CloudUnavailable)&&!(error instanceof CloudConflict)&&navigator.onLine){
+        clearTimeout(retryTimer);retryTimer=setTimeout(()=>{if(user?.id===id)requestSync();},retryDelay);retryDelay=Math.min(60000,retryDelay*2);
+      }
       status(error instanceof CloudUnavailable || error instanceof CloudConflict
         ? error.message + ' Bu cihazdaki kayıtların korunuyor.'
         : 'Eşitleme tamamlanamadı. Bu cihazdaki kayıtların korunuyor.');
@@ -273,6 +279,7 @@ export function setupAccount({ onScope, onLocal }) {
     const previous = user;
     user = session?.user ?? null;
     if (previous?.id !== user?.id) {
+      clearTimeout(retryTimer);retryDelay=2000;
       const oldSync = syncing;
       syncing = undefined;
       oldSync?.abort();
@@ -418,8 +425,21 @@ export function setupAccount({ onScope, onLocal }) {
   find('account-conflict').addEventListener('click', () => {
     if (!conflict) return;
     find('conflict-note').textContent = conflict.message + ' Kayıtlar değiştirilmedi. İki kopyayı indirip karşılaştırabilirsin.';
+    const rows=[];
+    for(const field of ['transactions','expenses','subscriptions','spendingBudgets','purposeGoals']){
+      const a=new Map((conflict.local[field]??[]).map(r=>[r.id,r])),b=new Map((conflict.remote[field]??[]).map(r=>[r.id,r]));
+      for(const id of new Set([...a.keys(),...b.keys()])){
+        if(JSON.stringify(a.get(id))!==JSON.stringify(b.get(id)))rows.push({field,id,local:a.get(id),remote:b.get(id)});
+      }
+    }
+    find('conflict-records').replaceChildren(...rows.slice(0,100).map(row=>{
+      const detail=document.createElement('details'),title=document.createElement('summary'),pre=document.createElement('pre');
+      title.textContent=row.field+' · '+row.id.slice(0,8);pre.textContent='Cihaz: '+JSON.stringify(row.local??null,null,2)+'\n\nHesap: '+JSON.stringify(row.remote??null,null,2);
+      detail.append(title,pre);return detail;
+    }));
     find('sync-conflict-dialog').showModal();
   });
+  find('sync-conflict-dialog').addEventListener('close',()=>find('conflict-records').replaceChildren());
   for (const side of ['local','remote']) find('conflict-' + side).addEventListener('click', () => {
     if (!conflict) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(conflict[side], null, 2)], {type:'application/json'}));

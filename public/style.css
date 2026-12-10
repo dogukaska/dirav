@@ -768,3 +768,7 @@ dialog::backdrop { background: #13251c68; }
 .trend-date-picker { margin-top: 8px; max-width: 190px; }
 #goal-reminders, #spending-alerts { color: var(--badge-warn-ink); }
 #offline-indicator { padding: 6px 0; color: var(--badge-warn-ink); }
+.privacy-locked :is(main,.site-header,.page-tabs,#toast) { visibility: hidden; }
+#privacy-dialog::backdrop { background: var(--canvas); }
+#conflict-records pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .72rem; max-height: 220px; overflow: auto; }
+#journal-rows pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .72rem; max-height: 220px; overflow: auto; }

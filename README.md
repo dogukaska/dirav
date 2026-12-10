@@ -84,3 +84,11 @@ git push origin main
 ```
 
 GitHub Pages’in kaynak dalı `main`, yayın klasörü `/ (root)` olmalı. Yayımlanan sürüm piyasa bağlantılarını tarayıcıdan kurar.
+
+## İşlevsel araçlar (v1.8.0)
+
+İki ana ekranın yerleşimi değişmedi. Birikimler → Hareketler → İşlem araçları bölümünde referans fiyat taraması (30 kayıtlık gruplar; seçerek kaydet), dönüşümler, geçmiş birikim şablonları ve analizler bulunur. Geçmiş tarihli yeni hareketler serbest birikime kaydedilir. Tutar, fiyat ve masrafları doğrula; dönüşüm iki bakiyeyi aynı kayıt işleminde değiştirir. Enflasyon oranı kullanıcı tarafından girilir ve aynı maliyet dönemine ait olmalıdır; sonuç yaklaşık alım gücü karşılaştırmasıdır. Fiyat alarmı sadece uygulama açıkken çalışır; arka plan bildirimi değildir.
+
+Harcamalar → Harcama araçları mükerrer adaylarını gösterir ve filtrelenen kayıtların kategorisini onayla değiştirir. Harcama analizindeki tahminler kaydedilmiş işlemlere dayanır; kayıt olmayan günlerin gerçekten harcamasız olduğunu varsaymaz. Ödeme yöntemi isteğe bağlıdır; taksitli plan aylık abonelik formundan oluşturulur, yalnızca ödeme kaydedildiğinde harcama oluşur. Yeni bağımsız harcama iki kategoriye bölünebilir. Abonelik fiyat değişiklikleri ve kayıtlı ödeme geçmişi izlenir.
+
+Yedekler → Güvenlik ve geçmiş: hesap bazlı son yedi günün cihaz yedeklerini ve son 50 değişiklik grubunu incele. Şifreli JSON yedeği AES-GCM ile parola kullanır; parola kaydedilmez, kaybedilirse yedek açılamaz. Oturum PIN kilidi yeniden yüklemede sona erer; tarayıcı deposunu korumaz. Geri alma yalnızca desteklenen işlemler için, mevcut oturumda ve kayıt değişmemişse geçerlidir. CSV dosyaları Excel'de açılabilir. Çakışma ekranı farklı kayıtları karşılaştırır, doğrudan kayıt ezmez. Yeni isteğe bağlı kayıt alanlarını korumak için tüm cihazları güncelle.

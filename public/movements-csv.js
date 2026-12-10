@@ -2,7 +2,7 @@ import { assets, balancesFor, dayInIstanbul, parseUnits, purchaseSources, scale,
 import { assertPurposeReservations } from './purpose-model.js';
 
 const columns = ['tarih', 'varlik', 'islem', 'miktar', 'birim_fiyat_tl', 'not', 'id', 'kayit_zamani',
-  'alis_tarihi', 'fiyat_tarihi', 'fiyat_kaynagi', 'fiyat_guncelleme', 'miktar_guncelleme', 'satis_fiyati_tl', 'komisyon_tl', 'satis_guncelleme'];
+  'alis_tarihi', 'fiyat_tarihi', 'fiyat_kaynagi', 'fiyat_guncelleme', 'miktar_guncelleme', 'satis_fiyati_tl', 'komisyon_tl', 'satis_guncelleme', 'alis_masrafi_tl'];
 const formula = /^(?:[\s\uFEFF]*[=+\-@]|[\t\r\n'])/u;
 const nameToCode = new Map([...assets].map(([code, asset]) => [asset.name.toLocaleLowerCase('tr-TR'), code]));
 for (const [name, code] of [['dolar', 'USD'], ['altın', 'GRA'], ['gümüş', 'GUMUS'], ['tl', 'TRY']]) nameToCode.set(name, code);
@@ -26,7 +26,7 @@ export function exportMovements(transactions) {
     return [date, row.code, row.mode === 'add' ? 'Ekle' : 'Çıkar', quantity(row),
       purchase?.price ? decimal(purchase.price) : '', note, row.id, row.at, purchase?.date, purchase?.priceDate,
       purchase?.source, purchase?.updatedAt, row.unitsUpdatedAt, row.sale?.price == null ? '' : decimal(row.sale.price),
-      row.sale?.fee ? decimal(row.sale.fee) : '', row.sale?.updatedAt];
+      row.sale?.fee ? decimal(row.sale.fee) : '', row.sale?.updatedAt, purchase?.fee ? decimal(purchase.fee) : ''];
   });
   return '\uFEFF' + [columns, ...rows].map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
 }
@@ -149,7 +149,7 @@ export async function importMovements(text, today) {
       row.unitsUpdatedAt = asTimestamp(raw.miktar_guncelleme);
       if (row.unitsUpdatedAt === null) throw fail('Miktar güncelleme zamanı geçersiz.');
     }
-    if (mode === 'subtract' && (raw.birim_fiyat_tl || raw.alis_tarihi || raw.fiyat_kaynagi)) {
+    if (mode === 'subtract' && (raw.birim_fiyat_tl || raw.alis_tarihi || raw.fiyat_kaynagi || raw.alis_masrafi_tl)) {
       throw fail('Alış bilgisi yalnızca Ekle işlemlerinde kullanılabilir.');
     }
     if (mode === 'add' && (!exported || raw.alis_tarihi || raw.birim_fiyat_tl)) {
@@ -163,7 +163,9 @@ export async function importMovements(text, today) {
           || (price !== null && (!validDate(priceDate) || priceDate > purchaseDate || !Object.hasOwn(purchaseSources, source)))) {
         throw fail('Alış tarihi veya birim fiyat geçersiz.');
       }
-      row.purchase = { date: purchaseDate, price, priceDate, source, updatedAt };
+      const fee=raw.alis_masrafi_tl&&!/^0(?:[.,]0+)?$/.test(raw.alis_masrafi_tl)?asPrice(raw.alis_masrafi_tl,exported):0;
+      if(fee===null||fee&&!price)throw fail('Alış masrafı geçersiz.');
+      row.purchase = { date: purchaseDate, price, priceDate, source, updatedAt, ...(fee?{fee}:{}) };
     }
     if (raw.satis_fiyati_tl || raw.komisyon_tl || raw.satis_guncelleme) {
       const price = raw.satis_fiyati_tl ? asPrice(raw.satis_fiyati_tl, exported) : null;

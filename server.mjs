@@ -8,7 +8,7 @@ const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/logo.svg', ['logo.svg', 'image/svg+xml']],
-  ...['theme', 'app', 'model', 'spending-model', 'spending-ui', 'spending-csv', 'purpose-model', 'purpose-ui', 'market', 'quote-feed', 'purchase-prices', 'trend', 'trend-data', 'movements-csv', 'money-input', 'date-picker', 'tooltip', 'allocation', 'goal-meter', 'total-counter',
+  ...['insights', 'theme', 'app', 'model', 'spending-model', 'spending-ui', 'spending-csv', 'purpose-model', 'purpose-ui', 'market', 'quote-feed', 'purchase-prices', 'trend', 'trend-data', 'movements-csv', 'money-input', 'date-picker', 'tooltip', 'allocation', 'goal-meter', 'total-counter',
     'account', 'cloud', 'cloud-config', 'vendor/supabase'].map(name => ['/' + name + '.js', [name + '.js', 'text/javascript; charset=utf-8']]),
 ]);
 const files = new Map(await Promise.all([...staticFiles].map(async ([path, [name, type]]) => [

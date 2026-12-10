@@ -19,7 +19,7 @@ export function trendMovements(transactions) {
     day: dayNumber(mode === 'add' && purchase ? purchase.date : dayInIstanbul(at)),
     at, code, mode, units,
     price: code === 'TRY' ? 1 : (mode === 'add' ? purchase?.price : sale?.price),
-    fee: sale?.fee ?? 0,
+    fee: mode==='add' ? purchase?.fee??0 : sale?.fee??0,
   })).filter(row => Number.isFinite(row.day)).sort((a, b) => a.day - b.day || a.at - b.at);
 }
 
@@ -85,7 +85,7 @@ export async function loadTrendRates(movements, first, today, signal, currency =
       if (!coins.has(code)) continue;
       const url = new URL(coinbaseProduct(code) + '/candles');
       url.search = new URLSearchParams({ start: dateAt(anchor) + 'T00:00:00Z', end: dateAt(end + 1) + 'T00:00:00Z', granularity: '86400' });
-      requests.push(fetchRows(url, signal).then(rows => {
+      requests.push(() => fetchRows(url, signal).then(rows => {
         for (const row of rows) {
           const day = row?.[0] * 1_000 / dayLength;
           // Today's candle is still open. Use its opening price until there is a live quote.
@@ -96,7 +96,7 @@ export async function loadTrendRates(movements, first, today, signal, currency =
     for (const symbol of symbols) {
       const url = new URL('https://api.frankfurter.dev/v2/rates');
       url.search = new URLSearchParams({ from: dateAt(anchor - 7), to: dateAt(end), base: 'USD', quotes: symbol });
-      requests.push(fetchRows(url, signal).then(rows => {
+      requests.push(() => fetchRows(url, signal).then(rows => {
         for (const row of rows) {
           if (row?.base !== 'USD' || row.quote !== symbol) continue;
           const day = dayNumber(row.date);
@@ -106,7 +106,10 @@ export async function loadTrendRates(movements, first, today, signal, currency =
     }
   }
 
-  await Promise.all(requests);
+  let cursor=0;
+  await Promise.all(Array.from({length:Math.min(4,requests.length)},async()=>{
+    while(!signal.aborted&&cursor<requests.length)await requests[cursor++]();
+  }));
 
   function rateAt(symbol, date) {
     const series = rates.get(symbol);

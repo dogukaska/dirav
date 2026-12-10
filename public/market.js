@@ -1,8 +1,15 @@
 import { createMarket } from './quote-feed.js';
-import { cryptoAssets } from './model.js';
+
 
 const cacheKey = 'dirav-quotes-2';
 
+export function retainLastQuotes(current, previous) {
+  if(!previous)return current;
+  const preserve=(next={},old={})=>({...Object.fromEntries(Object.entries(old).filter(([code])=>!next[code]).map(([code,row])=>[code,{...row,fresh:false,live:false}])),...next});
+  const prices=preserve(current.prices,previous.prices),crypto=preserve(current.crypto,previous.crypto);
+  const missing=Object.keys(prices).length>Object.keys(current.prices??{}).length||Object.keys(crypto).length>Object.keys(current.crypto??{}).length;
+  return {...current,prices,crypto,sources:{...previous.sources,...current.sources},status:missing?(Object.values(prices).some(row=>row.fresh)?'partial':'stale'):current.status};
+}
 export function watchMarket(update) {
   let snapshot;
   let stream;
@@ -28,6 +35,7 @@ export function watchMarket(update) {
       show(snapshot, true);
       return;
     }
+    data=retainLastQuotes(data,snapshot);
     show(data);
     if (Date.now() - lastSaved >= 10_000 && (Object.keys(data.prices).length || Object.keys(data.crypto ?? {}).length)) {
       try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
@@ -38,10 +46,6 @@ export function watchMarket(update) {
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey));
     if (saved?.prices && saved.sources) {
-      if (saved.prices.USD && saved.prices.USD.source !== 'harem') {
-        delete saved.prices.USD;
-        for (const code of cryptoAssets) delete saved.prices[code];
-      }
       if (Object.keys(saved.prices).length || Object.keys(saved.crypto ?? {}).length) show(saved, true);
     }
   } catch {}

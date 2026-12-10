@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="1ea8e2d1e5d04cea">
+<html lang="tr" data-market="direct" data-release="554889f2edd7a2fb">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -248,7 +248,7 @@
               <option value="TRY">TL</option><option value="USD">USD</option>
             </select>
             <select id="trend-range" aria-label="Grafik aralığı" disabled>
-              <option value="7">7 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option><option value="180">6 ay</option><option value="365">1 yıl</option>
+              <option value="7">7 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option><option value="180">6 ay</option><option value="365">1 yıl</option><option value="730">2 yıl</option><option value="1825">5 yıl</option>
             </select>
           </div>
           <div id="trend-details" hidden>
@@ -261,6 +261,7 @@
             <label class="field trend-date-picker">Tarih seç<input type="date" id="trend-date-select"></label>
             <input id="trend-day" type="range" min="0" max="0" value="0" aria-label="Grafikte gösterilecek günü seç">
           </div>
+          <p id="trend-record" class="insight-note" hidden></p>
           <p id="trend-note" class="insight-note" role="status">İlk işlemini eklediğinde grafik burada görünecek.</p>
           <section class="period-summary" id="period-summary" aria-labelledby="period-title" hidden>
             <div class="period-heading">
@@ -291,6 +292,24 @@
           <button type="button" class="quiet" id="history-toggle" aria-expanded="false" aria-controls="history-rows" hidden>Tümünü gör <svg class="icon"><use href="#i-chevron"/></svg></button>
         </div>
         <div id="history-body" hidden>
+          <details class="history-search"><summary>İşlem araçları</summary>
+            <div class="movement-actions"><button id="backfill-prices" class="quiet" type="button">Eksik alış fiyatlarını ara</button><button id="convert-open" class="quiet" type="button">Varlık dönüştür</button></div>
+            <label class="field">Önceki birikimden şablon<select id="saving-template"><option value="">Seç</option></select></label>
+            <button id="saving-template-use" class="quiet" type="button">Şablonla ekle</button>
+            <p id="backfill-note" class="insight-note" role="status"></p><ul id="backfill-rows" class="rows"></ul><button id="backfill-apply" class="button secondary" type="button" hidden>Seçili fiyatları kaydet</button>
+            <details class="history-search"><summary>Birikim analizi</summary><dl class="period-values" id="savings-insights"></dl>
+              <label class="field">Dönem enflasyonu (%)<input id="inflation-rate" type="number" step="0.01" min="-99.99"></label>
+              <p id="real-return" class="insight-note"></p>
+              <label class="field">Hedef varlık oranı<select id="allocation-target-asset"></select></label>
+              <label class="field">Hedef pay (%)<input id="allocation-target-percent" type="number" min="0" max="100" step="0.1"></label>
+              <p id="allocation-target-gap" class="insight-note"></p>
+              <label class="field">Fiyat alarmı varlığı<select id="price-alert-asset"></select></label>
+              <label class="field">TL eşik fiyatı<input id="price-alert-price" inputmode="decimal"></label>
+              <label class="field">Koşul<select id="price-alert-direction"><option value="above">Üzerinde</option><option value="below">Altında</option></select></label>
+              <button id="price-alert-save" class="quiet" type="button">Alarmı kaydet</button><button id="price-alert-clear" class="quiet" type="button">Alarmı kaldır</button>
+              <p class="insight-note" id="price-alert-note"></p>
+            </details>
+          </details>
           <details class="history-search" id="history-search" hidden>
             <summary>Geçmişte ara ve filtrele</summary>
             <div class="field">
@@ -360,6 +379,7 @@
       <section class="card panel spending-panel" aria-labelledby="spending-year-title">
         <div class="panel-heading"><h2 id="spending-year-title">Yıllık karşılaştırma</h2></div>
         <p class="insight-note" id="spending-year-summary"></p>
+        <details class="history-search"><summary>Harcama analizi</summary><dl id="spending-insights" class="period-values"></dl><p id="spending-anomalies" class="insight-note"></p></details>
         <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
       </section>
       <section class="card panel spending-panel" aria-labelledby="spending-calendar-title">
@@ -390,6 +410,8 @@
           <label class="field">Kategori<select id="spending-filter-category"></select></label>
         </div><button class="quiet" id="spending-filter-reset" type="button">Filtreleri temizle</button></details>
         <label class="field">Harcama ara<input id="spending-search" type="search" autocomplete="off"></label>
+        <details class="history-search"><summary>Harcama araçları</summary><p id="duplicate-note" class="insight-note"></p><button id="duplicates-show" type="button" class="quiet">Olası mükerrerleri incele</button><ul id="duplicate-rows" class="rows"></ul>
+          <label class="field">Seçili sonuçların kategorisi<select id="bulk-category"></select></label><button id="bulk-category-apply" type="button" class="quiet">Filtrelenen kayıtların kategorisini değiştir</button></details>
         <p id="spending-list-note" class="insight-note" role="status"></p>
         <ul class="rows" id="spending-list"></ul>
         <button class="quiet" id="spending-more" type="button" hidden>Daha fazla harcama</button>
@@ -408,12 +430,23 @@
       <section class="card panel spending-panel" aria-labelledby="subscriptions-title">
         <div class="panel-heading"><h2 id="subscriptions-title">Abonelikler</h2><button type="button" class="quiet" data-new-spending="subscriptions">Abonelik ekle</button></div>
         <p class="insight-note" id="subscription-total"></p>
-        <ul class="rows" id="subscriptions-list"></ul>
+        <ul class="rows" id="subscriptions-list"></ul><details class="history-search"><summary>İptal edilen abonelikler</summary><ul id="cancelled-subscriptions" class="rows"></ul></details>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.7.2</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.0</strong></nav></footer>
   </main>
 
+  <dialog id="conversion-dialog" aria-labelledby="conversion-title">
+    <div class="dialog-heading"><h2 id="conversion-title">Varlık dönüşümü</h2><button type="button" class="icon-button" data-close aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <form id="conversion-form">
+      <label class="field">Çıkarılan varlık<select id="conversion-from" required></select></label><label class="field">Çıkarılan miktar<input id="conversion-from-units" inputmode="decimal" required></label>
+      <label class="field">Birim satış fiyatı (TL)<input id="conversion-sale-price" inputmode="decimal" required></label>
+      <label class="field">Eklenen varlık<select id="conversion-to" required></select></label><label class="field">Eklenen miktar<input id="conversion-to-units" inputmode="decimal" required></label>
+      <label class="field">Birim alış fiyatı (TL)<input id="conversion-purchase-price" inputmode="decimal" required></label>
+      <label class="field">Satış masrafı (TL, isteğe bağlı)<input id="conversion-fee" inputmode="decimal"></label>
+      <p id="conversion-error" class="error" role="alert" hidden></p><button type="submit" class="button primary full">Dönüşümü kaydet</button>
+    </form>
+  </dialog>
   <dialog id="transaction" aria-labelledby="transaction-title">
     <div class="dialog-heading"><h2 id="transaction-title" tabindex="-1" autofocus>Birikim ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="transaction-form">
@@ -439,6 +472,7 @@
         <label class="field">Harcadığın toplam (TL)<input id="linked-spending-amount" inputmode="decimal" autocomplete="off" maxlength="24"></label>
         <label class="field">Harcama kategorisi<select id="linked-spending-category"></select></label>
       </details>
+      <label id="movement-date-field" class="field" hidden>İşlem tarihi<input id="movement-date" type="date"></label>
       <div id="purchase-fields" class="purchase-fields">
         <div class="field date-field">
           <label for="purchase-date">Alış tarihi</label>
@@ -460,6 +494,7 @@
         <label id="purchase-price-field" class="field">Birim alış fiyatı
           <span class="amount-field"><input id="purchase-price" inputmode="decimal" maxlength="22" autocomplete="off" aria-describedby="purchase-hint" aria-label="Birim alış fiyatı (TL)"><span aria-hidden="true">TL</span></span>
         </label>
+        <label class="field" id="purchase-fee-field">Alış masrafı / vergi (TL, isteğe bağlı)<input id="purchase-fee" inputmode="decimal"></label>
         <p id="purchase-hint" class="field-note" role="status"></p>
       </div>
       <details id="transaction-sale" class="sale-fields" hidden>
@@ -581,8 +616,14 @@
 
   <dialog id="sync-conflict-dialog" aria-labelledby="conflict-title">
     <div class="dialog-heading"><h2 id="conflict-title">Eşitleme çakışması</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
-    <p id="conflict-note" class="insight-note"></p>
+    <p id="conflict-note" class="insight-note"></p><details class="history-search"><summary>Farklı kayıtları karşılaştır (en çok 100)</summary><div id="conflict-records"></div></details>
     <div class="settings-actions"><button class="button secondary" id="conflict-local" type="button">Cihaz kopyası</button><button class="button secondary" id="conflict-remote" type="button">Hesap kopyası</button></div>
+  </dialog>
+  <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+    <div class="dialog-heading"><h2 id="privacy-title">Oturum kilidi</h2></div>
+    <p id="privacy-note" class="insight-note">Bu ekran kilidi yalnızca mevcut oturumda geçerlidir; tarayıcı verilerini şifrelemez.</p>
+    <form id="privacy-form"><label class="field">PIN (4–12 rakam)<input id="privacy-pin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>
+    <p id="privacy-error" class="error" role="alert" hidden></p><div class="movement-actions"><button type="button" class="quiet" id="privacy-cancel">Vazgeç</button><button type="submit" class="button primary" id="privacy-submit">Kilitle</button></div></form>
   </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">Yedekler</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
@@ -592,6 +633,17 @@
       <input id="backup-file" type="file" accept=".json,application/json" hidden>
     </div>
     <button id="export-previous" class="quiet" type="button">Son değişiklikten önceki otomatik yedeği indir</button>
+    <details class="history-search"><summary>Güvenlik ve geçmiş</summary>
+      <button id="audit-ledger" class="quiet" type="button">Veri bütünlüğünü denetle</button>
+      <button id="journal-show" type="button" class="quiet">İşlem değişiklik geçmişi</button><ul id="journal-rows" class="rows"></ul>
+      <button id="undo-history" type="button" class="quiet">Son geri alınabilir işlemi geri al</button>
+      <button id="daily-backups" class="quiet" type="button">Son 7 günün yedekleri</button>
+      <ul id="daily-backup-rows" class="rows"></ul>
+      <label class="field">Yedek parolası (en az 8 karakter)<input id="backup-password" type="password" autocomplete="new-password"></label>
+      <button id="export-encrypted" class="quiet" type="button">Şifreli JSON yedeği indir</button>
+      <button id="screen-lock" class="quiet" type="button">Bu oturumu PIN ile kilitle</button>
+      <button id="export-spending" class="quiet" type="button">Harcamalar · CSV indir</button>
+    </details>
     <p id="settings-status" class="field-note" role="status"></p>
     <section class="csv-controls" aria-labelledby="csv-title">
       <h3 id="csv-title">İşlemler · CSV</h3>
@@ -616,12 +668,17 @@
     <div class="dialog-heading"><h2 id="spending-editor-title"></h2><button class="icon-button" type="button" data-close aria-label="Kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <form id="spending-form">
       <label class="field"><span id="spending-title-label">Açıklama</span><input id="spending-title" maxlength="100" autocomplete="off"></label>
+      <button id="expense-template" type="button" class="quiet" hidden>Önceki harcamayı şablon olarak kullan</button>
       <label class="field">Tutar (TL)<input id="spending-amount" inputmode="decimal" maxlength="24" autocomplete="off" required></label>
       <div class="spending-date-fields">
         <label class="field date-field"><span id="spending-date-label">Tarih</span><input id="spending-date" type="date" min="1900-01-01" max="9999-12-31" required></label>
         <label id="spending-category-field" class="field">Kategori<select id="spending-category"></select></label>
         <label id="spending-interval-field" class="field" hidden>Ödeme aralığı<select id="spending-interval"><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
       </div>
+      <label class="field" id="payment-method-field">Ödeme yöntemi (isteğe bağlı)<select id="payment-method"><option value="">Belirtilmedi</option></select></label>
+      <label class="field" id="installment-field" hidden>Taksit sayısı (boşsa süresiz abonelik)<input id="installments" type="number" min="1" max="120" step="1"></label>
+      <details class="history-search" id="split-expense" hidden><summary>Harcama tutarını iki kategoriye böl</summary><label class="field">İkinci kategori<select id="split-category"></select></label><label class="field">İkinci kategori tutarı (TL)<input id="split-amount" inputmode="decimal"></label></details>
+      <details class="history-search" id="subscription-history" hidden><summary>Fiyat ve ödeme geçmişi</summary><ul class="rows" id="subscription-history-rows"></ul></details>
       <p class="insight-note" id="spending-savings-note" hidden>Bu harcama birikim hareketine bağlı.</p>
       <details class="sale-fields" id="spending-refund" hidden>
         <summary>İade kaydı</summary>

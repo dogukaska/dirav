@@ -6,6 +6,7 @@ export const spendingCategories = {
   shopping: 'Alışveriş', health: 'Sağlık', leisure: 'Eğlence', subscription: 'Abonelikler', other: 'Diğer',
 };
 
+export const paymentMethods = {cash:'Nakit',debit:'Banka kartı',credit:'Kredi kartı',transfer:'Havale/EFT',other:'Diğer'};
 const activities = ['monthly', 'yearly'];
 const uuid = /^[\da-f-]{36}$/i;
 const importRetry = /^[\da-f-]{36}@[1-9]\d{0,8}$/i;
@@ -49,6 +50,7 @@ function expenseFields(row) {
   if (deleted === true) return link;
   if (!validDate(date) || !Object.hasOwn(spendingCategories, category)) throw invalid();
   const fields = { ...amountAndTitle(row, true), date, category, ...link };
+  if (row.paymentMethod !== undefined) { if(!Object.hasOwn(paymentMethods,row.paymentMethod))throw invalid(); fields.paymentMethod=row.paymentMethod; }
   if (row.refund !== undefined) {
     const { cents, date: refundDate } = row.refund ?? {};
     if (!Number.isSafeInteger(cents) || cents <= 0 || cents > fields.cents || !validDate(refundDate) || refundDate < date) {
@@ -63,9 +65,18 @@ export function readSpending(expenses = [], subscriptions = [], budgets = []) {
   const spending = records(expenses, expenseFields);
   const plans = records(subscriptions, row => {
     if (!uuid.test(row.id)) throw invalid();
-    if (row.deleted === true) return {};
+    if (row.deleted === true) {
+      if(row.title!==undefined&&row.cents!==undefined)return amountAndTitle(row,false);
+      return {};
+    }
     if (!activities.includes(row.interval) || !validDate(row.firstDue)) throw invalid();
-    return { ...amountAndTitle(row, false), interval: row.interval, firstDue: row.firstDue };
+    const fields={ ...amountAndTitle(row, false), interval: row.interval, firstDue: row.firstDue };
+    if(row.installments!==undefined){if(row.interval!=='monthly'||!Number.isInteger(row.installments)||row.installments<1||row.installments>120)throw invalid();fields.installments=row.installments;}
+    if(row.priceHistory!==undefined){
+      if(!Array.isArray(row.priceHistory)||row.priceHistory.length>120)throw invalid();
+      fields.priceHistory=row.priceHistory.map(p=>{if(!validDate(p.date)||!Number.isSafeInteger(p.cents)||p.cents<1||p.cents>maxCents)throw invalid();return {date:p.date,cents:p.cents};});
+    }
+    return fields;
   });
   const limits = records(budgets, row => {
     if (!Object.hasOwn(spendingCategories, row.id) || !Number.isSafeInteger(row.cents)
@@ -193,7 +204,9 @@ export function nextSubscriptionDue(plan, expenses = []) {
   const billingDay = Number(date.slice(-2));
   const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription'
     && row.id.startsWith(plan.id + '@')).map(row => row.occurrence));
-  while (paid.has(date)) date = shiftDate(date, plan.interval === 'yearly' ? 12 : 1, billingDay);
+  let count=0;
+  while (date && paid.has(date)) {count++;date = shiftDate(plan.firstDue,count*(plan.interval==='yearly'?12:1),billingDay);}
+  if(plan.installments && count>=plan.installments)return null;
   return date;
 }
 
@@ -225,7 +238,7 @@ export function upcomingSubscriptionTotal(plans, expenses, today = dayInIstanbul
     const start = Math.max(0, Math.floor((monthIndex(today) - monthIndex(plan.firstDue)) / step) * step);
     for (let offset = start; ; offset += step) {
       const date = shiftDate(plan.firstDue, offset, billingDay);
-      if (!date || date > end) break;
+      if (!date || date > end || (plan.installments&&offset>=plan.installments)) break;
       if (date >= today && !paid.has(plan.id + '@' + date)) total += plan.cents;
     }
   }
@@ -278,7 +291,7 @@ export function spendingCalendar(rows, plans, expenses, month) {
     if (plan.deleted) continue;
     const offset = monthIndex(month) - monthIndex(plan.firstDue);
     const step = plan.interval === 'yearly' ? 12 : 1;
-    if (offset < 0 || offset % step) continue;
+    if (offset < 0 || offset % step || (plan.installments&&offset>=plan.installments)) continue;
     const due = shiftDate(plan.firstDue, offset, Number(plan.firstDue.slice(-2)));
     if (due && !paid.has(plan.id+'@'+due)) events.push({date:due,title:plan.title,cents:plan.cents,kind:'due'});
   }

@@ -169,6 +169,9 @@ export function setupTrend(getLivePrice) {
     const last = selected === undefined || selected === points.length - 1;
     const [opening, ...visible] = trendPoints(movements, first - 1, today, rates, getLivePrice, currency);
     points = visible;
+    const record=points.filter(p=>p.value!==null).reduce((a,b)=>!a||b.value>a.value?b:a,null);
+    const recordNote=select('trend-record');recordNote.hidden=!record||masked;
+    recordNote.textContent=recordNote.hidden?'':'Seçilen dönemde en yüksek bilinen değer · '+longDate.format(new Date(dateAt(record.day)))+' · '+formatters.get(currency).plain.format(record.value);
     const summary = summarizeTrend(opening, points);
     const summaryStatus = summary.partial ? 'Net etki kısmi. Bazı hareketlerin fiyatı eksik.'
       : Object.values(summary).includes(null) ? 'Bazı tutarlar için fiyat bilgisi eksik.' : '';
@@ -189,6 +192,7 @@ export function setupTrend(getLivePrice) {
     selected = undefined;
     points = [];
     details.hidden = true;
+    select('trend-record').hidden=true;
     canvas.width = 0;
     ['trend-date', 'trend-value', 'trend-net'].forEach(id => { select(id).textContent = ''; });
     slider.removeAttribute('aria-valuetext');
