@@ -100,15 +100,6 @@ let undoDeletion;
 let hiddenAmounts = false;
 let totalCurrency = 'TRY';
 const paintAllocation = setupAllocation();
-const layoutChoice = select('layout-choice');
-try { if (localStorage.getItem('dirav-layout') === 'classic') layoutChoice.value = 'classic'; } catch {}
-function applyLayout() {
-  document.documentElement.dataset.layout = layoutChoice.value;
-  try { localStorage.setItem('dirav-layout', layoutChoice.value); } catch {}
-  select('spending-filter-panel').open = layoutChoice.value === 'classic';
-}
-applyLayout();
-layoutChoice.addEventListener('change', applyLayout);
 select('quick-savings').addEventListener('click', () => select('quick-savings-dialog').showModal());
 select('asset-detail-history').addEventListener('click', () => {
   const code = assetDetailCode;

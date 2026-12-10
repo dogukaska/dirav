@@ -28,7 +28,7 @@ export function setupAccount({ onScope, onLocal }) {
   let search = '';
   let searchTime = 0;
 
-  const items = () => [...menu.querySelectorAll('.user-action, #main-currency, #layout-choice, [data-theme-choice][aria-pressed="true"]')]
+  const items = () => [...menu.querySelectorAll('.user-action, #main-currency, [data-theme-choice][aria-pressed="true"]')]
     .filter(item => !item.closest('[hidden]') && !item.disabled);
 
   function closeMenu(returnFocus) {

@@ -413,6 +413,26 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     renderBudgets(summary);
     const yearly = spendingYear(rows,today);
     select('spending-year-summary').textContent = yearly.year + ' · ' + format(yearly.total) + ' / ' + yearly.previousYear + ' aynı dönem · ' + format(yearly.previousTotal);
+    const chart = select('spending-year-chart');
+    const visibleMonths = yearly.months.filter(m=>m.month<=today.slice(5,7));
+    const max = Math.max(1,...visibleMonths.map(m=>Math.abs(m.current)));
+    chart.hidden = masked() || !visibleMonths.some(m=>m.current);
+    select('spending-year-chart-note').hidden = chart.hidden || !visibleMonths.some(m=>m.current<0);
+    chart.replaceChildren(...(chart.hidden ? [] : visibleMonths.map(m=>{
+      const item=element('button','','year-chart-month');
+      item.type='button';
+      const label=monthFormat.format(new Date(yearly.year+'-'+m.month+'-01T00:00:00Z'));
+      item.setAttribute('aria-label',label+' · '+format(m.current));
+      item.title=label+' · '+format(m.current);
+      const track=element('span','','year-chart-track');
+      const bar=element('span','','year-chart-bar');
+      bar.style.setProperty('--bar-size',(Math.abs(m.current)/max*100)+'%');
+      if(m.current<0) bar.dataset.refund='true';
+      track.append(bar);
+      item.append(track,element('small',m.month));
+      item.addEventListener('click',()=>{month.value=yearly.year+'-'+m.month;if(!month.value)month.value='all';categoryFilter.value=search.value='';entryLimit=50;show('entries');});
+      return item;
+    })));
     select('spending-year-rows').replaceChildren(...yearly.months.filter(m=>m.month<=today.slice(5,7)).map(m=>{
       const item=element('li','','spending-row');
       const title=monthFormat.format(new Date(yearly.year+'-'+m.month+'-01T00:00:00Z'));
@@ -518,7 +538,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     const items = [];
     for (const row of shown.slice(0, entryLimit)) {
       if (row.date !== lastDate) {
-        items.push(element('li', dateText(row.date), 'history-day-heading compact-only'));
+        items.push(element('li', dateText(row.date), 'history-day-heading'));
         lastDate = row.date;
       }
       const item = element('li', '', 'spending-row');

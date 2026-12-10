@@ -39,11 +39,11 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
   }
 
   function createPart({ code, label: name }) {
-    const part = document.createElementNS(svgNS, 'circle');
-    for (const [attribute, value] of Object.entries({ cx: 50, cy: 50, r: 41, pathLength: 100 })) part.setAttribute(attribute, value);
-    part.setAttribute('class', 'allocation-arc');
+    const part = document.createElementNS(svgNS, 'rect');
+    for (const [attribute, value] of Object.entries({ x: 0, y: 0, height: 4 })) part.setAttribute(attribute, value);
+    part.setAttribute('class', 'allocation-segment');
     const tint = palette[code] ?? other[[...code].reduce((sum, char) => sum + char.charCodeAt(0), 0) % other.length];
-    part.setAttribute('stroke', tint);
+    part.setAttribute('fill', tint);
     const item = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
@@ -110,9 +110,8 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
       const { part, button, shareLabel } = elements.get(code);
       const portion = value / total;
       const turns = portion * 100;
-      const gap = entries.length === 1 ? 0 : Math.min(1.1, turns / 3);
-      part.setAttribute('stroke-dasharray', `${turns - gap} ${100 - turns + gap}`);
-      part.setAttribute('stroke-dashoffset', String(-at - gap / 2));
+      part.setAttribute('x', String(at));
+      part.setAttribute('width', String(turns));
       at += turns;
       shareLabel.textContent = shareText(portion);
       button.setAttribute('aria-label', `${name}, ${amount}, ${shareText(portion)}`);

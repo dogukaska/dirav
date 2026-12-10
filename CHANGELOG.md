@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## v1.7.1
+
+- Görünüm seçimi kaldırıldı; iki bağımsız ana ekran yeniden düzenlendi.
+- Birikim grafiği genel ekranda, dönem seçimleri kompakt düğmelerle.
+- Varlık ve kategori dağılımları yatay çubuklara dönüştürüldü; harcama takvimi ve istatistikler korunur.
+
+
 ## v1.7.0
 
 - Hesap bazlı önceki kayıt yedeği, doğrulanmış yedek indirme ve eşitleme çakışmasında iki kopyayı inceleme.
