@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## v1.8.1
+
+- İşlem araçları ve dönüşüm ekranı kaldırıldı; kayıtlar korundu.
+- Toplam birikim kartında varlık bazında açılır kâr/zarar özeti eklendi.
+
 ## v1.8.0
 
 - Önceki ana ekranlar korunarak mevcut panellere isteğe bağlı işlem ve analiz araçları eklendi.

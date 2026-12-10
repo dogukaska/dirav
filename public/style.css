@@ -772,3 +772,18 @@ dialog::backdrop { background: #13251c68; }
 #privacy-dialog::backdrop { background: var(--canvas); }
 #conflict-records pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .72rem; max-height: 220px; overflow: auto; }
 #journal-rows pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .72rem; max-height: 220px; overflow: auto; }
+
+/* Compact, optional breakdown within the total savings card. */
+.holding-profit-details { color: #d0e2d7; font-size: .78rem; margin-top: 7px; }
+.holding-profit-details summary { display: flex; align-items: center; gap: 5px; cursor: pointer; list-style: none; width: fit-content; }
+.holding-profit-details summary::-webkit-details-marker { display: none; }
+.holding-profit-details summary .icon { width: 14px; height: 14px; transform: rotate(90deg); }
+.holding-profit-details[open] summary .icon { transform: rotate(-90deg); }
+#holding-profit-rows { list-style: none; margin: 6px 0 0; padding: 0; }
+.holding-profit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px; border-top: 1px solid #ffffff20; padding: 6px 0; align-items: center; }
+.holding-profit-label, .holding-profit-result { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.holding-profit-result { text-align: right; font-variant-numeric: tabular-nums; }
+.holding-profit-row small { font-size: .7rem; color: #d0e2d7; }
+.holding-profit-result strong { color: #f3f7ed; font-size: .78rem; }
+.holding-profit-result [data-tone="gain"] { color: #caeaa8; }
+.holding-profit-result [data-tone="loss"] { color: #ffbfb1; }

@@ -17,7 +17,7 @@ import { assertPurposeTransaction, purposeBalances, purposeCategories, purposeTi
 import { setupPurposeUI, showPortfolioPage } from './purpose-ui.js';
 import { activeExpenses, assertExpenseLinks, saveSpendingRow, spendingCategories } from './spending-model.js';
 import { setupSpendingUI, spendingCents } from './spending-ui.js';
-import { convertAssets, insertDatedMovement, purchaseBackfill, recurringSavings, financialCsv, realReturn, encryptBackup, decryptBackup } from './insights.js';
+import { insertDatedMovement, financialCsv, encryptBackup, decryptBackup } from './insights.js';
 
 const select = id => document.getElementById(id);
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
@@ -424,6 +424,35 @@ function renderAmounts(animateTotal = false) {
   setText('profit-note', hiddenAmounts || !partial ? ''
     : accountedCost ? 'Kısmi hesap' : missing ? 'Kur veya alış fiyatı eksik' : 'Alış fiyatı eksik');
 
+  const profitDetails = select('holding-profit-details');
+  const profitRows = [...balances].filter(([, units]) => units > 0).map(([code, units]) => {
+    const position = costs.get(code);
+    const price = code === 'TRY' ? lira : market.prices.get(code);
+    const gain = holdingGain(code, price, position);
+    const row = element('li', 'holding-profit-row');
+    const label = element('div', 'holding-profit-label');
+    label.append(element('span', '', assets.get(code).name),
+      element('small', '', hiddenAmounts ? '••••' : quantity(code, units)));
+    const result = element('div', 'holding-profit-result');
+    const value = element('strong', '', hiddenAmounts ? '••••' : gain === undefined ? '—' : formatProfit(gain, position.cost));
+    value.dataset.tone = hiddenAmounts || gain === undefined ? 'neutral' : profitTone(gain);
+    result.append(value);
+    if (!hiddenAmounts) {
+      const notes = [];
+      if (gain === undefined) notes.push(!price ? 'Kur eksik' : 'Alış fiyatı eksik');
+      else {
+        if (units - position.known > 0.001) notes.push('Kısmi hesap');
+        if (!price.fresh) notes.push('Son fiyat');
+      }
+      if (notes.length) result.append(element('small', '', notes.join(' · ')));
+    }
+    row.append(label, result);
+    return row;
+  });
+  profitDetails.hidden = !profitRows.length;
+  if (profitDetails.hidden) profitDetails.open = false;
+  select('holding-profit-rows').replaceChildren(...profitRows);
+
   let realized = 0;
   let sales = 0;
   let unknown = 0;
@@ -656,7 +685,6 @@ function updateLedger(data, animateTotal = false) {
   renderHistory();
   renderMarket();
   trend.update(state.transactions, hiddenAmounts);
-  window.dispatchEvent(new Event('dirav-tools-update'));
   spendingUI.render();
   if (transactionDialog.open) syncAvailable();
 }
@@ -681,9 +709,6 @@ function switchScope(key) {
   hideToast();
   scope = key;
   undoStack.length=0;
-  if(select('conversion-dialog').open)select('conversion-dialog').close();
-  select('backfill-rows').replaceChildren();select('backfill-apply').hidden=true;
-  select('inflation-rate').value=select('allocation-target-percent').value=select('price-alert-price').value='';
   ledgerLoad++;
   closeSavingsDialogs();
   if (settingsDialog.open) settingsDialog.close();
@@ -940,7 +965,6 @@ function renderVisibility() {
   renderAmounts();
   renderHistory();
   trend.update(state.transactions, hiddenAmounts);
-  window.dispatchEvent(new Event('dirav-tools-update'));
   spendingUI.render();
 }
 
@@ -1488,8 +1512,6 @@ const refresh = watchMarket(snapshot => {
   renderMarket();
   renderAmounts();
   trend.updateMarket();
-  checkPriceAlarm();
-  window.dispatchEvent(new Event('dirav-tools-update'));
   if (transactionDialog.open && mode === 'add' && !editingPurchase
       && (!purchaseQuote || ['history', 'cryptoHistory'].includes(purchaseQuote.source))) {
     const live = livePurchaseQuote(transactionAsset.value, purchaseDate.value);
@@ -1554,124 +1576,6 @@ select('export-spending').addEventListener('click',async()=>{
  }catch(e){backupStatus(e.message);}
 });
 settingsDialog.addEventListener('close',()=>{select('journal-rows').replaceChildren();select('daily-backup-rows').replaceChildren();select('backup-password').value='';});
-
-let backfill=[];
-let backfillScope;
-const backfillTried=new Set();
-select('backfill-prices').addEventListener('click',async event=>{
- const key=scope,button=event.currentTarget;
- if(backfillScope!==key)backfillTried.clear();
- const missing=state.transactions.filter(r=>r.mode==='add'&&r.code!=='TRY'&&!r.purchase?.price);
- let candidates=missing.filter(r=>!backfillTried.has(r.id)).slice(0,30);
- if(!candidates.length&&missing.length){backfillTried.clear();candidates=missing.slice(0,30);}
- backfill=[];backfillScope=key;button.disabled=true;select('backfill-apply').hidden=true;select('backfill-rows').replaceChildren();
- try{
-  for(const [i,row] of candidates.entries()){
-   if(key!==scope)return;
-   setText('backfill-note','Referans fiyat aranıyor · '+(i+1)+'/'+candidates.length);
-   const date=row.purchase?.date??dayInIstanbul(row.at);
-   let quote;try{quote=await historicalQuote(row.code,date,AbortSignal.timeout(5000));}catch{}
-   if(key!==scope)return;
-   backfillTried.add(row.id);
-   if(quote?.price)backfill.push({id:row.id,date,previous:JSON.stringify(row.purchase??null),quote,code:row.code});
-  }
-  select('backfill-rows').replaceChildren(...backfill.map(p=>{
-   const li=element('li','spending-row'),label=element('label'),check=element('input');
-   check.type='checkbox';check.value=p.id;check.checked=true;label.append(check,' '+assets.get(p.code).name+' · '+p.date+' · '+(hiddenAmounts?'••••':priceFormat.format(p.quote.price))+' (referans)');li.append(label);return li;
-  }));
-  setText('backfill-note',candidates.length?backfill.length+' / '+candidates.length+' referans bulundu. Gerçek alış fiyatı olduğu varsayılmaz. '+Math.max(0,missing.length-backfillTried.size)+' kayıt henüz taranmadı.':'Eksik alış fiyatı yok.');
-  select('backfill-apply').hidden=!backfill.length;
- }finally{button.disabled=false;}
-});
-select('backfill-apply').addEventListener('click',async()=>{
- if(backfillScope!==scope)return;
- const selected=new Set([...select('backfill-rows').querySelectorAll('input:checked')].map(x=>x.value));
- if(!selected.size)return;
- try{await changeLedger(current=>purchaseBackfill(current,backfill.filter(p=>selected.has(p.id))),scope);backfill=[];select('backfill-rows').replaceChildren();select('backfill-apply').hidden=true;setText('backfill-note','Referans fiyatlar kaydedildi.');}
- catch(e){setText('backfill-note',e.message);}
-});
-const conversion=select('conversion-dialog');
-let conversionScope;
-select('convert-open').addEventListener('click',()=>{
- conversionScope=scope;
- const form=select('conversion-form');form.reset();
- select('conversion-from').replaceChildren(...[...purposeFunds.free].filter(([,v])=>v>0).map(([code])=>new Option(assets.get(code).name,code)));
- select('conversion-to').replaceChildren(...[...assets.values()].map(a=>new Option(a.name,a.code)));
- warn('conversion-error','');conversion.showModal();
-});
-select('conversion-form').addEventListener('submit',async event=>{
- event.preventDefault();if(conversionScope!==scope)return;
- const from=select('conversion-from').value,to=select('conversion-to').value;
- const read=id=>parseUnits(select(id).value,{groupThousands:true});
- const fromUnits=parseUnits(select('conversion-from-units').value,{code:from}),toUnits=parseUnits(select('conversion-to-units').value,{code:to});
- const salePrice=from==='TRY'?1:(read('conversion-sale-price')??0)/scale,purchasePrice=to==='TRY'?1:(read('conversion-purchase-price')??0)/scale;
- const feeText=select('conversion-fee').value.trim(),parsedFee=feeText?read('conversion-fee'):0;
- if(parsedFee===null){warn('conversion-error','Geçerli masraf gir.');return;}
- const button=event.submitter;button.disabled=true;
- try{await changeLedger(current=>convertAssets(current,{from,to,fromUnits,toUnits,salePrice,purchasePrice,fee:parsedFee/scale}),conversionScope);conversion.close();say('Dönüşüm iki hareket olarak kaydedildi.');}
- catch(e){warn('conversion-error',e.message);}finally{button.disabled=false;}
-});
-select('saving-template-use').addEventListener('click',()=>{
- const row=state.transactions.find(r=>r.id===select('saving-template').value&&r.mode==='add');
- if(!row)return;
- openTransaction('add',row.code);amount.value=editableNumber.format(row.units/scaleFor(row.code));transactionForm.elements.note.value=row.note;syncSubmit();
-});
-function scopedPreference(name, value) {
- const key='dirav:'+scope+':'+name;
- try{if(value===undefined)return JSON.parse(localStorage.getItem(key)||'null');if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value));}catch{}
-}
-const prefAsset=select('allocation-target-asset'), alertAsset=select('price-alert-asset');
-for(const field of [prefAsset,alertAsset])field.replaceChildren(...[...assets.values()].map(a=>new Option(a.name,a.code)));
-function renderSavingTools() {
- const template=select('saving-template'),previous=template.value;
- template.replaceChildren(new Option('Seç',''),...recurringSavings(state).map(r=>new Option(assets.get(r.code).name+' · '+(hiddenAmounts?'••••':quantity(r.code,r.units)),r.id)));
- if([...template.options].some(o=>o.value===previous))template.value=previous;
- const rows=state.transactions.filter(r=>!r.note.startsWith('Varlık dönüşümü'));
- const today=dayInIstanbul(), start=Date.parse(today.slice(0,7)+'-01T00:00:00Z');
- const priced=rows.filter(r=>r.code==='TRY'||(r.mode==='add'?r.purchase?.price:r.sale?.price));
- let net=0;
- for(const r of priced){const value=r.units/scaleFor(r.code)*(r.code==='TRY'?1:r.mode==='add'?r.purchase.price:r.sale.price);net+=r.mode==='add'?value+(r.purchase?.fee??0):-(value-(r.sale?.fee??0));}
- const months=rows.length?Math.max(1,(new Date(start).getUTCFullYear()-new Date(rows[0].at).getUTCFullYear())*12+new Date(start).getUTCMonth()-new Date(rows[0].at).getUTCMonth()+1):0;
- const known=rows.length===priced.length;
- const entries=[['Aylık ortalama net birikim',months&&known?money.format(net/months):'—'],['Yıllık ortalama (aylık × 12)',months&&known?money.format(net/months*12):'—']];
- const marketRows=[...market.prices.values()].filter(r=>Number.isFinite(r.buy)&&Number.isFinite(r.sell));
- entries.push(['Makas',marketRows.length?'Varlık bazında: '+[...market.prices].filter(([code,r])=>r.buy>0&&r.sell>=r.buy).slice(0,4).map(([code,r])=>code+' '+percent.format((r.sell-r.buy)/r.buy)).join(' · '):'—']);
- if(state.goal?.units&&state.goal.currency==='TRY'&&known&&months&&net>0){const value=portfolioValue('TRY');if(!value.missing)entries.push(['Genel hedefe tahmini süre',Math.max(0,Math.ceil((state.goal.units/scale-value.total)/(net/months)))+' ay (sabit hız varsayımı)']);}
- select('savings-insights').replaceChildren(...entries.map(([label,value])=>{const div=element('div'),dt=element('dt','',label),dd=element('dd','',hiddenAmounts?'••••':value);div.append(dt,dd);return div;}));
- const inflation=Number(select('inflation-rate').value)/100;
- let c=0,g=0,complete=true;
- for(const [code,units] of balances){if(!units)continue;const cost=costs.get(code);const gain=holdingGain(code,code==='TRY'?lira:market.prices.get(code),cost);if(gain===undefined||cost?.known!==units){complete=false;continue;}c+=cost.cost;g+=gain;}
- const real=complete&&c&&select('inflation-rate').value!==''?realReturn(g/c,inflation):null;
- setText('real-return',hiddenAmounts?'••••':real===null?'Aynı maliyet döneminin enflasyonunu gir; veri eksikse sonuç gösterilmez.':'Girilen enflasyonla yaklaşık reel elde tutma getirisi: '+signedPercent.format(real));
- const p=portfolioValue('TRY'), target=Number(select('allocation-target-percent').value);
- const value=p.positions.find(r=>r.code===prefAsset.value)?.value??0;
- setText('allocation-target-gap',hiddenAmounts||p.missing||!p.total||select('allocation-target-percent').value===''||target<0||target>100?'': 'Hedefe fark: '+signedPercent.format(value/p.total-target/100));
- const alarm=scopedPreference('price-alarm');
- const quote=alarm&&market.prices.get(alarm.code);
- setText('price-alert-note',!alarm?'Alarm yok.':hiddenAmounts?'Alarm kayıtlı.':!quote?.fresh?'Alarm kayıtlı · güncel fiyat bekleniyor.':(alarm.direction==='above'?quote.buy>=alarm.price:quote.buy<=alarm.price)?assets.get(alarm.code).name+' · fiyat alarmı koşulu gerçekleşti.':assets.get(alarm.code).name+' · alarm bekliyor.');
-}
-select('inflation-rate').addEventListener('input',renderSavingTools);
-prefAsset.addEventListener('change',()=>{select('allocation-target-percent').value=scopedPreference('target:'+prefAsset.value)??'';renderSavingTools();});
-select('allocation-target-percent').addEventListener('change',()=>{const field=select('allocation-target-percent'),value=Number(field.value);if(field.value===''||value>=0&&value<=100)scopedPreference('target:'+prefAsset.value,field.value===''?null:value);renderSavingTools();});
-function checkPriceAlarm() {
- const alarm=scopedPreference('price-alarm');
- if(!alarm)return;
- const quote=market.prices.get(alarm.code);
- if(!quote?.fresh)return;
- const met=alarm.direction==='above'?quote.buy>=alarm.price:quote.buy<=alarm.price;
- if(met&&!alarm.triggered){scopedPreference('price-alarm',{...alarm,triggered:true});say(assets.get(alarm.code).name+' fiyat alarmı koşulu gerçekleşti.');}
- else if(!met&&alarm.triggered)scopedPreference('price-alarm',{...alarm,triggered:false});
-}
-select('price-alert-save').addEventListener('click',()=>{
- const units=parseUnits(select('price-alert-price').value,{groupThousands:true});
- if(!units){setText('price-alert-note','Geçerli bir fiyat gir.');return;}
- scopedPreference('price-alarm',{code:alertAsset.value,price:units/scale,direction:select('price-alert-direction').value});renderSavingTools();
-});
-select('price-alert-clear').addEventListener('click',()=>{scopedPreference('price-alarm',null);renderSavingTools();});
-const savingsTools=select('savings-insights').closest('details');
-savingsTools.addEventListener('toggle',()=>{if(savingsTools.open){select('allocation-target-percent').value=scopedPreference('target:'+prefAsset.value)??'';renderSavingTools();}});
-select('saving-template').closest('details').addEventListener('toggle',()=>{renderSavingTools();});
-window.addEventListener('dirav-tools-update',()=>{if(savingsTools.open)renderSavingTools();});
 
 select('journal-show').addEventListener('click',async()=>{
  const key=scope;

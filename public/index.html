@@ -147,6 +147,10 @@
           <strong id="profit-total">—</strong>
           <small id="profit-note"></small>
         </div>
+        <details id="holding-profit-details" class="holding-profit-details" hidden>
+          <summary><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Varlık bazında kâr / zarar</summary>
+          <ul id="holding-profit-rows" aria-label="Eldeki varlıkların kâr ve zararı"></ul>
+        </details>
         <div class="profit-summary realized-summary" id="realized-summary" hidden>
           <span>Satıştan gerçekleşen kâr / zarar</span>
           <strong id="realized-total">—</strong>
@@ -290,24 +294,6 @@
           <button type="button" class="quiet" id="history-toggle" aria-expanded="false" aria-controls="history-rows" hidden>Tümünü gör <svg class="icon"><use href="#i-chevron"/></svg></button>
         </div>
         <div id="history-body" hidden>
-          <details class="history-search"><summary>İşlem araçları</summary>
-            <div class="movement-actions"><button id="backfill-prices" class="quiet" type="button">Eksik alış fiyatlarını ara</button><button id="convert-open" class="quiet" type="button">Varlık dönüştür</button></div>
-            <label class="field">Önceki birikimden şablon<select id="saving-template"><option value="">Seç</option></select></label>
-            <button id="saving-template-use" class="quiet" type="button">Şablonla ekle</button>
-            <p id="backfill-note" class="insight-note" role="status"></p><ul id="backfill-rows" class="rows"></ul><button id="backfill-apply" class="button secondary" type="button" hidden>Seçili fiyatları kaydet</button>
-            <details class="history-search"><summary>Birikim analizi</summary><dl class="period-values" id="savings-insights"></dl>
-              <label class="field">Dönem enflasyonu (%)<input id="inflation-rate" type="number" step="0.01" min="-99.99"></label>
-              <p id="real-return" class="insight-note"></p>
-              <label class="field">Hedef varlık oranı<select id="allocation-target-asset"></select></label>
-              <label class="field">Hedef pay (%)<input id="allocation-target-percent" type="number" min="0" max="100" step="0.1"></label>
-              <p id="allocation-target-gap" class="insight-note"></p>
-              <label class="field">Fiyat alarmı varlığı<select id="price-alert-asset"></select></label>
-              <label class="field">TL eşik fiyatı<input id="price-alert-price" inputmode="decimal"></label>
-              <label class="field">Koşul<select id="price-alert-direction"><option value="above">Üzerinde</option><option value="below">Altında</option></select></label>
-              <button id="price-alert-save" class="quiet" type="button">Alarmı kaydet</button><button id="price-alert-clear" class="quiet" type="button">Alarmı kaldır</button>
-              <p class="insight-note" id="price-alert-note"></p>
-            </details>
-          </details>
           <details class="history-search" id="history-search" hidden>
             <summary>Geçmişte ara ve filtrele</summary>
             <div class="field">
@@ -431,20 +417,9 @@
         <ul class="rows" id="subscriptions-list"></ul><details class="history-search"><summary>İptal edilen abonelikler</summary><ul id="cancelled-subscriptions" class="rows"></ul></details>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.0</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.1</strong></nav></footer>
   </main>
 
-  <dialog id="conversion-dialog" aria-labelledby="conversion-title">
-    <div class="dialog-heading"><h2 id="conversion-title">Varlık dönüşümü</h2><button type="button" class="icon-button" data-close aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
-    <form id="conversion-form">
-      <label class="field">Çıkarılan varlık<select id="conversion-from" required></select></label><label class="field">Çıkarılan miktar<input id="conversion-from-units" inputmode="decimal" required></label>
-      <label class="field">Birim satış fiyatı (TL)<input id="conversion-sale-price" inputmode="decimal" required></label>
-      <label class="field">Eklenen varlık<select id="conversion-to" required></select></label><label class="field">Eklenen miktar<input id="conversion-to-units" inputmode="decimal" required></label>
-      <label class="field">Birim alış fiyatı (TL)<input id="conversion-purchase-price" inputmode="decimal" required></label>
-      <label class="field">Satış masrafı (TL, isteğe bağlı)<input id="conversion-fee" inputmode="decimal"></label>
-      <p id="conversion-error" class="error" role="alert" hidden></p><button type="submit" class="button primary full">Dönüşümü kaydet</button>
-    </form>
-  </dialog>
   <dialog id="transaction" aria-labelledby="transaction-title">
     <div class="dialog-heading"><h2 id="transaction-title" tabindex="-1" autofocus>Birikim ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="transaction-form">

@@ -87,7 +87,7 @@ GitHub Pages’in kaynak dalı `main`, yayın klasörü `/ (root)` olmalı. Yay�
 
 ## İşlevsel araçlar (v1.8.0)
 
-İki ana ekranın yerleşimi değişmedi. Birikimler → Hareketler → İşlem araçları bölümünde referans fiyat taraması (30 kayıtlık gruplar; seçerek kaydet), dönüşümler, geçmiş birikim şablonları ve analizler bulunur. Geçmiş tarihli yeni hareketler serbest birikime kaydedilir. Tutar, fiyat ve masrafları doğrula; dönüşüm iki bakiyeyi aynı kayıt işleminde değiştirir. Enflasyon oranı kullanıcı tarafından girilir ve aynı maliyet dönemine ait olmalıdır; sonuç yaklaşık alım gücü karşılaştırmasıdır. Fiyat alarmı sadece uygulama açıkken çalışır; arka plan bildirimi değildir.
+İki ana ekranın yerleşimi değişmedi. v1.8.1 ile Birikimler → Hareketler → İşlem araçları kaldırıldı. Toplam birikim kartındaki açılır varlık özeti miktarı, eldeki kâr/zararı ve hesap eksikliği uyarılarını gösterir. Geçmiş tarihli yeni hareketler serbest birikime kaydedilir.
 
 Harcamalar → Harcama araçları mükerrer adaylarını gösterir ve filtrelenen kayıtların kategorisini onayla değiştirir. Harcama analizindeki tahminler kaydedilmiş işlemlere dayanır; kayıt olmayan günlerin gerçekten harcamasız olduğunu varsaymaz. Ödeme yöntemi isteğe bağlıdır; taksitli plan aylık abonelik formundan oluşturulur, yalnızca ödeme kaydedildiğinde harcama oluşur. Yeni bağımsız harcama iki kategoriye bölünebilir. Abonelik fiyat değişiklikleri ve kayıtlı ödeme geçmişi izlenir.
 
