@@ -28,7 +28,7 @@ export function setupAccount({ onScope, onLocal }) {
   let search = '';
   let searchTime = 0;
 
-  const items = () => [...menu.querySelectorAll('.user-action, #main-currency, [data-theme-choice][aria-pressed="true"]')]
+  const items = () => [...menu.querySelectorAll('.user-action, #main-currency, #layout-choice, [data-theme-choice][aria-pressed="true"]')]
     .filter(item => !item.closest('[hidden]') && !item.disabled);
 
   function closeMenu(returnFocus) {
@@ -233,8 +233,6 @@ export function setupAccount({ onScope, onLocal }) {
     }
     const id = user.id;
     const controller = syncing = new AbortController();
-    conflict = undefined;
-    find('account-conflict').hidden = true;
     const timeout = setTimeout(() => controller.abort(), 20_000);
     queued = false;
     status('Kayıtlar eşitleniyor…');
@@ -245,6 +243,9 @@ export function setupAccount({ onScope, onLocal }) {
         find('account-conflict').hidden = false;
       } });
       if (syncing === controller && !queued) {
+        conflict = undefined;
+        find('account-conflict').hidden = true;
+        if (find('sync-conflict-dialog').open) find('sync-conflict-dialog').close();
         status('Son eşitleme: ' + new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Istanbul' }).format(new Date()));
       }
     } catch (error) {
@@ -427,6 +428,7 @@ export function setupAccount({ onScope, onLocal }) {
   });
   find('reload-page').addEventListener('click', () => window.location.reload());
   window.addEventListener('online', () => requestSync());
+  window.addEventListener('offline', () => { if (user) status('Çevrimdışı. Kayıtlar bu cihazda saklanıyor.'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSync(); });
   window.addEventListener('storage', () => {
     if (!starting && storedSession()) start().catch(() => {});

@@ -277,6 +277,9 @@ function renderAssetDetail() {
   setText('asset-detail-cost', hiddenAmounts ? '••••' : cost?.known
     ? priceFormat.format(cost.cost / (cost.known / scaleFor(code))) + '/' + asset.unit : '—');
   setText('asset-detail-profit', hiddenAmounts ? '••••' : gain === undefined ? '—' : formatProfit(gain, cost.cost));
+  const results = state.transactions.filter(row=>row.code===code).map(row=>activity.get(row.id)?.realized).filter(value=>value!==undefined);
+  const known = results.filter(value=>value!==null);
+  setText('asset-detail-realized', hiddenAmounts ? '••••' : known.length ? signedMoney.format(known.reduce((a,b)=>a+b,0))+(known.length<results.length?' · Kısmi':'') : '—');
   const notes = [];
   if (units && !hiddenAmounts) {
     if (!price || valuation.missing) notes.push('Kur bilgisi eksik');
@@ -413,6 +416,13 @@ function renderAmounts(animateTotal = false) {
   renderGoal(state.goal?.units && state.goal.currency !== totalCurrency ? portfolioValue(state.goal.currency) : portfolio);
   renderAllocation(portfolio);
   purposeUI.render();
+  const goals = [state.goal, ...(state.purposeGoals??[])].filter(g=>g?.units && g.closedAt===undefined);
+  const today = dayInIstanbul();
+  const due = goals.filter(g=>g.date && g.date<=today).length;
+  const upcoming = goals.filter(g=>g.date && g.date>today && Date.parse(g.date)-Date.parse(today)<=30*86400000).length;
+  const reminder = select('goal-reminders');
+  reminder.hidden = hiddenAmounts || !(due || upcoming);
+  reminder.textContent = [due?due+' hedefin tarihi geldi':'',upcoming?upcoming+' hedefin tarihi yaklaşıyor':''].filter(Boolean).join(' · ');
 
   const profit = select('profit-total');
   setText('profit-total', hiddenAmounts ? '••••' : accountedCost ? formatProfit(accountedGain, accountedCost) : '—');
@@ -489,7 +499,7 @@ function renderHistory() {
   }).reverse() : (showHistory ? all.slice() : all.slice(-5)).reverse();
   select('history-reset').hidden = !filtering;
   select('history-no-matches').hidden = !all.length || !filtering || Boolean(rows.length);
-  setText('history-matches', filtering ? `${rows.length} hareket` : '');
+  setText('history-matches', filtering ? `${Math.min(rows.length,historyLimit)} / ${rows.length} hareket` : '');
   select('history-more').hidden = rows.length <= historyLimit;
   const groups = new Map();
   const today = dayInIstanbul();
@@ -614,14 +624,14 @@ function renderMarket() {
     badge.replaceChildren(element('i'), ' ' + labels[status]);
   }
   const line = select('market-source');
-  const message = activeSources.size ? timeFormat.format(mostRecent) + ' · ' + [...activeSources].map(source => sources[source].name).join(' / ')
+  const message = activeSources.size ? 'Son fiyat: ' + timeFormat.format(mostRecent) + ' · ' + [...activeSources].map(source => sources[source].name).join(' / ')
     : status === 'pending' ? 'Fiyatlar yükleniyor…' : 'Fiyatlar şu anda alınamıyor.';
   if (line.textContent !== message) {
     line.replaceChildren();
     if (mostRecent) {
       const time = element('time', '', timeFormat.format(mostRecent));
       time.dateTime = new Date(mostRecent).toISOString();
-      line.append(time, ' · ');
+      line.append('Son fiyat: ', time, ' · ');
       [...activeSources].forEach((source, index) => {
         if (index) line.append(' / ');
         const link = element('a', '', sources[source].name);
@@ -974,7 +984,7 @@ function renderGoalFields() {
   const custom = goalCategory.value === 'other';
   select('goal-name-field').hidden = goalName.disabled = !custom;
   goalName.required = custom;
-  select('goal-date-field').hidden = goalDate.disabled = !general;
+  select('goal-date-field').hidden = goalDate.disabled = false;
   select('remove-goal').hidden = !general || !state.goal?.units;
   goalAmount.removeAttribute('aria-invalid');
   updateGoalInput();
@@ -1026,7 +1036,7 @@ async function saveGoal(units, date) {
       }
       const name = category === 'other' ? customName
         : existing?.category === category ? existing.name : purposeCategories[category];
-      const goal = { id: purpose?.id ?? crypto.randomUUID(), name, category, currency, units, updatedAt: purposeTime(current) };
+      const goal = { id: purpose?.id ?? crypto.randomUUID(), name, category, currency, units, updatedAt: purposeTime(current), ...(date ? { date } : {}) };
       return { ...current, ...readPurposes([...goals.filter(row => row.id !== goal.id), goal], current.purposeMoves) };
     }, key);
     if (key === scope) {
@@ -1446,6 +1456,10 @@ channel?.addEventListener('message', event => {
   if ((event.data === 'updated' ? 'main' : event.data?.key) === scope) loadLedger();
 });
 window.addEventListener('pageshow', loadLedger);
+function showConnectivity() { select('offline-indicator').hidden = navigator.onLine; }
+window.addEventListener('online', showConnectivity);
+window.addEventListener('offline', showConnectivity);
+showConnectivity();
 
 select('today').textContent = dateFormat.format(Date.now());
 select('today').dateTime = dayInIstanbul();

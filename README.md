@@ -62,6 +62,12 @@ Kullanıcı menüsünden **Yedekler → CSV indir** seçeneğiyle hareketlerini 
 
 Güncel USD/TL kuru Harem Altın’ın canlı akışından alınır. Diğer döviz ve metal fiyatları için Harem Altın ve Truncgil Finans kullanılır. Kripto fiyatları Coinbase’den dakikada bir yenilenir ve Harem Altın’ın USD/TL kuru ile TL’ye çevrilir. Dirav fiyatların kaynağını ve zamanını gösterir. Bağlantı kesildiğinde son alınan fiyatlar işaretlenir. [Harem Altın](https://canlipiyasalar.haremaltin.com/) · [Truncgil Finans](https://finans.truncgil.com/) · [Coinbase](https://exchange.coinbase.com/)
 
+## Görünüm ve güvenli kayıtlar
+
+Kullanıcı menüsündeki **Görünüm → Klasik** seçeneği eski yoğunluğa döner; yeni işlevler kullanılabilir kalır. Kompakt görünümde Birikimler ve Harcamalar bağımsız ekranlardır. Birikim hareketleri ve harcama listesi 50 kayıtla başlar; daha fazlası istenebilir. Harcama takviminde planlanan ödeme gerçek harcamadan ayrı gösterilir. Hatırlatmalar uygulama içindedir; işletim sistemi push bildirimi değildir.
+
+Her başarılı veri değişikliğinden önceki doğrulanabilen kayıt, aynı cihazda ve hesap kapsamında otomatik yedek olarak saklanır. Kullanıcı menüsündeki Yedekler'den indirilebilir. Bu yedek bir önceki kopyadır; cihaz kaybına karşı düzenli JSON yedeği de indir. Eşitleme çatışması otomatik çözülmez; kullanıcı menüsünden iki kopya indirilebilir. Eski istemcilerin yeni hedef tarihini koruması için kullanılan tüm cihazları güncelle.
+
 ## Hesap ve eşitleme
 
 Kullanıcı menüsünde Dijital Çakı e-postan ve parolanla giriş yapabilir veya üye olabilirsin. Aynı hesapla başka bir cihazdan giriş yaptığında birikimlerin, hedeflerin ve hedefler için ayırdığın tutarlar eşitlenir. Kullanıcı menüsündeki **Yenile** sayfayı yeniden yükler, **Hesabı düzenle** profilini açar. **Yerel kayıtları hesaba kopyala** seçeneği bu tarayıcıdaki misafir kayıtlarını hesabına taşır.

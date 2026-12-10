@@ -162,7 +162,7 @@ export function setupPurposeUI({ state, funds, scope, changeLedger, say, edit, s
       view.amounts.textContent = closed ? '' : hide ? '••••' : (missing && !positions.length ? '—' : formatter.format(total)) + ' / ' + formatter.format(target);
       view.note.textContent = closed ? 'Tamamlandı' : hide ? '' : missing ? 'Kur eksik · ilerleme kısmi'
         : [total >= target ? 'Hedefe ulaşıldı' : 'Kalan ' + formatter.format(target - total), stale ? 'Son alınan fiyatlarla' : ''].filter(Boolean).join(' · ');
-      view.assetsNote.textContent = closed || hide ? '' : [...held].map(([code, units]) => quantity(code, units)).join(' · ');
+      view.assetsNote.textContent = closed || hide ? '' : [goal.date ? 'Hedef: '+goal.date.split('-').reverse().join('.') : '', ...[...held].map(([code, units]) => quantity(code, units))].filter(Boolean).join(' · ');
     }
   }
 

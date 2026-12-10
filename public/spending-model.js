@@ -249,3 +249,38 @@ export function spendingSummary(rows, today = dayInIstanbul()) {
     .filter(row => row.current || row.previous).map(row => ({ ...row, change: row.current - row.previous }))
     .sort((a, b) => b.current - a.current || b.previous - a.previous) };
 }
+
+// Calendar-year comparison uses the same elapsed dates; leap days clamp to February's end.
+export function spendingYear(rows, today = dayInIstanbul()) {
+  const year = today.slice(0, 4);
+  const previousEnd = shiftDate(today, -12, Number(today.slice(-2)));
+  const previousYear = previousEnd.slice(0, 4);
+  const months = Array.from({length: 12}, (_, i) => ({month: String(i+1).padStart(2,'0'), current: 0, previous: 0}));
+  for (const row of rows) {
+    const month = months[Number(row.date.slice(5,7))-1];
+    if (!month) continue;
+    if (row.date.startsWith(year) && row.date <= today) month.current += row.cents;
+    if (row.date.startsWith(previousYear) && row.date <= previousEnd) month.previous += row.cents;
+  }
+  return {year, previousYear, months, total: months.reduce((a,m)=>a+m.current,0),
+    previousTotal: months.reduce((a,m)=>a+m.previous,0)};
+}
+
+// Display-only calendar; actual refunds retain negative amounts and plans never count as expenses.
+export function spendingCalendar(rows, plans, expenses, month) {
+  const events = rows.filter(row => row.date.startsWith(month)).map(row => ({
+    date:row.date, title:row.title || spendingCategories[row.category], cents:row.cents, kind:row.isRefund?'refund':'expense'
+  }));
+  const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription')
+    .map(row => row.id.slice(0,36)+'@'+row.occurrence));
+  const monthIndex = date => Number(date.slice(0,4))*12 + Number(date.slice(5,7));
+  for (const plan of plans) {
+    if (plan.deleted) continue;
+    const offset = monthIndex(month) - monthIndex(plan.firstDue);
+    const step = plan.interval === 'yearly' ? 12 : 1;
+    if (offset < 0 || offset % step) continue;
+    const due = shiftDate(plan.firstDue, offset, Number(plan.firstDue.slice(-2)));
+    if (due && !paid.has(plan.id+'@'+due)) events.push({date:due,title:plan.title,cents:plan.cents,kind:'due'});
+  }
+  return events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind)||a.title.localeCompare(b.title,'tr'));
+}

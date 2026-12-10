@@ -781,3 +781,9 @@ dialog::backdrop { background: #13251c68; }
 @media (max-width: 340px) {
   :root[data-layout="compact"] .allocation-layout { grid-template-columns: 1fr; }
 }
+#spending-calendar-month, #trend-date-select { max-width: 100%; min-width: 0; padding: 5px 7px; font-size: .78rem; }
+#spending-calendar-month { width: 136px; }
+#spending-calendar-rows .spending-row > strong { white-space: nowrap; }
+.trend-date-picker { margin-top: 8px; max-width: 190px; }
+#goal-reminders, #spending-alerts { color: var(--badge-warn-ink); }
+#offline-indicator { padding: 6px 0; color: var(--badge-warn-ink); }

@@ -80,9 +80,12 @@ export function setupTrend(getLivePrice) {
   const select = id => document.getElementById(id);
   const toggle = select('trend-toggle');
   const body = select('trend-body');
+  const datePicker = select('trend-date-select');
   toggle.addEventListener('click', () => {
     body.hidden = !body.hidden;
     toggle.setAttribute('aria-expanded', String(!body.hidden));
+    if (!body.hidden && !rates) reload();
+    if (body.hidden) { request?.abort(); rates = undefined; }
   });
   const range = select('trend-range');
   const currencyControl = select('trend-currency');
@@ -143,6 +146,7 @@ export function setupTrend(getLivePrice) {
     const label = longDate.format(date);
     select('trend-date').textContent = label;
     select('trend-date').dateTime = dateAt(point.day);
+    datePicker.value = dateAt(point.day);
     select('trend-unit').textContent = units[currency];
     for (const field of Object.keys(seriesNames)) {
       const item = select('trend-' + field);
@@ -172,6 +176,7 @@ export function setupTrend(getLivePrice) {
     selected = last ? points.length - 1 : Math.min(selected, points.length - 1);
     details.hidden = false;
     range.disabled = false;
+    datePicker.min = dateAt(first); datePicker.max = dateAt(today);
     slider.max = points.length - 1;
     slider.value = selected;
     slider.disabled = points.length <= 1;
@@ -196,6 +201,7 @@ export function setupTrend(getLivePrice) {
       note.textContent = masked ? 'Tutarlar gizli.' : 'İlk işlemini eklediğinde grafik burada görünecek.';
       return;
     }
+    if (body.hidden) { note.textContent = 'Grafiği açarak geçmiş fiyatları yükle.'; return; }
     first = Math.max(earliest, today - Number(range.value) + 1);
     note.textContent = 'Geçmiş fiyatlar yükleniyor…';
     const controller = request = new AbortController();
@@ -222,6 +228,12 @@ export function setupTrend(getLivePrice) {
     try { localStorage.setItem('dirav-trend-currency', currency); } catch {}
     reload();
   });
+  datePicker.addEventListener('change', () => {
+    const index = dayNumber(datePicker.value) - first;
+    if (!Number.isFinite(index) || !points.length) return;
+    selected = Math.max(0, Math.min(points.length-1,index));
+    slider.value = selected; updateReadout();
+  });
   slider.addEventListener('input', () => { selected = Number(slider.value); updateReadout(); });
   canvas.addEventListener('pointerdown', event => {
     if (points.length < 2) return;
@@ -246,6 +258,7 @@ export function setupTrend(getLivePrice) {
       reload();
     },
     updateMarket() {
+      if (body.hidden) return;
       if (today !== dayNumber(dayInIstanbul())) reload();
       else if (Date.now() - lastDraw >= 1_000) render();
     },

@@ -4,7 +4,7 @@ import { setupSpendingCsv } from './spending-csv.js';
 import { generatedId } from './movements-csv.js';
 import { activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue,
   recordSubscriptionPayment, restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow,
-  spendingCategories, spendingSummary, upcomingSubscriptionTotal } from './spending-model.js';
+  spendingCategories, spendingSummary, spendingYear, spendingCalendar, upcomingSubscriptionTotal } from './spending-model.js';
 
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 const unitsFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 8 });
@@ -79,6 +79,11 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   let budgetAccount;
   const pendingPayments = new Set();
   let entryLimit = 50;
+  let calendarLimit = 20;
+  const calendarMonth = select('spending-calendar-month');
+  calendarMonth.value = dayInIstanbul().slice(0,7);
+  calendarMonth.addEventListener('change', () => { calendarLimit = 20; render(); });
+  select('spending-calendar-more').addEventListener('click', () => { calendarLimit += 20; render(); });
   const csv = setupSpendingCsv({ state, scope, changeLedger, say, masked });
 
   for (const field of [category, categoryFilter, budgetCategory, select('linked-spending-category')]) {
@@ -406,6 +411,29 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   function renderOverview(rows, plans, today) {
     const summary = spendingSummary(rows, today);
     renderBudgets(summary);
+    const yearly = spendingYear(rows,today);
+    select('spending-year-summary').textContent = yearly.year + ' · ' + format(yearly.total) + ' / ' + yearly.previousYear + ' aynı dönem · ' + format(yearly.previousTotal);
+    select('spending-year-rows').replaceChildren(...yearly.months.filter(m=>m.month<=today.slice(5,7)).map(m=>{
+      const item=element('li','','spending-row');
+      const title=monthFormat.format(new Date(yearly.year+'-'+m.month+'-01T00:00:00Z'));
+      item.append(element('strong', title), element('span',format(m.current)+' / '+format(m.previous),'insight-note'));
+      return item;
+    }));
+    const events = spendingCalendar(rows, plans.map(p=>p.row), state().expenses??[], /^\d{4}-(0[1-9]|1[0-2])$/.test(calendarMonth.value) ? calendarMonth.value : today.slice(0,7));
+    select('spending-calendar-note').textContent = events.length ? events.length+' kayıt · planlanan ödemeler toplama dahil değil.' : 'Bu ay kayıt veya planlanan ödeme yok.';
+    select('spending-calendar-rows').replaceChildren(...events.slice(0,calendarLimit).map(e=>{
+      const item=element('li','','spending-row');
+      const copy=element('div');
+      copy.append(element('strong',e.title),element('p',dateText(e.date)+' · '+({due:'Planlanan ödeme',refund:'İade',expense:'Harcama'}[e.kind]),'insight-note'));
+      item.append(copy,element('strong', format(e.cents)));
+      return item;
+    }));
+    select('spending-calendar-more').hidden = events.length<=calendarLimit;
+    const overdue=plans.filter(p=>p.due && p.due<=today).length;
+    const exceeded=(state().spendingBudgets??[]).filter(b=>b.cents && (summary.categories.find(c=>c.key===b.id)?.current??0)>b.cents).length;
+    const alert=select('spending-alerts');
+    alert.hidden=masked()||!(overdue||exceeded);
+    alert.textContent=[overdue?overdue+' abonelik ödemesi bekliyor':'',exceeded?exceeded+' kategori bütçesi aşıldı':''].filter(Boolean).join(' · ');
     select('spending-today').textContent = dateText(today);
     select('spending-today').dateTime = today;
     select('spending-total').textContent = format(summary.total);
@@ -483,7 +511,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       && terms.every(term => (row.title + ' ' + spendingCategories[row.category] + ' ' + row.date + ' ' + (row.source ?? '') + (row.isRefund ? ' iade' : ''))
         .toLocaleLowerCase('tr-TR').includes(term)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
-    select('spending-list-note').textContent = shown.length ? 'Net toplam ' + format(shown.reduce((sum, row) => sum + row.cents, 0))
+    select('spending-list-note').textContent = shown.length ? Math.min(shown.length,entryLimit)+' / '+shown.length+' kayıt · Net toplam ' + format(shown.reduce((sum, row) => sum + row.cents, 0))
       : 'Bu seçimde harcama yok.';
     select('spending-more').hidden = shown.length <= entryLimit;
     let lastDate;
@@ -579,5 +607,6 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (budgetDialog.open) budgetDialog.close();
     csv.close();
     entryLimit = 50;
+    calendarLimit = 20;
   } };
 }

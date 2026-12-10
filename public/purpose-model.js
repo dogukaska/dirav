@@ -1,4 +1,4 @@
-import { assets, maxUnits, scale } from './model.js';
+import { assets, maxUnits, scale, validDate } from './model.js';
 
 export const purposeCategories = {
   car: 'Araba', travel: 'Tatil', home: 'Ev', education: 'Eğitim', emergency: 'Acil durum', other: 'Diğer',
@@ -12,13 +12,13 @@ export function readPurposes(goals = [], moves = []) {
   if (!Array.isArray(goals) || !Array.isArray(moves)) throw invalid();
   const ids = new Set();
   const purposeGoals = goals.map(row => {
-    const { id, name, category, currency, units, updatedAt, closedAt } = row ?? {};
+    const { id, name, category, currency, units, updatedAt, closedAt, date } = row ?? {};
     if (!validId(id) || ids.has(id) || typeof name !== 'string' || !name.trim() || name.length > 70
         || !Object.hasOwn(purposeCategories, category) || !['TRY', 'USD'].includes(currency)
         || !Number.isSafeInteger(units) || units <= 0 || units > maxUnits || units % (scale / 100)
-        || !validTime(updatedAt) || (closedAt !== undefined && (!validTime(closedAt) || closedAt > updatedAt))) throw invalid();
+        || (date !== undefined && !validDate(date)) || !validTime(updatedAt) || (closedAt !== undefined && (!validTime(closedAt) || closedAt > updatedAt))) throw invalid();
     ids.add(id);
-    return { id, name, category, currency, units, updatedAt, ...(closedAt !== undefined ? { closedAt } : {}) };
+    return { id, name, category, currency, units, updatedAt, ...(date ? { date } : {}), ...(closedAt !== undefined ? { closedAt } : {}) };
   });
   const moveIds = new Set();
   const purposeMoves = moves.map(row => {

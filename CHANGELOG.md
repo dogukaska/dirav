@@ -1,5 +1,15 @@
 # Sürüm notları
 
+## v1.7.0
+
+- Hesap bazlı önceki kayıt yedeği, doğrulanmış yedek indirme ve eşitleme çakışmasında iki kopyayı inceleme.
+- Birikimler ve Harcamalar bağımsız; kompakt/klasik görünüm tercihi yalnızca bu cihazda.
+- Kompakt işlem menüsü, varlık bazında hareket ve gerçekleşen getiri, tarih seçilebilir geçmiş grafik.
+- Harcamalarda yıllık karşılaştırma, planlanan ödemeler ve gerçekleşen harcamalar için aylık takvim.
+- Hedef tarihleri ve uygulama içi bütçe/ödeme hatırlatmaları, çevrimdışı bilgi, kademeli liste yükleme.
+- Eski kayıtlar ve mevcut SQL şeması korunur. Klasik seçeneği görünüm yoğunluğunu değiştirir, yeni özellikleri kaldırmaz.
+
+
 ## v1.0.2
 
 - Eşzamanlı geri almalar aynı hareket kimliğini kullanır.

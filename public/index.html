@@ -119,6 +119,7 @@
   </nav>
 
   <main class="wrap">
+    <p id="offline-indicator" class="insight-note" role="status" hidden>Çevrimdışı · Kayıtlar bu cihazda saklanıyor.</p>
     <div class="page-heading" id="savings-heading">
       <h1>Birikimlerim</h1>
       <time id="today" class="today"></time>
@@ -226,6 +227,7 @@
           <p id="goal-note" class="insight-note"></p>
           <p id="goal-plan" class="insight-note"></p>
         </div>
+        <p id="goal-reminders" class="insight-note" role="status" hidden></p>
         <p id="purpose-shortages" class="insight-note" role="status" hidden></p>
         <p id="purpose-empty" class="insight-note">Henüz hedef yok.</p>
         <ul id="purpose-cards" class="rows"></ul>
@@ -246,7 +248,7 @@
               <option value="TRY">TL</option><option value="USD">USD</option>
             </select>
             <select id="trend-range" aria-label="Grafik aralığı" disabled>
-              <option value="30">30 gün</option><option value="90">90 gün</option><option value="365">1 yıl</option>
+              <option value="7">7 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option><option value="180">6 ay</option><option value="365">1 yıl</option>
             </select>
           </div>
           <div id="trend-details" hidden>
@@ -256,6 +258,7 @@
               <div><dt><button type="button" data-trend-series="net" aria-pressed="true">Net eklenen (tahmini)</button></dt><dd id="trend-net"></dd></div>
             </dl>
             <canvas id="trend-chart" role="img" aria-label="Piyasa değeri ve net eklenen tutarın TL cinsinden zaman grafiği"></canvas>
+            <label class="field trend-date-picker">Tarih seç<input type="date" id="trend-date-select"></label>
             <input id="trend-day" type="range" min="0" max="0" value="0" aria-label="Grafikte gösterilecek günü seç">
           </div>
           <p id="trend-note" class="insight-note" role="status">İlk işlemini eklediğinde grafik burada görünecek.</p>
@@ -354,12 +357,25 @@
         <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
         <ul class="rows" id="spending-categories"></ul>
       </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-year-title">
+        <div class="panel-heading"><h2 id="spending-year-title">Yıllık karşılaştırma</h2></div>
+        <p class="insight-note" id="spending-year-summary"></p>
+        <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
+      </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-calendar-title">
+        <div class="panel-heading"><h2 id="spending-calendar-title">Harcama takvimi</h2></div>
+        <details class="history-search"><summary>Kayıtları ve ödemeleri göster</summary><label class="field">Ay<input type="month" min="1900-01" max="9999-12" id="spending-calendar-month"></label>
+        <p id="spending-calendar-note" class="insight-note"></p>
+        <ul class="rows" id="spending-calendar-rows"></ul>
+        <button class="quiet" type="button" id="spending-calendar-more" hidden>Daha fazla göster</button></details>
+      </section>
       <section class="card panel spending-panel" aria-labelledby="spending-budgets-title">
         <div class="panel-heading"><h2 id="spending-budgets-title">Kategori bütçeleri</h2><button type="button" class="quiet" id="spending-budget-open">Bütçe belirle</button></div>
         <ul class="rows" id="spending-budgets" hidden></ul>
       </section>
       <section class="card panel spending-panel" aria-labelledby="spending-upcoming-title">
         <div class="panel-heading"><h2 id="spending-upcoming-title">Yaklaşan abonelikler</h2></div>
+        <p class="insight-note" id="spending-alerts" role="status" hidden></p>
         <p class="insight-note" id="spending-monthly"></p>
         <p class="insight-note" id="spending-upcoming-total" hidden></p>
         <ul class="rows" id="spending-upcoming"></ul>
@@ -395,7 +411,7 @@
         <ul class="rows" id="subscriptions-list"></ul>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.0.2</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.7.0</strong></nav></footer>
   </main>
 
   <dialog id="quick-savings-dialog" aria-labelledby="quick-savings-title">
@@ -468,6 +484,7 @@
       <div><dt>Güncel değer</dt><dd id="asset-detail-value"></dd></div>
       <div><dt>Ortalama alış fiyatı</dt><dd id="asset-detail-cost"></dd></div>
       <div><dt>Eldeki varlığın kârı / zararı</dt><dd id="asset-detail-profit"></dd></div>
+      <div><dt>Satışlardan gerçekleşen kâr / zarar</dt><dd id="asset-detail-realized"></dd></div>
     </dl>
     <p class="insight-note" id="asset-detail-note"></p>
     <button class="quiet" id="asset-detail-history" type="button">Bu varlığın hareketleri</button>
