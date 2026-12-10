@@ -102,6 +102,15 @@ export function saveSpendingRow(ledger, key, row) {
     key === 'subscriptions' ? next : ledger.subscriptions, key === 'spendingBudgets' ? next : ledger.spendingBudgets) };
 }
 
+export function assertExpenseLinks(ledger) {
+  const seen = new Set();
+  for (const row of ledger.transactions) {
+    if (!row.expenseId) continue;
+    if (seen.has(row.expenseId)) throw Error('Bir harcamaya birden fazla birikim hareketi bağlı. Kayıtlar değiştirilmedi.');
+    seen.add(row.expenseId);
+  }
+}
+
 export function activeExpenses(ledger) {
   const linked = new Map(ledger.transactions.filter(row => row.expenseId).map(row => [row.expenseId, row]));
   return (ledger.expenses ?? []).filter(row => !row.deleted

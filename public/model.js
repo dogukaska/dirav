@@ -1,5 +1,5 @@
 import { assertPurposeReservations, mergePurposes, readPurposes } from './purpose-model.js';
-import { assertExpenseRefunds, mergeSpending, readSpending } from './spending-model.js';
+import { assertExpenseLinks, assertExpenseRefunds, mergeSpending, readSpending } from './spending-model.js';
 
 export const scale = 1_000_000;
 export const maxUnits = 1_000_000_000 * scale;
@@ -166,6 +166,7 @@ export function changeMovement(current, original, units, sale) {
   }
   balancesFor(transactions, 'Bu değişiklik bir işlemin bakiyesini eksiye düşürüyor.');
   const updated = { ...current, transactions };
+  assertExpenseLinks(updated);
   assertExpenseRefunds(updated);
   if (current.purposeGoals?.length) assertPurposeReservations(current, updated);
   if (units === null) {
@@ -184,6 +185,7 @@ export function restoreMovement(current, original, nextId, restoredId) {
   transactions.splice(next < 0 ? transactions.length : next, 0, { ...original, id: restoredId });
   balancesFor(transactions, 'Bakiye değiştiği için işlem geri alınamadı.');
   const updated = { ...current, transactions };
+  assertExpenseLinks(updated);
   assertExpenseRefunds(updated);
   if (current.purposeGoals?.length) assertPurposeReservations(current, updated);
   // Keep the old tombstone so an offline device cannot resurrect a duplicate.
@@ -237,6 +239,7 @@ export function validateBackup(value) {
   balancesFor(transactions);
   const data = { version: 1, watched: [...new Set(value.watched)], transactions, ...purposes,
     ...readSpending(value.expenses, value.subscriptions, value.spendingBudgets) };
+  assertExpenseLinks(data);
   assertExpenseRefunds(data);
   if (deleted.length) data.deleted = [...new Set(deleted)];
   if (value.goal !== undefined) {
@@ -247,6 +250,63 @@ export function validateBackup(value) {
     data.goal = { currency, units, updatedAt, ...(date ? { date } : {}) };
   }
   return data;
+}
+
+// Merge timestamp ties without changing the order already recorded on either device.
+export function mergeTransactionOrder(rows, ...sources) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.at)) groups.set(row.at, []);
+    groups.get(row.at).push(row);
+  }
+  const sourceGroups = sources.map(source => {
+    const grouped = new Map();
+    for (const row of source) {
+      if (!grouped.has(row.at)) grouped.set(row.at, []);
+      grouped.get(row.at).push(row);
+    }
+    return grouped;
+  });
+  const result = [];
+  for (const [at, group] of [...groups].sort(([a], [b]) => a - b)) {
+    if (group.length === 1) { result.push(group[0]); continue; }
+    const byId = new Map(group.map(row => [row.id, row]));
+    const edges = new Map(group.map(row => [row.id, new Set()]));
+    const indegree = new Map(group.map(row => [row.id, 0]));
+    for (const source of sourceGroups) {
+      let previous;
+      for (const row of source.get(at) ?? []) {
+        if (!byId.has(row.id)) continue;
+        if (previous && !edges.get(previous).has(row.id)) {
+          edges.get(previous).add(row.id);
+          indegree.set(row.id, indegree.get(row.id) + 1);
+        }
+        previous = row.id;
+      }
+    }
+    const compare = (a, b) => Number(byId.get(a).mode === 'subtract') - Number(byId.get(b).mode === 'subtract') || a.localeCompare(b);
+    const ready = [...byId.keys()].filter(id => !indegree.get(id)).sort(compare);
+    let count = 0;
+    while (ready.length) {
+      const id = ready.shift(); result.push(byId.get(id)); count++;
+      for (const next of edges.get(id)) {
+        indegree.set(next, indegree.get(next) - 1);
+        if (!indegree.get(next)) { ready.push(next); ready.sort(compare); }
+      }
+    }
+    if (count !== group.length) throw Error('Aynı zamanlı işlemlerin sırası çakışıyor. Kayıtlar değiştirilmedi.');
+  }
+  return result;
+}
+
+function latestField(left, right, label) {
+  if (!left || !right) return left ?? right;
+  if (left.updatedAt !== right.updatedAt) return left.updatedAt > right.updatedAt ? left : right;
+  // Equal revisions with different values cannot establish which user's edit is newer.
+  if (Object.keys(left).some(key => left[key] !== right[key]) || Object.keys(right).some(key => right[key] !== left[key])) {
+    throw Error(label + ' aynı anda değiştirildi. Kayıtlar değiştirilmedi.');
+  }
+  return left;
 }
 
 export function mergeBackup(current, backup) {
@@ -272,18 +332,18 @@ export function mergeBackup(current, backup) {
     const merged = { ...(incomingRevision > existingRevision ? row : existing) };
     if (row.goalId || existing.goalId) merged.goalId = row.goalId ?? existing.goalId;
     if (row.expenseId || existing.expenseId) merged.expenseId = row.expenseId ?? existing.expenseId;
-    const purchase = (row.purchase?.updatedAt ?? -1) > (existing.purchase?.updatedAt ?? -1)
-      ? row.purchase : existing.purchase;
+    const purchase = latestField(row.purchase, existing.purchase, 'Alış fiyatı');
     if (purchase) merged.purchase = purchase;
-    const sale = (row.sale?.updatedAt ?? -1) > (existing.sale?.updatedAt ?? -1) ? row.sale : existing.sale;
+    const sale = latestField(row.sale, existing.sale, 'Satış fiyatı');
     if (sale) merged.sale = sale;
     rows.set(row.id, merged);
   }
-  const transactions = [...rows.values()].sort((a, b) => a.at - b.at);
+  const transactions = mergeTransactionOrder([...rows.values()], current.transactions, backup.transactions);
   const balances = balancesFor(transactions, 'Yedek birleştirilirse bir işlemin bakiyesi eksiye düşüyor.');
   const active = [...balances].filter(([, balance]) => balance > 0).map(([code]) => code);
   const data = { version: 1, watched: [...new Set([...current.watched, ...backup.watched, ...active])], transactions,
     ...mergePurposes(current, backup), ...mergeSpending(current, backup) };
+  assertExpenseLinks(data);
   assertExpenseRefunds(data);
   if (deleted.size) data.deleted = [...deleted];
   const [goal] = [current.goal, backup.goal].filter(Boolean).sort((a, b) =>
@@ -326,7 +386,7 @@ export async function ledger(update, key = 'main') {
       if (!update) return;
       try {
         data = update(previous);
-        if (data !== previous) store.put(data, key);
+        if (data !== previous) { assertExpenseLinks(data); store.put(data, key); }
       } catch (error) {
         failure = error;
         transaction.abort();

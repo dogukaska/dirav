@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="1b6864a89d39b0c2">
+<html lang="tr" data-market="direct" data-release="a2e11c02569cb578">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -224,6 +224,7 @@
           <p id="goal-note" class="insight-note"></p>
           <p id="goal-plan" class="insight-note"></p>
         </div>
+        <p id="purpose-shortages" class="insight-note" role="status" hidden></p>
         <p id="purpose-empty" class="insight-note">Henüz hedef yok.</p>
         <ul id="purpose-cards" class="rows"></ul>
       </section>
@@ -389,7 +390,7 @@
         <ul class="rows" id="subscriptions-list"></ul>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.0.1</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.0.2</strong></nav></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
@@ -638,6 +639,7 @@
     <ul id="spending-csv-rows" class="rows"></ul>
     <div class="movement-actions"><button type="button" class="button primary" id="spending-csv-apply" disabled>Harcamaları aktar</button></div>
   </dialog>
+  <p id="ledger-integrity-warning" class="app-error" role="alert" hidden></p>
   <p id="app-error" class="app-error" role="alert" hidden></p>
   <div id="toast" class="toast" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span id="toast-message" role="status"></span><button id="undo-movement" type="button" hidden>Geri al</button></div>
 </body>

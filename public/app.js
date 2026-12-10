@@ -3,7 +3,7 @@ import {
   ledger, mergeBackup, newLedger, parseUnits, purchaseSources, restoreMovement, scale, scaleFor, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
-import { exportMovements, importMovements, planMovements, sampleMovements } from './movements-csv.js';
+import { exportMovements, generatedId, importMovements, planMovements, sampleMovements } from './movements-csv.js';
 import { setupGoalPresets, setupMoneyInput } from './money-input.js';
 import { setupPurchaseCalendar } from './date-picker.js';
 import { setupTooltips } from './tooltip.js';
@@ -15,7 +15,7 @@ import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
 import { assertPurposeTransaction, purposeBalances, purposeCategories, purposeTime, readPurposes } from './purpose-model.js';
 import { setupPurposeUI, showPortfolioPage } from './purpose-ui.js';
-import { activeExpenses, saveSpendingRow, spendingCategories } from './spending-model.js';
+import { activeExpenses, assertExpenseLinks, saveSpendingRow, spendingCategories } from './spending-model.js';
 import { setupSpendingUI, spendingCents } from './spending-ui.js';
 
 const select = id => document.getElementById(id);
@@ -614,7 +614,14 @@ function renderMarket() {
 
 function updateLedger(data, animateTotal = false) {
   state = data;
-  purposeFunds = purposeBalances(state);
+  let integrityWarning = '';
+  try { assertExpenseLinks(state); } catch (error) { integrityWarning = error.message + ' Harcama bağlantılarını kontrol et.'; }
+  warn('ledger-integrity-warning', integrityWarning);
+  const shortages = new Map();
+  purposeFunds = purposeBalances(state, shortages);
+  const warning = select('purpose-shortages');
+  warning.hidden = !shortages.size;
+  warning.textContent = shortages.size ? 'Eşitlemede bazı hedef işlemleri mevcut tutarı aştı. Birikim toplamı korundu; ayrılan tutarları kontrol et.' : '';
   balances = balancesFor(state.transactions);
   activity = new Map();
   costs = costsFor(state.transactions, activity);
@@ -865,11 +872,12 @@ async function saveMovement(units, errorId, sale) {
   for (const button of actions) button.disabled = true;
   try {
     let undo;
+    const restoredId = units === null ? await generatedId((original.expenseId ? 'dirav:restore-expense:' : 'dirav:restore-movement:') + original.id) : undefined;
     await changeLedger(current => {
       const updated = changeMovement(current, original, units, sale);
       if (units === null) {
         const index = current.transactions.findIndex(row => row.id === original.id);
-        undo = { key, entry: current.transactions[index], nextId: current.transactions[index + 1]?.id, restoredId: crypto.randomUUID() };
+        undo = { key, entry: current.transactions[index], nextId: current.transactions[index + 1]?.id, restoredId };
       }
       return updated;
     }, key, { animateTotal: true });
@@ -1154,6 +1162,7 @@ transactionForm.addEventListener('submit', async event => {
         const index = current.transactions.findIndex(row => row.id === prior.id);
         if (index === -1) throw new Error('Alış kaydı bulunamadı.');
         const previous = current.transactions[index];
+        if (previous.purchase?.updatedAt !== prior.purchase?.updatedAt || JSON.stringify(previous.purchase) !== JSON.stringify(prior.purchase)) throw Error('Alış bilgisi başka bir cihazda değişti. Ekranı kapatıp tekrar aç.');
         const purchase = { ...record.purchase, updatedAt: Math.max(now, (previous.purchase?.updatedAt ?? -1) + 1) };
         const transactions = [...current.transactions];
         transactions[index] = { ...previous, purchase };

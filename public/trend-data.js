@@ -1,16 +1,17 @@
 import { dayInIstanbul, scaleFor } from './model.js';
 import { coinbaseProduct } from './quote-feed.js';
+import { historicalSymbol } from './purchase-prices.js';
 
 const dayLength = 86_400_000;
 const windowDays = 180;
-const fx = { USD: 'TRY', EUR: 'EUR', GBP: 'GBP', GRA: 'XAU', GUMUS: 'XAG' };
+const fx = code => code === 'USD' ? 'TRY' : historicalSymbol(code);
 const coins = new Set(['BTC', 'ETH']);
 const cachedPrices = new Map();
 export const dayNumber = date => Date.parse(date + 'T00:00:00Z') / dayLength;
 export const dateAt = day => new Date(day * dayLength).toISOString().slice(0, 10);
 
 function needsRate(code) {
-  return Object.hasOwn(fx, code) || coins.has(code);
+  return Boolean(fx(code)) || coins.has(code);
 }
 
 export function trendMovements(transactions) {
@@ -80,7 +81,7 @@ export async function loadTrendRates(movements, first, today, signal, currency =
     const end = Math.min(today, anchor + windowDays - 1);
     const symbols = new Set(['TRY']);
     for (const code of codes) {
-      if (Object.hasOwn(fx, code)) symbols.add(fx[code]);
+      if (Boolean(fx(code))) symbols.add(fx(code));
       if (!coins.has(code)) continue;
       const url = new URL(coinbaseProduct(code) + '/candles');
       url.search = new URLSearchParams({ start: dateAt(anchor) + 'T00:00:00Z', end: dateAt(end + 1) + 'T00:00:00Z', granularity: '86400' });
@@ -92,15 +93,17 @@ export async function loadTrendRates(movements, first, today, signal, currency =
         }
       }));
     }
-    const url = new URL('https://api.frankfurter.dev/v2/rates');
-    url.search = new URLSearchParams({ from: dateAt(anchor - 7), to: dateAt(end), base: 'USD', quotes: [...symbols].sort().join(',') });
-    requests.push(fetchRows(url, signal).then(rows => {
-      for (const row of rows) {
-        if (row?.base !== 'USD' || !symbols.has(row.quote)) continue;
-        const day = dayNumber(row.date);
-        if (day >= anchor - 7 && day <= end) put(row.quote, day, row.rate);
-      }
-    }));
+    for (const symbol of symbols) {
+      const url = new URL('https://api.frankfurter.dev/v2/rates');
+      url.search = new URLSearchParams({ from: dateAt(anchor - 7), to: dateAt(end), base: 'USD', quotes: symbol });
+      requests.push(fetchRows(url, signal).then(rows => {
+        for (const row of rows) {
+          if (row?.base !== 'USD' || row.quote !== symbol) continue;
+          const day = dayNumber(row.date);
+          if (day >= anchor - 7 && day <= end) put(row.quote, day, row.rate);
+        }
+      }));
+    }
   }
 
   await Promise.all(requests);
@@ -124,7 +127,7 @@ export async function loadTrendRates(movements, first, today, signal, currency =
       const dollarPrice = rates.get(code)?.get(day);
       return dollarPrice === undefined ? undefined : dollarPrice * conversion;
     }
-    const exchange = rateAt(fx[code], day);
+    const exchange = rateAt(fx(code), day);
     if (exchange === undefined) return;
     return conversion / exchange / (code === 'GRA' || code === 'GUMUS' ? 31.1034768 : 1);
   };

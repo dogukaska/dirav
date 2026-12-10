@@ -22,6 +22,10 @@ export async function readSpendingCsv(text, today = dayInIstanbul()) {
   const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
   const rows = readRows(text, delimiter);
   const headers = rows.shift().map(header);
+  if (new Set(headers).size !== headers.length) throw Error('CSV içinde tekrarlanan sütun başlığı var.');
+  for (const options of Object.values(aliases)) if (headers.filter(value => options.includes(value)).length > 1) {
+    throw Error('CSV içinde aynı bilgiye karşılık gelen birden fazla sütun var.');
+  }
   const columns = Object.fromEntries(Object.entries(aliases).map(([key, options]) =>
     [key, headers.findIndex(value => options.includes(value))]));
   if (columns.date < 0 || columns.amount < 0) throw new Error('CSV dosyasında Tarih ve Tutar sütunları olmalı.');
@@ -48,17 +52,22 @@ export async function readSpendingCsv(text, today = dayInIstanbul()) {
     if (!units || units % (scale / 100)) throw fail('En fazla iki ondalıklı geçerli bir tutar gir.');
     const cents = units / (scale / 100);
     const title = field('title').slice(0, 100);
-    const key = JSON.stringify([date, cents, title.toLocaleLowerCase('tr-TR'), kind ? 'expense' : sign]);
+    const identity = [date, cents, title.toLocaleLowerCase('tr-TR')];
+    const key = JSON.stringify([...identity, 'expense']);
     const occurrence = (occurrences.get(key) ?? 0) + 1;
     occurrences.set(key, occurrence);
-    entries.push({ key, occurrence, sign: kind ? 'expense' : sign, title, cents, date,
+    entries.push({ key, identity, occurrence, sign: kind ? 'expense' : sign, title, cents, date,
       category: names.get(header(field('category'))) ?? 'other' });
     if (entries.length > 500) throw new Error('Bir seferde en fazla 500 harcamayı içe aktarabilirsin.');
   }
   if (!entries.length) throw new Error('CSV içinde aktarılacak harcama yok.');
   const needsDirection = entries.some(row => row.sign === 'positive');
-  const records = await Promise.all(entries.map(async ({ key, occurrence, ...fields }) =>
-    ({ ...fields, id: await generatedId(JSON.stringify(['dirav-expense', key, occurrence])) })));
+  const records = await Promise.all(entries.map(async ({ key, identity, occurrence, ...fields }) => {
+    const id = await generatedId(JSON.stringify(['dirav-expense', key, occurrence]));
+    const legacyIds = await Promise.all(['negative', 'positive'].map(sign =>
+      generatedId(JSON.stringify(['dirav-expense', JSON.stringify([...identity, sign]), occurrence]))));
+    return { ...fields, id, legacyIds, group: key };
+  }));
   return { records, credits, needsDirection };
 }
 
@@ -74,10 +83,30 @@ function availableImportId(saved, baseId) {
   return saved.has(id) ? null : id;
 }
 
-export function planSpendingImport(ledger, records) {
+// Match existing canonical IDs first, then consume each old-format ID at most once.
+// Old exports counted identical purchases separately by sign.
+function freshRecords(saved, records) {
+  const groups = new Map();
+  for (const row of records) {
+    const group = row.group ?? row.id;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(row);
+  }
+  const fresh = new Set();
+  for (const rows of groups.values()) {
+    const unmatched = rows.filter(row => availableImportId(saved, row.id));
+    const aliases = new Set(rows.flatMap(row => row.legacyIds ?? []));
+    const legacyCount = [...aliases].filter(id => !availableImportId(saved, id)).length;
+    for (const row of unmatched.slice(legacyCount)) fresh.add(row);
+  }
+  return records.filter(row => fresh.has(row));
+}
+
+export function planSpendingImport(ledger, records, excluded = new Set()) {
   const saved = new Map((ledger.expenses ?? []).map(row => [row.id, row]));
   const added = [];
-  for (const { sign, ...row } of records) {
+  for (const { sign, legacyIds, group, ...row } of freshRecords(saved, records)) {
+    if (excluded.has(row.id)) continue;
     row.id = availableImportId(saved, row.id);
     if (!row.id) continue;
     saved.set(row.id, row);
@@ -114,13 +143,13 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
   let load = 0;
 
   function candidates() {
-    return selectSpendingRows(preview, sign.value).filter(row => !preview.excluded.has(row.id));
+    return selectSpendingRows(preview, sign.value);
   }
 
   function render() {
     const selected = selectSpendingRows(preview, sign.value);
     const saved = new Map((state().expenses ?? []).map(row => [row.id, row]));
-    const fresh = selected.filter(row => availableImportId(saved, row.id));
+    const fresh = freshRecords(saved, selected);
     function updateNotice() {
       const included = fresh.filter(row => !preview.excluded.has(row.id)).length;
       const omitted = preview ? preview.credits + preview.records.length - selected.length + fresh.length - included : 0;
@@ -207,7 +236,7 @@ export function setupSpendingCsv({ state, scope, changeLedger, say, masked }) {
     try {
       let result;
       await changeLedger(current => {
-        result = planSpendingImport(current, selected);
+        result = planSpendingImport(current, selected, pending.excluded);
         return result.data;
       }, pending.account);
       if (preview !== pending || pending.account !== scope()) return;
