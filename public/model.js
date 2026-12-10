@@ -386,7 +386,16 @@ export async function ledger(update, key = 'main') {
       if (!update) return;
       try {
         data = update(previous);
-        if (data !== previous) { assertExpenseLinks(data); store.put(data, key); }
+        if (data !== previous) {
+          assertExpenseLinks(data);
+          // Keep one validated pre-change snapshot, isolated by account, in the same atomic transaction.
+          if (read.result) {
+            let snapshot;
+            try { snapshot = validateBackup(previous); } catch { /* never overwrite a valid backup with corrupt data */ }
+            if (snapshot) store.put({ at: Date.now(), data: snapshot }, 'backup:' + key);
+          }
+          store.put(data, key);
+        }
       } catch (error) {
         failure = error;
         transaction.abort();
@@ -394,5 +403,19 @@ export async function ledger(update, key = 'main') {
     };
     transaction.oncomplete = () => resolve(data);
     transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('Kayıt tamamlanamadı.'));
+  });
+}
+
+export async function previousBackup(key = 'main') {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('ledger', 'readonly').objectStore('ledger').get('backup:' + key);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      try {
+        const row = request.result;
+        resolve(row ? { at: row.at, data: validateBackup(row.data) } : null);
+      } catch (error) { reject(error); }
+    };
   });
 }

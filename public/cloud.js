@@ -58,7 +58,7 @@ export function mergeLocal(current, incoming) {
   return sameLedger(current, merged) ? current : merged;
 }
 
-export async function syncLedger({ client, userId, key, signal, onLocal }) {
+export async function syncLedger({ client, userId, key, signal, onLocal, onConflict }) {
   for (let attempt = 0; attempt < 4; attempt++) {
     signal.throwIfAborted();
     const remote = checked(await client.from(table).select('revision,ledger')
@@ -69,7 +69,9 @@ export async function syncLedger({ client, userId, key, signal, onLocal }) {
     let changed = false;
     const local = await ledger(current => {
       signal.throwIfAborted();
-      const merged = mergeLocal(current, incoming);
+      let merged;
+      try { merged = mergeLocal(current, incoming); }
+      catch (error) { if (error instanceof CloudConflict) onConflict?.({ local: current, remote: incoming, message: error.message }); throw error; }
       changed = merged !== current;
       return merged;
     }, key);

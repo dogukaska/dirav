@@ -10,6 +10,7 @@ export function setupAccount({ onScope, onLocal }) {
   let client;
   let starting;
   let syncing;
+  let conflict;
   let queued = false;
   let authBusy = false;
   let signup = false;
@@ -232,13 +233,19 @@ export function setupAccount({ onScope, onLocal }) {
     }
     const id = user.id;
     const controller = syncing = new AbortController();
+    conflict = undefined;
+    find('account-conflict').hidden = true;
     const timeout = setTimeout(() => controller.abort(), 20_000);
     queued = false;
     status('Kayıtlar eşitleniyor…');
     try {
-      await syncLedger({ client, userId: id, key: accountKey(id), signal: controller.signal, onLocal: localSaved });
+      await syncLedger({ client, userId: id, key: accountKey(id), signal: controller.signal, onLocal: localSaved, onConflict: value => {
+        if (syncing !== controller) return;
+        conflict = value;
+        find('account-conflict').hidden = false;
+      } });
       if (syncing === controller && !queued) {
-        status('Kayıtlar hesabınla eşitlendi.');
+        status('Son eşitleme: ' + new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Istanbul' }).format(new Date()));
       }
     } catch (error) {
       if (syncing !== controller) return;
@@ -269,6 +276,9 @@ export function setupAccount({ onScope, onLocal }) {
       syncing = undefined;
       oldSync?.abort();
       queued = false;
+      conflict = undefined;
+      if (find('sync-conflict-dialog').open) find('sync-conflict-dialog').close();
+      find('account-conflict').hidden = true;
       find('account-copy-local').hidden = true;
       onScope(user ? accountKey(user.id) : guestKey);
       if (user) {
@@ -403,6 +413,18 @@ export function setupAccount({ onScope, onLocal }) {
     } finally { button.disabled = false; }
   });
 
+  find('sync-now').addEventListener('click', () => requestSync());
+  find('account-conflict').addEventListener('click', () => {
+    if (!conflict) return;
+    find('conflict-note').textContent = conflict.message + ' Kayıtlar değiştirilmedi. İki kopyayı indirip karşılaştırabilirsin.';
+    find('sync-conflict-dialog').showModal();
+  });
+  for (const side of ['local','remote']) find('conflict-' + side).addEventListener('click', () => {
+    if (!conflict) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(conflict[side], null, 2)], {type:'application/json'}));
+    const link = document.createElement('a'); link.href = url; link.download = 'dirav-' + side + '.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  });
   find('reload-page').addEventListener('click', () => window.location.reload());
   window.addEventListener('online', () => requestSync());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) requestSync(); });

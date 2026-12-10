@@ -75,6 +75,8 @@
               </div>
             </div>
             <div id="account-panel" hidden>
+              <button id="sync-now" class="user-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Şimdi eşitle</button>
+              <button id="account-conflict" class="user-action" type="button" hidden>Çakışmayı incele</button>
               <a class="user-action" href="https://dogukaska.github.io/hesap/#edit-account-profile" target="_blank" rel="noopener" data-close-user-menu><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Hesabı düzenle</a>
               <button id="account-copy-local" class="user-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> Yerel kayıtları hesaba kopyala</button>
             </div>
@@ -554,6 +556,11 @@
     <p id="account-auth-status" class="field-note" role="status"></p>
   </dialog>
 
+  <dialog id="sync-conflict-dialog" aria-labelledby="conflict-title">
+    <div class="dialog-heading"><h2 id="conflict-title">Eşitleme çakışması</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <p id="conflict-note" class="insight-note"></p>
+    <div class="settings-actions"><button class="button secondary" id="conflict-local" type="button">Cihaz kopyası</button><button class="button secondary" id="conflict-remote" type="button">Hesap kopyası</button></div>
+  </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="dialog-heading"><h2 id="settings-title">Yedekler</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <div class="settings-actions">
@@ -561,6 +568,7 @@
       <button id="choose-import" class="button secondary" type="button"><svg class="icon"><use href="#i-upload"/></svg> Yedeği içe aktar</button>
       <input id="backup-file" type="file" accept=".json,application/json" hidden>
     </div>
+    <button id="export-previous" class="quiet" type="button">Son değişiklikten önceki otomatik yedeği indir</button>
     <p id="settings-status" class="field-note" role="status"></p>
     <section class="csv-controls" aria-labelledby="csv-title">
       <h3 id="csv-title">İşlemler · CSV</h3>

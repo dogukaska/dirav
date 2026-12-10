@@ -1,6 +1,6 @@
 import {
   assets, balancesFor, changeMovement, costsFor, cryptoAssets, dayInIstanbul, defaultAssets, defaultMarket,
-  ledger, mergeBackup, newLedger, parseUnits, purchaseSources, restoreMovement, scale, scaleFor, validDate, validateBackup,
+  ledger, mergeBackup, newLedger, previousBackup, parseUnits, purchaseSources, restoreMovement, scale, scaleFor, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
 import { exportMovements, generatedId, importMovements, planMovements, sampleMovements } from './movements-csv.js';
@@ -1268,6 +1268,16 @@ select('export').addEventListener('click', async () => {
   }
 });
 
+select('export-previous').addEventListener('click', async () => {
+  const key = scope;
+  try {
+    const backup = await previousBackup(key);
+    if (scope !== key) return;
+    if (!backup) { setText('settings-status', 'Henüz otomatik yedek yok.'); return; }
+    download(JSON.stringify(backup.data, null, 2), 'application/json', 'dirav-otomatik-' + dayInIstanbul(backup.at) + '.json');
+    setText('settings-status', 'Önceki kayıtların yedeği hazır.');
+  } catch { setText('settings-status', 'Otomatik yedek okunamadı.'); }
+});
 select('choose-import').addEventListener('click', () => select('backup-file').click());
 select('backup-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
