@@ -89,6 +89,7 @@
             <label class="user-currency">Ana para birimi
               <select id="main-currency"><option value="TRY">Türk lirası</option><option value="USD">ABD doları</option><option value="EUR">Euro</option><option value="GBP">Sterlin</option></select>
             </label>
+            <label class="user-currency">Görünüm<select id="layout-choice"><option value="compact">Kompakt</option><option value="classic">Klasik</option></select></label>
             <div class="user-theme" role="group" aria-label="Tema">
               <span>Tema</span>
               <div class="user-theme-options">
@@ -156,8 +157,9 @@
 
       <section class="card quick" aria-labelledby="quick-title">
         <h2 id="quick-title">Hızlı işlem</h2>
-        <button type="button" class="button primary" data-transaction="add"><svg class="icon"><use href="#i-plus"/></svg> Birikim ekle</button>
-        <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-minus"/></svg> Birikim çıkar</button>
+        <button id="quick-savings" type="button" class="button primary compact-only"><svg class="icon"><use href="#i-plus"/></svg> İşlem ekle</button>
+        <button type="button" class="button primary classic-only" data-transaction="add"><svg class="icon"><use href="#i-plus"/></svg> Birikim ekle</button>
+        <button type="button" class="button secondary classic-only" data-transaction="subtract"><svg class="icon"><use href="#i-minus"/></svg> Birikim çıkar</button>
       </section>
 
       <section class="card panel allocation" aria-labelledby="allocation-title">
@@ -304,6 +306,7 @@
           </details>
           <p id="history-no-matches" class="insight-note" hidden>Aramana uyan hareket yok.</p>
           <div id="history-rows" class="history-days"></div>
+          <button class="quiet" type="button" id="history-more" hidden>Daha fazla hareket</button>
           <div id="history-empty" class="empty">
             <span class="empty-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
             <div><strong>Henüz hareket yok</strong><p>İlk birikimini eklediğinde burada görünecek.</p></div>
@@ -365,13 +368,15 @@
     <div class="dashboard goals-dashboard" id="spending-entries" data-spending-page="entries" hidden>
       <section class="card panel spending-panel" aria-labelledby="spending-list-title">
         <div class="panel-heading"><h2 id="spending-list-title">Harcamalar</h2><button type="button" class="quiet" data-new-spending="expenses">Harcama ekle</button></div>
+        <details class="history-search" id="spending-filter-panel"><summary>Ay ve kategori filtreleri</summary>
         <div class="spending-filters">
           <label class="field">Ay<select id="spending-month"></select></label>
           <label class="field">Kategori<select id="spending-filter-category"></select></label>
-        </div>
+        </div><button class="quiet" id="spending-filter-reset" type="button">Filtreleri temizle</button></details>
         <label class="field">Harcama ara<input id="spending-search" type="search" autocomplete="off"></label>
         <p id="spending-list-note" class="insight-note" role="status"></p>
         <ul class="rows" id="spending-list"></ul>
+        <button class="quiet" id="spending-more" type="button" hidden>Daha fazla harcama</button>
         <details class="history-search">
           <summary>CSV içe aktar</summary>
           <p class="insight-note">TL harcamaları için Tarih ve Tutar sütunları gerekli. Gelirleri atlamak için Tür sütununda Gelir olarak işaretle.</p>
@@ -393,6 +398,10 @@
     <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.0.2</strong></nav></footer>
   </main>
 
+  <dialog id="quick-savings-dialog" aria-labelledby="quick-savings-title">
+    <div class="dialog-heading"><h2 id="quick-savings-title">Birikim işlemi</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="settings-actions"><button type="button" class="button primary" data-transaction="add">Birikim ekle</button><button type="button" class="button secondary" data-transaction="subtract">Birikim çıkar</button></div>
+  </dialog>
   <dialog id="transaction" aria-labelledby="transaction-title">
     <div class="dialog-heading"><h2 id="transaction-title" tabindex="-1" autofocus>Birikim ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="transaction-form">
@@ -461,6 +470,7 @@
       <div><dt>Eldeki varlığın kârı / zararı</dt><dd id="asset-detail-profit"></dd></div>
     </dl>
     <p class="insight-note" id="asset-detail-note"></p>
+    <button class="quiet" id="asset-detail-history" type="button">Bu varlığın hareketleri</button>
     <div class="movement-actions">
       <button class="button secondary" type="button" data-asset-transaction="subtract">Çıkar</button>
       <button class="button primary" type="button" data-asset-transaction="add">Ekle</button>

@@ -93,12 +93,33 @@ const trend = setupTrend((code, currency) => {
 });
 let mode = 'add';
 let showHistory = false;
+let historyLimit = 50;
 let updating = false;
 let toastTimer;
 let undoDeletion;
 let hiddenAmounts = false;
 let totalCurrency = 'TRY';
 const paintAllocation = setupAllocation();
+const layoutChoice = select('layout-choice');
+try { if (localStorage.getItem('dirav-layout') === 'classic') layoutChoice.value = 'classic'; } catch {}
+function applyLayout() {
+  document.documentElement.dataset.layout = layoutChoice.value;
+  try { localStorage.setItem('dirav-layout', layoutChoice.value); } catch {}
+  select('spending-filter-panel').open = layoutChoice.value === 'classic';
+}
+applyLayout();
+layoutChoice.addEventListener('change', applyLayout);
+select('quick-savings').addEventListener('click', () => select('quick-savings-dialog').showModal());
+select('asset-detail-history').addEventListener('click', () => {
+  const code = assetDetailCode;
+  assetDetail.close();
+  showPortfolioPage('history');
+  historyQuery.value = historyMonth.value = historyMode.value = '';
+  historyAsset.value = code;
+  select('history-search').open = true;
+  historyLimit = 50;
+  renderHistory();
+});
 const expandedHistory = new Set();
 let lastHistory = new Set();
 let historyRecords;
@@ -469,10 +490,11 @@ function renderHistory() {
   select('history-reset').hidden = !filtering;
   select('history-no-matches').hidden = !all.length || !filtering || Boolean(rows.length);
   setText('history-matches', filtering ? `${rows.length} hareket` : '');
+  select('history-more').hidden = rows.length <= historyLimit;
   const groups = new Map();
   const today = dayInIstanbul();
   const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
-  for (const record of rows) {
+  for (const record of rows.slice(0, historyLimit)) {
     const day = dayInIstanbul(record.at);
     if (!groups.has(day)) groups.set(day, []);
     groups.get(day).push(record);
@@ -643,7 +665,7 @@ function announceLedger(key, data, animateTotal = false) {
 }
 
 function closeSavingsDialogs() {
-  for (const dialog of [transactionDialog, movementDialog, assetDetail, goalDialog]) {
+  for (const dialog of [transactionDialog, movementDialog, assetDetail, goalDialog, select('quick-savings-dialog')]) {
     if (dialog.open) dialog.close();
   }
   purposeUI.close();
@@ -658,6 +680,7 @@ function switchScope(key) {
   if (settingsDialog.open) settingsDialog.close();
   spendingUI.close();
   expandedHistory.clear();
+  historyLimit = 50;
   updateLedger(newLedger());
   loadLedger();
 }
@@ -915,7 +938,7 @@ document.addEventListener('click', event => {
     setText('settings-status', '');
     settingsDialog.showModal();
   }
-  if (transaction) openTransaction(transaction);
+  if (transaction) { if (select('quick-savings-dialog').open) select('quick-savings-dialog').close(); openTransaction(transaction); }
   if (holding) {
     assetDetailCode = holding;
     setText('asset-detail-title', assets.get(holding).name);
@@ -1199,13 +1222,16 @@ select('history-section-toggle').addEventListener('click', event => {
 
 select('history-toggle').addEventListener('click', event => {
   showHistory = !showHistory;
+  historyLimit = 50;
   event.currentTarget.setAttribute('aria-expanded', String(showHistory));
   event.currentTarget.replaceChildren(showHistory ? 'Daha az göster ' : 'Tümünü gör ', icon('chevron'));
   renderHistory();
 });
 
-historyQuery.addEventListener('input', renderHistory);
-for (const filter of [historyAsset, historyMonth, historyMode]) filter.addEventListener('change', renderHistory);
+select('history-more').addEventListener('click', () => { historyLimit += 50; renderHistory(); });
+function resetHistoryLimit() { historyLimit = 50; renderHistory(); }
+historyQuery.addEventListener('input', resetHistoryLimit);
+for (const filter of [historyAsset, historyMonth, historyMode]) filter.addEventListener('change', resetHistoryLimit);
 select('history-reset').addEventListener('click', () => {
   for (const field of [historyQuery, historyAsset, historyMonth, historyMode]) field.value = '';
   historyQuery.focus();

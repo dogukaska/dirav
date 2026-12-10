@@ -78,6 +78,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   let entrance;
   let budgetAccount;
   const pendingPayments = new Set();
+  let entryLimit = 50;
   const csv = setupSpendingCsv({ state, scope, changeLedger, say, masked });
 
   for (const field of [category, categoryFilter, budgetCategory, select('linked-spending-category')]) {
@@ -440,6 +441,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         month.value = today.slice(0, 7);
         categoryFilter.value = row.key;
         search.value = '';
+        select('spending-filter-panel').open = true;
+        entryLimit = 50;
         show('entries');
       }, 'spending-category-button');
       const title = element('strong', spendingCategories[row.key]);
@@ -474,15 +477,22 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     month.replaceChildren(new Option('Tüm aylar', 'all'), ...available.map(key =>
       new Option(monthFormat.format(new Date(key + '-01T00:00:00Z')), key)));
     month.value = selected === 'all' || available.includes(selected) ? selected : currentMonth;
-    const term = search.value.trim().toLocaleLowerCase('tr-TR');
+    const terms = search.value.trim().toLocaleLowerCase('tr-TR').split(/\s+/).filter(Boolean);
     const shown = rows.filter(row => (month.value === 'all' || row.date.startsWith(month.value))
       && (!categoryFilter.value || row.category === categoryFilter.value)
-      && (!term || (row.title + ' ' + spendingCategories[row.category] + (row.isRefund ? ' iade' : ''))
+      && terms.every(term => (row.title + ' ' + spendingCategories[row.category] + ' ' + row.date + ' ' + (row.source ?? '') + (row.isRefund ? ' iade' : ''))
         .toLocaleLowerCase('tr-TR').includes(term)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
     select('spending-list-note').textContent = shown.length ? 'Net toplam ' + format(shown.reduce((sum, row) => sum + row.cents, 0))
       : 'Bu seçimde harcama yok.';
-    select('spending-list').replaceChildren(...shown.map(row => {
+    select('spending-more').hidden = shown.length <= entryLimit;
+    let lastDate;
+    const items = [];
+    for (const row of shown.slice(0, entryLimit)) {
+      if (row.date !== lastDate) {
+        items.push(element('li', dateText(row.date), 'history-day-heading compact-only'));
+        lastDate = row.date;
+      }
       const item = element('li', '', 'spending-row');
       const copy = element('div');
       const meta = [dateText(row.date), spendingCategories[row.category]];
@@ -496,8 +506,9 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       controls.append(element('strong', format(row.cents)), button('Düzenle',
         () => openEditor('expenses', row.isRefund ? expenses.get(row.id) : row)));
       item.append(copy, controls);
-      return item;
-    }));
+      items.push(item);
+    }
+    select('spending-list').replaceChildren(...items);
   }
 
   function monthlyEquivalent(plans) {
@@ -556,13 +567,17 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     renderSubscriptions(plans, today);
   }
 
-  month.addEventListener('change', render);
-  categoryFilter.addEventListener('change', render);
-  search.addEventListener('input', render);
+  function resetEntryLimit() { entryLimit = 50; render(); }
+  month.addEventListener('change', resetEntryLimit);
+  categoryFilter.addEventListener('change', resetEntryLimit);
+  search.addEventListener('input', resetEntryLimit);
+  select('spending-more').addEventListener('click', () => { entryLimit += 50; render(); });
+  select('spending-filter-reset').addEventListener('click', () => { month.value = 'all'; categoryFilter.value = search.value = ''; resetEntryLimit(); });
   select('spending-visibility').addEventListener('click', () => select('visibility').click());
   return { render, syncArea, close() {
     if (editor.open) editor.close();
     if (budgetDialog.open) budgetDialog.close();
     csv.close();
+    entryLimit = 50;
   } };
 }

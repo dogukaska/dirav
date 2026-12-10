@@ -760,3 +760,24 @@ dialog::backdrop { background: #13251c68; }
 .period-assets:not([open]) .period-values { display: none; }
 .sale-fields { margin-top: 12px; }
 .sale-fields summary { padding-block: 4px; }
+
+/* Presentation-only preference: classic leaves the existing dashboard density intact. */
+:root:not([data-layout="compact"]) .compact-only,
+:root[data-layout="compact"] .classic-only { display: none !important; }
+:root[data-layout="compact"] .dashboard { gap: 10px; }
+:root[data-layout="compact"] .panel { padding-block: 12px; }
+:root[data-layout="compact"] .allocation-layout { grid-template-columns: minmax(104px, 124px) minmax(0, 1fr); gap: 8px; }
+:root[data-layout="compact"] .allocation-ring { width: min(120px, 100%); }
+:root[data-layout="compact"] .quick { grid-template-rows: auto auto; }
+:root[data-layout="compact"] .purpose-card { gap: 4px; padding-block: 9px; }
+:root[data-layout="compact"] .purpose-card progress { height: 6px; }
+:root[data-layout="compact"] .profit-summary { margin-top: 8px; padding-top: 7px; }
+:root[data-layout="compact"] .spending-row { padding-block: 8px; }
+:root[data-layout="compact"] #spending-list .history-day-heading { list-style: none; position: static; }
+@media (max-width: 639px) {
+  :root[data-layout="compact"] .quick { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; }
+  :root[data-layout="compact"] .page-heading { margin-block: 12px; }
+}
+@media (max-width: 340px) {
+  :root[data-layout="compact"] .allocation-layout { grid-template-columns: 1fr; }
+}
