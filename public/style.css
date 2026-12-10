@@ -761,77 +761,10 @@ dialog::backdrop { background: #13251c68; }
 .sale-fields { margin-top: 12px; }
 .sale-fields summary { padding-block: 4px; }
 
+#spending-list .history-day-heading { list-style: none; position: static; }
 #spending-calendar-month, #trend-date-select { max-width: 100%; min-width: 0; padding: 5px 7px; font-size: .78rem; }
 #spending-calendar-month { width: 136px; }
 #spending-calendar-rows .spending-row > strong { white-space: nowrap; }
 .trend-date-picker { margin-top: 8px; max-width: 190px; }
 #goal-reminders, #spending-alerts { color: var(--badge-warn-ink); }
 #offline-indicator { padding: 6px 0; color: var(--badge-warn-ink); }
-
-
-/* Unified minimal overview: each area keeps its own visual identity and data. */
-#page-overview, #spending-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-#page-overview > .summary, #spending-overview > .summary {
-  background: var(--white); color: var(--ink); border: 1px solid var(--line); min-height: 0;
-  padding: 20px; border-radius: var(--radius);
-}
-#page-overview .summary-top h2, #spending-overview .summary-top h2 { color: var(--muted); letter-spacing: .08em; }
-#page-overview .summary-top, #spending-overview .summary-top { gap: 7px; }
-#page-overview .summary-top .reveal:last-child, #spending-overview .summary-top .reveal:last-child { margin-inline-start: auto; }
-#page-overview .total, #spending-overview .total { font-size: clamp(2rem, 5vw, 3.35rem); margin-block: 14px; }
-#page-overview .total-decimals { color: var(--muted); }
-#page-overview .reveal, #spending-overview .reveal { background: var(--soft); color: var(--green); border-color: var(--line); }
-#page-overview .currency-switch { background: var(--soft); border-color: var(--line); }
-#page-overview .currency-switch button { color: var(--muted); }
-#page-overview .currency-switch button[aria-pressed="true"] { background: var(--white); color: var(--green); box-shadow: 0 1px 3px #0001; }
-#page-overview .total-status { color: var(--green); background: var(--soft); }
-#page-overview .total-status[data-state="warning"] { color: var(--badge-warn-ink); }
-#page-overview .profit-summary { margin-top: 9px; padding-top: 9px; border-color: var(--line); color: var(--muted); display: grid; grid-template-columns: minmax(0,1fr) auto; }
-#page-overview .profit-summary strong { color: var(--ink); background: none; padding: 0; text-align: end; }
-#page-overview .profit-summary small { grid-column: 1/-1; }
-#page-overview .profit-summary small:empty { display: none; }
-#page-overview .profit-summary [data-tone="gain"] { color: var(--badge-good-ink); }
-#page-overview .profit-summary [data-tone="loss"] { color: var(--danger); }
-#spending-overview .spending-comparison { color: var(--muted); }
-.overview-action { margin-top: 14px; width: 100%; justify-content: center; min-height: 42px; }
-#page-overview > .trend { grid-column: auto; }
-#page-overview > .market { grid-column: 1/-1; }
-#page-overview > .panel, #spending-overview > .panel { padding: 4px 18px 15px; }
-#page-overview > .allocation, #spending-overview [aria-labelledby="spending-distribution-title"] { min-height: 0; }
-.allocation-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; }
-.allocation-strip { display: grid; gap: 9px; min-width: 0; }
-.allocation-readout { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 8px; font-size: .79rem; color: var(--muted); }
-.allocation-readout strong { color: var(--ink); font-size: .9rem; margin-inline-start: auto; overflow-wrap: anywhere; }
-.allocation-readout span:empty { display: none; }
-.allocation-stack { display: block; width: 100%; height: 10px; border-radius: 5px; overflow: hidden; }
-.allocation-stack-track { fill: var(--soft); }
-.allocation-segment { cursor: pointer; transition: opacity .15s; }
-.allocation-segment.dimmed { opacity: .3; }
-.allocation-item { min-height: 34px; font-size: .82rem; grid-template-columns: 9px minmax(0,1fr) auto; }
-.overview-detail { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
-.trend-controls { justify-content: space-between; align-items: center; }
-.trend-periods { display: flex; gap: 2px; max-width: 100%; border: 1px solid var(--line); background: var(--soft); padding: 2px; border-radius: 9px; }
-.trend-periods button { flex: 1; min-width: 35px; min-height: 30px; border: 0; background: transparent; color: var(--muted); padding: 4px 6px; font-size: .75rem; border-radius: 7px; }
-.trend-periods button[aria-pressed="true"] { color: var(--green); background: var(--white); }
-#trend-chart { height: clamp(125px, 20vw, 182px); }
-.trend-date-detail { margin-top: 6px; color: var(--muted); font-size: .76rem; }
-.trend-date-detail summary { cursor: pointer; width: fit-content; }
-.year-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); align-items: end; gap: 4px; margin: 14px 0 8px; }
-.year-chart-month { display: grid; grid-template-rows: 66px auto; gap: 4px; justify-items: center; min-width: 0; background: none; border: 0; font: inherit; color: var(--muted); padding: 0; }
-.year-chart-track { height: 66px; width: min(100%, 22px); display: flex; align-items: end; background: var(--soft); border-radius: 4px; overflow: hidden; }
-.year-chart-bar { width: 100%; height: var(--bar-size); background: var(--green); border-radius: 4px; }
-.year-chart-bar[data-refund="true"] { background: var(--danger); }
-.year-chart-month small { font-size: .65rem; }
-.purpose-card { gap: 4px; padding-block: 9px; }
-.purpose-card progress { height: 6px; }
-#spending-list .history-day-heading { list-style: none; position: static; }
-@media (max-width: 765px) {
-  #page-overview, #spending-overview { grid-template-columns: minmax(0,1fr); }
-  #page-overview > .summary, #spending-overview > .summary { padding: 16px; }
-  #page-overview > .panel, #spending-overview > .panel { padding-inline: 13px; }
-  #page-overview .total, #spending-overview .total { font-size: clamp(2rem, 9vw, 3.15rem); }
-  .page-heading { margin-block: 16px 12px; }
-}
-.trend-change-preview { font-size: .82rem; font-weight: 650; margin: 0 0 10px; color: var(--muted); }
-.trend-change-preview[data-tone="gain"] { color: var(--badge-good-ink); }
-.trend-change-preview[data-tone="loss"] { color: var(--danger); }

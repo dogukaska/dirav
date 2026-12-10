@@ -152,77 +152,28 @@
           <strong id="realized-total">—</strong>
           <small id="realized-note"></small>
         </div>
-        <button id="quick-savings" type="button" class="button primary overview-action"><svg class="icon"><use href="#i-plus"/></svg> İşlem ekle</button>
+        <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
       </section>
 
-      <section class="card panel trend" aria-labelledby="trend-title">
-        <div class="panel-heading">
-          <div class="panel-title-with-help">
-            <h2 id="trend-title"><button type="button" id="trend-toggle" class="section-toggle" aria-expanded="true" aria-controls="trend-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Birikim grafiği</button></h2>
-            <button class="icon-button metric-help" type="button" aria-label="Grafik hesabı" aria-describedby="trend-help" aria-expanded="false" data-tooltip-source="trend-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
-            <span id="trend-help" hidden>Net tutar, alış maliyetinden komisyon sonrası satış tutarı düşülerek hesaplanır. Satış fiyatı eksikse çıkarma tutarı tahmin edilir. USD görünümünde geçmiş hareketler ve değerler ilgili günün kuru ile hesaplanır.</span>
-          </div>
-        </div>
-        <div id="trend-body">
-          <p id="trend-change-preview" class="trend-change-preview" hidden></p>
-          <div class="trend-controls">
-            <select id="trend-currency" aria-label="Grafik para birimi">
-              <option value="TRY">TL</option><option value="USD">USD</option>
-            </select>
-            <select id="trend-range" aria-label="Grafik aralığı" disabled hidden>
-              <option value="7">7 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option><option value="180">6 ay</option><option value="365">1 yıl</option>
-            </select>
-            <div id="trend-periods" class="segmented trend-periods" role="group" aria-label="Grafik dönemi">
-              <button type="button" data-trend-range="7" aria-pressed="false">1H</button><button type="button" data-trend-range="30" aria-pressed="true">1A</button><button type="button" data-trend-range="90" aria-pressed="false">3A</button><button type="button" data-trend-range="180" aria-pressed="false">6A</button><button type="button" data-trend-range="365" aria-pressed="false">1Y</button>
-            </div>
-          </div>
-          <div id="trend-details" hidden>
-            <p class="trend-date"><time id="trend-date"></time> <span id="trend-unit">TL</span></p>
-            <dl class="trend-legend">
-              <div><dt><button type="button" data-trend-series="value" aria-pressed="true">Piyasa değeri</button></dt><dd id="trend-value"></dd></div>
-              <div><dt><button type="button" data-trend-series="net" aria-pressed="true">Net eklenen (tahmini)</button></dt><dd id="trend-net"></dd></div>
-            </dl>
-            <canvas id="trend-chart" role="img" aria-label="Piyasa değeri ve net eklenen tutarın TL cinsinden zaman grafiği"></canvas>
-            <details class="trend-date-detail"><summary>Tarih seç</summary><label class="field trend-date-picker">Tarih seç<input type="date" id="trend-date-select"></label>
-            <input id="trend-day" type="range" min="0" max="0" value="0" aria-label="Grafikte gösterilecek günü seç"></details>
-          </div>
-          <p id="trend-note" class="insight-note" role="status">İlk işlemini eklediğinde grafik burada görünecek.</p>
-          <section class="period-summary" id="period-summary" aria-labelledby="period-title" hidden>
-            <div class="period-heading">
-              <h3 id="period-title"><button type="button" id="period-toggle" class="section-toggle" aria-expanded="false" aria-controls="period-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Dönem özeti</button></h3>
-              <button class="icon-button metric-help" type="button" aria-label="Dönem özeti nasıl hesaplanır?" aria-describedby="period-help" aria-expanded="false" data-tooltip-source="period-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
-              <span id="period-help" hidden>Aralık, Birikim grafiği seçimine bağlıdır. Toplam değişim, dönem sonu ile dönem başındaki piyasa değerinin farkıdır. Net etki, eklemelerden komisyon sonrası satış tutarını düşer. Satış fiyatı eksikse çıkarma tutarı tahmin edilir. Kalan fark, fiyat ve kur etkisinin tahminidir.</span>
-              <span id="period-range"></span>
-            </div>
-            <div id="period-body" hidden>
-              <dl class="period-values">
-                <div><dt>Toplam değişim</dt><dd id="period-change"></dd></div>
-                <div><dt>Ekleme ve çıkarmaların net etkisi</dt><dd id="period-net"></dd></div>
-                <div><dt>Tahmini fiyat ve kur etkisi</dt><dd id="period-effect"></dd></div>
-              </dl>
-              <p class="period-note" id="period-note" role="status"></p>
-              <details class="period-assets">
-                <summary>Varlık bazında değişim</summary>
-                <dl class="period-values" id="period-assets"></dl>
-                <p class="period-note" id="period-assets-note"></p>
-              </details>
-            </div>
-          </section>
-        </div>
+      <section class="card quick" aria-labelledby="quick-title">
+        <h2 id="quick-title">Hızlı işlem</h2>
+        <button type="button" class="button primary" data-transaction="add"><svg class="icon"><use href="#i-plus"/></svg> Birikim ekle</button>
+        <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-minus"/></svg> Birikim çıkar</button>
       </section>
+
       <section class="card panel allocation" aria-labelledby="allocation-title">
         <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
         <div id="allocation-layout" class="allocation-layout" hidden>
-          <div class="allocation-strip">
-            <div class="allocation-readout">
+          <div class="allocation-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100" focusable="false">
+              <circle class="allocation-track" cx="50" cy="50" r="41"/>
+              <g id="allocation-segments" transform="rotate(-90 50 50)"></g>
+            </svg>
+            <div class="allocation-center">
               <span id="allocation-label">Toplam</span>
               <strong id="allocation-amount"></strong>
               <span id="allocation-share"></span>
             </div>
-            <svg class="allocation-stack" viewBox="0 0 100 4" preserveAspectRatio="none" focusable="false" aria-hidden="true">
-              <rect class="allocation-stack-track" width="100" height="4"/>
-              <g id="allocation-segments"></g>
-            </svg>
           </div>
           <ul id="allocation-bars" class="rows allocation-legend" aria-label="Varlık payları"></ul>
         </div>
@@ -244,7 +195,7 @@
           <h2 id="market-title">Piyasa</h2>
           <span id="market-badge" class="market-badge" data-state="pending"><i></i> Bağlanıyor</span>
         </div>
-        <details class="history-search overview-detail"><summary>Alış ve satış fiyatlarını göster</summary><div class="market-table">
+        <div class="market-table">
           <table class="data-table" aria-labelledby="market-title">
             <thead><tr><th scope="col">Varlık</th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
             <tbody id="market-rows"></tbody>
@@ -253,7 +204,7 @@
         <div class="market-footer">
           <p id="market-source" aria-live="polite">Fiyatlar yükleniyor…</p>
           <button class="icon-button" type="button" id="refresh" aria-label="Kurları yenile" data-tooltip><svg class="icon"><use href="#i-refresh"/></svg></button>
-        </div></details>
+        </div>
       </section>
 
     </div>
@@ -281,6 +232,57 @@
       </section>
     </div>
     <div class="dashboard" id="page-history" data-page="history" hidden>
+      <section class="card panel trend" aria-labelledby="trend-title">
+        <div class="panel-heading">
+          <div class="panel-title-with-help">
+            <h2 id="trend-title"><button type="button" id="trend-toggle" class="section-toggle" aria-expanded="false" aria-controls="trend-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Birikim grafiği</button></h2>
+            <button class="icon-button metric-help" type="button" aria-label="Grafik hesabı" aria-describedby="trend-help" aria-expanded="false" data-tooltip-source="trend-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+            <span id="trend-help" hidden>Net tutar, alış maliyetinden komisyon sonrası satış tutarı düşülerek hesaplanır. Satış fiyatı eksikse çıkarma tutarı tahmin edilir. USD görünümünde geçmiş hareketler ve değerler ilgili günün kuru ile hesaplanır.</span>
+          </div>
+        </div>
+        <div id="trend-body" hidden>
+          <div class="trend-controls">
+            <select id="trend-currency" aria-label="Grafik para birimi">
+              <option value="TRY">TL</option><option value="USD">USD</option>
+            </select>
+            <select id="trend-range" aria-label="Grafik aralığı" disabled>
+              <option value="7">7 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option><option value="180">6 ay</option><option value="365">1 yıl</option>
+            </select>
+          </div>
+          <div id="trend-details" hidden>
+            <p class="trend-date"><time id="trend-date"></time> <span id="trend-unit">TL</span></p>
+            <dl class="trend-legend">
+              <div><dt><button type="button" data-trend-series="value" aria-pressed="true">Piyasa değeri</button></dt><dd id="trend-value"></dd></div>
+              <div><dt><button type="button" data-trend-series="net" aria-pressed="true">Net eklenen (tahmini)</button></dt><dd id="trend-net"></dd></div>
+            </dl>
+            <canvas id="trend-chart" role="img" aria-label="Piyasa değeri ve net eklenen tutarın TL cinsinden zaman grafiği"></canvas>
+            <label class="field trend-date-picker">Tarih seç<input type="date" id="trend-date-select"></label>
+            <input id="trend-day" type="range" min="0" max="0" value="0" aria-label="Grafikte gösterilecek günü seç">
+          </div>
+          <p id="trend-note" class="insight-note" role="status">İlk işlemini eklediğinde grafik burada görünecek.</p>
+          <section class="period-summary" id="period-summary" aria-labelledby="period-title" hidden>
+            <div class="period-heading">
+              <h3 id="period-title"><button type="button" id="period-toggle" class="section-toggle" aria-expanded="false" aria-controls="period-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Dönem özeti</button></h3>
+              <button class="icon-button metric-help" type="button" aria-label="Dönem özeti nasıl hesaplanır?" aria-describedby="period-help" aria-expanded="false" data-tooltip-source="period-help"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+              <span id="period-help" hidden>Aralık, Birikim grafiği seçimine bağlıdır. Toplam değişim, dönem sonu ile dönem başındaki piyasa değerinin farkıdır. Net etki, eklemelerden komisyon sonrası satış tutarını düşer. Satış fiyatı eksikse çıkarma tutarı tahmin edilir. Kalan fark, fiyat ve kur etkisinin tahminidir.</span>
+              <span id="period-range"></span>
+            </div>
+            <div id="period-body" hidden>
+              <dl class="period-values">
+                <div><dt>Toplam değişim</dt><dd id="period-change"></dd></div>
+                <div><dt>Ekleme ve çıkarmaların net etkisi</dt><dd id="period-net"></dd></div>
+                <div><dt>Tahmini fiyat ve kur etkisi</dt><dd id="period-effect"></dd></div>
+              </dl>
+              <p class="period-note" id="period-note" role="status"></p>
+              <details class="period-assets">
+                <summary>Varlık bazında değişim</summary>
+                <dl class="period-values" id="period-assets"></dl>
+                <p class="period-note" id="period-assets-note"></p>
+              </details>
+            </div>
+          </section>
+        </div>
+      </section>
       <section class="card panel history" aria-labelledby="history-title">
         <div class="panel-heading">
           <h2 id="history-title"><button type="button" id="history-section-toggle" class="section-toggle" aria-expanded="false" aria-controls="history-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Son hareketler</button></h2>
@@ -326,38 +328,37 @@
         </div>
         <p class="total" id="spending-total"></p>
         <p class="spending-comparison" id="spending-comparison"></p>
-        <button type="button" class="button primary overview-action" data-new-spending="expenses"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Harcama ekle</button>
-
-      </section>
-      <section class="card panel spending-panel" aria-labelledby="spending-year-title">
-        <div class="panel-heading"><h2 id="spending-year-title">Yıllık karşılaştırma</h2></div>
-        <p class="insight-note" id="spending-year-summary"></p>
-        <div id="spending-year-chart" class="year-chart" role="group" aria-label="Bu yıl ay bazında net harcamalar" hidden></div><p id="spending-year-chart-note" class="insight-note" hidden>İade harcamayı aşan aylar farklı renkte gösterilir.</p>
-        <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
+        <button type="button" class="button spending-quick" data-new-spending="expenses"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Harcama ekle</button>
+        <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i></div>
       </section>
       <section class="card panel spending-panel" aria-labelledby="spending-distribution-title">
         <div class="panel-heading"><h2 id="spending-distribution-title">Harcama dağılımı</h2></div>
         <div id="spending-distribution-layout" class="allocation-layout" hidden>
-          <div class="allocation-strip">
-            <div class="allocation-readout">
+          <div class="allocation-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100" focusable="false">
+              <circle class="allocation-track" cx="50" cy="50" r="41"/>
+              <g id="spending-distribution-segments" transform="rotate(-90 50 50)"></g>
+            </svg>
+            <div class="allocation-center">
               <span id="spending-distribution-label">Toplam</span>
               <strong id="spending-distribution-amount"></strong>
               <span id="spending-distribution-share"></span>
             </div>
-            <svg class="allocation-stack" viewBox="0 0 100 4" preserveAspectRatio="none" focusable="false" aria-hidden="true">
-              <rect class="allocation-stack-track" width="100" height="4"/>
-              <g id="spending-distribution-segments"></g>
-            </svg>
           </div>
           <ul id="spending-distribution-bars" class="rows allocation-legend" aria-label="Harcama payları"></ul>
         </div>
         <p class="insight-note" id="spending-distribution-note"></p>
-        <details class="history-search overview-detail">
-        <summary id="spending-categories-title">Kategori karşılaştırması</summary>
+      </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-categories-title">
+        <div class="panel-heading"><h2 id="spending-categories-title">Kategori karşılaştırması</h2></div>
         <p class="insight-note" id="spending-insight" hidden></p>
         <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
         <ul class="rows" id="spending-categories"></ul>
-        </details>
+      </section>
+      <section class="card panel spending-panel" aria-labelledby="spending-year-title">
+        <div class="panel-heading"><h2 id="spending-year-title">Yıllık karşılaştırma</h2></div>
+        <p class="insight-note" id="spending-year-summary"></p>
+        <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
       </section>
       <section class="card panel spending-panel" aria-labelledby="spending-calendar-title">
         <div class="panel-heading"><h2 id="spending-calendar-title">Harcama takvimi</h2></div>
@@ -381,7 +382,7 @@
     <div class="dashboard goals-dashboard" id="spending-entries" data-spending-page="entries" hidden>
       <section class="card panel spending-panel" aria-labelledby="spending-list-title">
         <div class="panel-heading"><h2 id="spending-list-title">Harcamalar</h2><button type="button" class="quiet" data-new-spending="expenses">Harcama ekle</button></div>
-        <details class="history-search" id="spending-filter-panel"><summary>Ay ve kategori filtreleri</summary>
+        <details class="history-search" id="spending-filter-panel" open><summary>Ay ve kategori filtreleri</summary>
         <div class="spending-filters">
           <label class="field">Ay<select id="spending-month"></select></label>
           <label class="field">Kategori<select id="spending-filter-category"></select></label>
@@ -408,13 +409,9 @@
         <ul class="rows" id="subscriptions-list"></ul>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.7.1</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.7.2</strong></nav></footer>
   </main>
 
-  <dialog id="quick-savings-dialog" aria-labelledby="quick-savings-title">
-    <div class="dialog-heading"><h2 id="quick-savings-title">Birikim işlemi</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
-    <div class="settings-actions"><button type="button" class="button primary" data-transaction="add">Birikim ekle</button><button type="button" class="button secondary" data-transaction="subtract">Birikim çıkar</button></div>
-  </dialog>
   <dialog id="transaction" aria-labelledby="transaction-title">
     <div class="dialog-heading"><h2 id="transaction-title" tabindex="-1" autofocus>Birikim ekle</h2><button class="icon-button" data-close type="button" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <form id="transaction-form">

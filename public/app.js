@@ -100,7 +100,6 @@ let undoDeletion;
 let hiddenAmounts = false;
 let totalCurrency = 'TRY';
 const paintAllocation = setupAllocation();
-select('quick-savings').addEventListener('click', () => select('quick-savings-dialog').showModal());
 select('asset-detail-history').addEventListener('click', () => {
   const code = assetDetailCode;
   assetDetail.close();
@@ -666,7 +665,7 @@ function announceLedger(key, data, animateTotal = false) {
 }
 
 function closeSavingsDialogs() {
-  for (const dialog of [transactionDialog, movementDialog, assetDetail, goalDialog, select('quick-savings-dialog')]) {
+  for (const dialog of [transactionDialog, movementDialog, assetDetail, goalDialog]) {
     if (dialog.open) dialog.close();
   }
   purposeUI.close();
@@ -939,7 +938,7 @@ document.addEventListener('click', event => {
     setText('settings-status', '');
     settingsDialog.showModal();
   }
-  if (transaction) { if (select('quick-savings-dialog').open) select('quick-savings-dialog').close(); openTransaction(transaction); }
+  if (transaction) openTransaction(transaction);
   if (holding) {
     assetDetailCode = holding;
     setText('asset-detail-title', assets.get(holding).name);

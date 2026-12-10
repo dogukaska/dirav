@@ -13,16 +13,17 @@ test('the Pages document and service worker use the same release', async () => {
   assert.equal(workerRelease, documentRelease, 'Run npm run build:pages and commit index.html and sw.js together');
 });
 
-test('the two independent overview layouts own their graphs and no layout chooser remains', async () => {
+test('original dashboard layout is restored without the appearance selector', async () => {
   const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
   const savings = html.slice(html.indexOf('id="page-overview"'), html.indexOf('id="page-goals"'));
+  const history = html.slice(html.indexOf('id="page-history"'), html.indexOf('id="spending-heading"'));
   const spending = html.slice(html.indexOf('id="spending-overview"'), html.indexOf('id="spending-entries"'));
-  assert.match(savings, /id="trend-chart"/);
-  assert.match(savings, /id="allocation-segments"/);
-  assert.doesNotMatch(savings, /id="spending-year-chart"/);
-  assert.match(spending, /id="spending-year-chart"/);
-  assert.match(spending, /id="spending-distribution-segments"/);
-  assert.doesNotMatch(spending, /id="trend-chart"/);
+  assert.match(savings, /class="allocation-ring"/);
+  assert.match(savings, /data-transaction="add"/);
+  assert.match(savings, /data-transaction="subtract"/);
+  assert.doesNotMatch(savings, /id="trend-chart"/);
+  assert.match(history, /id="trend-chart"/);
+  assert.match(spending, /class="allocation-ring"/);
+  assert.match(spending, /id="spending-calendar-month"/);
   assert.doesNotMatch(html, /id="layout-choice"/);
-  assert.equal((html.match(/id="trend-chart"/g) ?? []).length, 1);
 });

@@ -81,7 +81,6 @@ export function setupTrend(getLivePrice) {
   const toggle = select('trend-toggle');
   const body = select('trend-body');
   const datePicker = select('trend-date-select');
-  let chartVisible = false;
   toggle.addEventListener('click', () => {
     body.hidden = !body.hidden;
     toggle.setAttribute('aria-expanded', String(!body.hidden));
@@ -89,18 +88,6 @@ export function setupTrend(getLivePrice) {
     if (body.hidden) { request?.abort(); rates = undefined; }
   });
   const range = select('trend-range');
-  const periodButtons = [...document.querySelectorAll('[data-trend-range]')];
-  function paintControls() {
-    for (const button of periodButtons) {
-      button.disabled = range.disabled;
-      button.setAttribute('aria-pressed', String(button.dataset.trendRange === range.value));
-    }
-  }
-  for (const button of periodButtons) button.addEventListener('click', () => {
-    range.value = button.dataset.trendRange;
-    paintControls();
-    reload();
-  });
   const currencyControl = select('trend-currency');
   let currency = 'TRY';
   try { if (localStorage.getItem('dirav-trend-currency') === 'USD') currency = 'USD'; } catch {}
@@ -131,10 +118,6 @@ export function setupTrend(getLivePrice) {
 
   function paintPeriod(summary, status, rows = []) {
     const { signed } = formatters.get(currency);
-    const preview = select('trend-change-preview');
-    preview.hidden = masked || summary?.change == null;
-    preview.textContent = preview.hidden ? '' : signed.format(summary.change) + ' · Dönem değer değişimi';
-    preview.dataset.tone = summary?.change > 0 ? 'gain' : summary?.change < 0 ? 'loss' : 'neutral';
     periodRange.textContent = range.selectedOptions[0].textContent + ' · ' + units[currency];
     for (const field of ['change', 'net', 'effect']) {
       const value = summary?.[field];
@@ -193,7 +176,6 @@ export function setupTrend(getLivePrice) {
     selected = last ? points.length - 1 : Math.min(selected, points.length - 1);
     details.hidden = false;
     range.disabled = false;
-    paintControls();
     datePicker.min = dateAt(first); datePicker.max = dateAt(today);
     slider.max = points.length - 1;
     slider.value = selected;
@@ -214,24 +196,19 @@ export function setupTrend(getLivePrice) {
     const earliest = movements[0]?.day;
     const usable = Number.isFinite(earliest) && earliest <= today;
     range.disabled = masked || !usable;
-    paintControls();
     paintPeriod(undefined, masked ? 'Tutarlar gizli.' : usable ? 'Geçmiş fiyatlar yükleniyor…' : 'Bu dönem için hareket bulunamadı.');
     if (range.disabled) {
       note.textContent = masked ? 'Tutarlar gizli.' : 'İlk işlemini eklediğinde grafik burada görünecek.';
       return;
     }
-    if (body.hidden || !chartVisible) { note.textContent = 'Geçmiş fiyatlar grafik görünür olduğunda yüklenir.'; return; }
+    if (body.hidden) { note.textContent = 'Grafiği açarak geçmiş fiyatları yükle.'; return; }
     first = Math.max(earliest, today - Number(range.value) + 1);
     note.textContent = 'Geçmiş fiyatlar yükleniyor…';
     const controller = request = new AbortController();
-    try {
-      const loaded = await loadTrendRates(movements, first - 1, today, controller.signal, currency);
-      if (controller.signal.aborted) return;
-      rates = loaded;
-      render();
-    } catch {
-      if (!controller.signal.aborted) note.textContent = 'Geçmiş fiyatlar alınamadı. Dönemi değiştirerek tekrar dene.';
-    } finally { if (request === controller) request = undefined; }
+    const loaded = await loadTrendRates(movements, first - 1, today, controller.signal, currency);
+    if (controller.signal.aborted) return;
+    rates = loaded;
+    render();
   }
 
   periodToggle.addEventListener('click', () => {
@@ -245,7 +222,7 @@ export function setupTrend(getLivePrice) {
       updateReadout();
     });
   }
-  range.addEventListener('change', () => { paintControls(); reload(); });
+  range.addEventListener('change', reload);
   currencyControl.addEventListener('change', () => {
     currency = currencyControl.value;
     try { localStorage.setItem('dirav-trend-currency', currency); } catch {}
@@ -266,13 +243,6 @@ export function setupTrend(getLivePrice) {
     slider.value = selected;
     updateReadout();
   });
-  if (typeof IntersectionObserver === 'function') {
-    new IntersectionObserver(([entry]) => {
-      chartVisible = entry.isIntersecting;
-      if (chartVisible && !body.hidden && !rates && (!request || request.signal.aborted)) reload();
-    }).observe(select('trend-title').closest('section'));
-  } else chartVisible = true;
-  paintControls();
   new ResizeObserver(() => { if (points.length && !details.hidden) draw(canvas, points, selected, shownSeries); }).observe(canvas);
   window.addEventListener('dirav-themechange', updateReadout);
   window.addEventListener('online', reload);
@@ -288,7 +258,7 @@ export function setupTrend(getLivePrice) {
       reload();
     },
     updateMarket() {
-      if (body.hidden || !chartVisible) return;
+      if (body.hidden) return;
       if (today !== dayNumber(dayInIstanbul())) reload();
       else if (Date.now() - lastDraw >= 1_000) render();
     },

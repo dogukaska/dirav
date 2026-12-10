@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## v1.7.2
+
+- v1.7.1 ana ekran tasarımı geri alındı; önceki özet kartları, halka grafikleri ve ayrı birikim işlem düğmeleri geri geldi.
+- Görünüm seçeneği yeniden eklenmedi. Veri güvenliği ve işlevsel geliştirmeler korundu.
+
+
 ## v1.7.1
 
 - Görünüm seçimi kaldırıldı; iki bağımsız ana ekran yeniden düzenlendi.
