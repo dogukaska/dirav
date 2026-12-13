@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { balancesFor, changeMovement, mergeBackup, newLedger, restoreMovement, scale, validateBackup } from '../public/model.js';
 import { purposeBalances } from '../public/purpose-model.js';
 import { planSpendingImport, readSpendingCsv, selectSpendingRows, undoSpendingImport } from '../public/spending-csv.js';
-import { activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue, recordSubscriptionPayment,
+import { addExpenseInstallments, expenseInstallments, spendingCalendar, undoExpenseInstallments, activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue, recordSubscriptionPayment,
   restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow, spendingSummary, upcomingSubscriptionTotal } from '../public/spending-model.js';
 
 test('a refund is counted in its own month and category while the original expense and savings stay intact', () => {
@@ -211,4 +211,35 @@ test('a linked edit and undo cannot take from a different reserved savings sourc
     units: 4 * scale, at: later.at + 1 }] };
   assert.throws(() => restoreExpenseFromSavings(used, expense, withdrawal, later.id, crypto.randomUUID()), /sonraki işlemler/);
   assert.equal(activeExpenses(used).length, 0);
+});
+
+test('an installment purchase is recorded once across months and keeps every cent through backup and sync', () => {
+  const purchase = { cents: 1_500_001, date: '2028-01-31', title: 'Uçak bileti', category: 'transport', paymentMethod: 'credit' };
+  const plan = expenseInstallments(purchase, 6).map(row => ({ ...purchase, ...row, id: crypto.randomUUID() }));
+  assert.deepEqual(plan.map(row => row.date), [
+    '2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30', '2028-05-31', '2028-06-30',
+  ]);
+  assert.deepEqual(plan.map(row => row.cents), [250_001, 250_000, 250_000, 250_000, 250_000, 250_000]);
+  assert.equal(plan.reduce((sum, row) => sum + row.cents, 0), purchase.cents);
+
+  const saved = addExpenseInstallments(newLedger(), plan);
+  const restored = validateBackup(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual(restored.expenses, saved.expenses);
+  assert.equal(mergeBackup(saved, restored).expenses.length, 6);
+  assert.throws(() => addExpenseInstallments(saved, plan), /zaten kaydedilmiş/);
+  assert.equal(spendingSummary(restored.expenses, '2028-02-28').total, 0);
+  assert.equal(spendingSummary(restored.expenses, '2028-02-29').total, 250_000);
+  assert.equal(spendingCalendar(restored.expenses, [], [], '2028-02', '2028-02-28')[0].kind, 'due');
+  assert.equal(spendingCalendar(restored.expenses, [], [], '2028-02', '2028-02-29')[0].kind, 'expense');
+  assert.equal(spendingCalendar(restored.expenses, [], [], '2028-07', '2028-02-28').length, 0);
+
+  const edited = saveSpendingRow(saved, 'expenses', { ...saved.expenses[0], title: 'Değişti' });
+  assert.throws(() => undoExpenseInstallments(edited, saved.expenses), /değişmiş/);
+  const undone = undoExpenseInstallments(saved, saved.expenses);
+  assert.equal(activeExpenses(mergeBackup(saved, undone)).length, 0);
+  assert.equal(activeExpenses(mergeBackup(undone, saved)).length, 0);
+
+  for (const count of [0, 1, 2.5, 121]) assert.throws(() => expenseInstallments(purchase, count), /Taksit sayısı/);
+  assert.throws(() => expenseInstallments({ ...purchase, cents: 5 }, 6), /1 kuruş/);
+  assert.throws(() => expenseInstallments({ ...purchase, date: '9999-12-31' }, 2), /tarih aralığının/);
 });

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="b10b8e15f5477f3e">
+<html lang="tr" data-market="direct" data-release="7f8d4e779466ba2a">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -645,6 +645,11 @@
       <label class="field"><span id="spending-title-label">Açıklama</span><input id="spending-title" maxlength="100" autocomplete="off"></label>
       <button id="expense-template" type="button" class="quiet" hidden>Önceki harcamayı şablon olarak kullan</button>
       <label class="field">Tutar (TL)<input id="spending-amount" inputmode="decimal" maxlength="24" autocomplete="off" required></label>
+      <details class="sale-fields" id="expense-installments" hidden>
+        <summary>Taksitli harcama</summary>
+        <label class="field">Taksit sayısı<input id="expense-installment-count" type="number" inputmode="numeric" min="2" max="120" step="1" placeholder="6" aria-describedby="expense-installment-preview" disabled></label>
+        <p class="field-note" id="expense-installment-preview" aria-live="polite"></p>
+      </details>
       <div class="spending-date-fields">
         <label class="field date-field"><span id="spending-date-label">Tarih</span><input id="spending-date" type="date" min="1900-01-01" max="9999-12-31" required></label>
         <label id="spending-category-field" class="field">Kategori<select id="spending-category"></select></label>
@@ -652,7 +657,6 @@
       </div>
       <label class="field" id="payment-method-field">Ödeme yöntemi (isteğe bağlı)<select id="payment-method"><option value="">Belirtilmedi</option></select></label>
       <label class="field" id="installment-field" hidden>Taksit sayısı (boşsa süresiz abonelik)<input id="installments" type="number" min="1" max="120" step="1"></label>
-      <details class="history-search" id="split-expense" hidden><summary>Harcama tutarını iki kategoriye böl</summary><label class="field">İkinci kategori<select id="split-category"></select></label><label class="field">İkinci kategori tutarı (TL)<input id="split-amount" inputmode="decimal"></label></details>
       <details class="history-search" id="subscription-history" hidden><summary>Fiyat ve ödeme geçmişi</summary><ul class="rows" id="subscription-history-rows"></ul></details>
       <p class="insight-note" id="spending-savings-note" hidden>Bu harcama birikim hareketine bağlı.</p>
       <details class="sale-fields" id="spending-refund" hidden>

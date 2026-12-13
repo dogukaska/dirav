@@ -51,6 +51,12 @@ function expenseFields(row) {
   if (!validDate(date) || !Object.hasOwn(spendingCategories, category)) throw invalid();
   const fields = { ...amountAndTitle(row, true), date, category, ...link };
   if (row.paymentMethod !== undefined) { if(!Object.hasOwn(paymentMethods,row.paymentMethod))throw invalid(); fields.paymentMethod=row.paymentMethod; }
+  if (row.installment !== undefined) {
+    const { number, count } = row.installment ?? {};
+    if (source || !Number.isInteger(number) || !Number.isInteger(count)
+        || count < 2 || count > 120 || number < 1 || number > count) throw invalid();
+    fields.installment = { number, count };
+  }
   if (row.refund !== undefined) {
     const { cents, date: refundDate } = row.refund ?? {};
     if (!Number.isSafeInteger(cents) || cents <= 0 || cents > fields.cents || !validDate(refundDate) || refundDate < date) {
@@ -199,6 +205,42 @@ function shiftDate(date, months, preferredDay) {
   return target.toISOString().slice(0, 10);
 }
 
+export function expenseInstallments({ cents, date }, count) {
+  if (!Number.isInteger(count) || count < 2 || count > 120) {
+    throw new Error('Taksit sayısı 2 ile 120 arasında olmalı.');
+  }
+  if (!Number.isSafeInteger(cents) || cents < count || cents > maxCents || !validDate(date)) {
+    throw new Error('Tutarı ve ilk taksit tarihini kontrol et. Her taksit en az 1 kuruş olmalı.');
+  }
+  const billingDay = Number(date.slice(-2));
+  const amount = Math.floor(cents / count);
+  const remainder = cents % count;
+  return Array.from({ length: count }, (_, index) => {
+    const due = shiftDate(date, index, billingDay);
+    if (!due) throw new Error('Son taksit desteklenen tarih aralığının dışında.');
+    return { cents: amount + (index < remainder ? 1 : 0), date: due, installment: { number: index + 1, count } };
+  });
+}
+
+export function addExpenseInstallments(ledger, rows) {
+  const existing = ledger.expenses ?? [];
+  const known = new Set(existing.map(row => row.id));
+  if (rows.some(row => known.has(row.id))) throw new Error('Bu taksitler zaten kaydedilmiş.');
+  const updatedAt = Date.now();
+  return { ...ledger, ...readSpending([...existing, ...rows.map(row => ({ ...row, updatedAt }))]) };
+}
+
+export function undoExpenseInstallments(ledger, added) {
+  const expected = new Map(added.map(row => [row.id, JSON.stringify(row)]));
+  const expenses = ledger.expenses ?? [];
+  if (expenses.filter(row => expected.get(row.id) === JSON.stringify(row)).length !== added.length) {
+    throw new Error('Taksitlerden biri değişmiş. Plan geri alınamadı.');
+  }
+  const now = Date.now();
+  return { ...ledger, ...readSpending(expenses.map(row => expected.has(row.id)
+    ? { id: row.id, updatedAt: Math.max(now, row.updatedAt + 1), deleted: true } : row)) };
+}
+
 export function nextSubscriptionDue(plan, expenses = []) {
   let date = plan.firstDue;
   const billingDay = Number(date.slice(-2));
@@ -280,9 +322,11 @@ export function spendingYear(rows, today = dayInIstanbul()) {
 }
 
 // Display-only calendar; actual refunds retain negative amounts and plans never count as expenses.
-export function spendingCalendar(rows, plans, expenses, month) {
+export function spendingCalendar(rows, plans, expenses, month, today = dayInIstanbul()) {
   const events = rows.filter(row => row.date.startsWith(month)).map(row => ({
-    date:row.date, title:row.title || spendingCategories[row.category], cents:row.cents, kind:row.isRefund?'refund':'expense'
+    date: row.date, title: row.title || spendingCategories[row.category], cents: row.cents,
+    kind: row.isRefund ? 'refund' : row.installment && row.date > today ? 'due' : 'expense',
+    ...(row.installment && !row.isRefund ? { installment: row.installment } : {}),
   }));
   const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription')
     .map(row => row.id.slice(0,36)+'@'+row.occurrence));
