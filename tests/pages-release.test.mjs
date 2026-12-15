@@ -27,3 +27,11 @@ test('original dashboard layout is restored without the appearance selector', as
   assert.match(spending, /id="spending-calendar-month"/);
   assert.doesNotMatch(html, /id="layout-choice"/);
 });
+
+test('both published and local footers agree with the package version', async () => {
+  const {version} = JSON.parse(await readFile(new URL('../package.json', import.meta.url),'utf8'));
+  for (const path of ['../index.html','../public/index.html']) {
+    const html = await readFile(new URL(path, import.meta.url),'utf8');
+    assert.ok(html.includes('<strong id="app-version">v'+version+'</strong>'));
+  }
+});

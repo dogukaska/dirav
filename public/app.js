@@ -1,10 +1,10 @@
 import {
-  assets, balancesFor, changeMovement, costsFor, cryptoAssets, dayInIstanbul, defaultAssets, defaultMarket,
+  assertUnchanged, assets, balancesFor, changeMovement, costsFor, cryptoAssets, dayInIstanbul, defaultAssets, defaultMarket,
   ledger, mergeBackup, newLedger, previousBackup, dailyBackups, ledgerJournal, parseUnits, purchaseSources, restoreMovement, scale, scaleFor, validDate, validateBackup,
 } from './model.js';
 import { historicalQuote } from './purchase-prices.js';
 import { exportMovements, generatedId, importMovements, planMovements, sampleMovements } from './movements-csv.js';
-import { setupGoalPresets, setupMoneyInput } from './money-input.js';
+import { formatAmount, setupGoalPresets, setupMoneyInput } from './money-input.js';
 import { setupPurchaseCalendar } from './date-picker.js';
 import { setupTooltips } from './tooltip.js';
 import { setupAllocation } from './allocation.js';
@@ -116,7 +116,7 @@ const expandedHistory = new Set();
 let lastHistory = new Set();
 let historyRecords;
 let savingGoal = false;
-let goalBeingEdited;
+let goalBeingEdited, generalSnapshot;
 let goalEditorScope;
 let previousGoalCategory;
 let csvPreview;
@@ -714,6 +714,7 @@ function switchScope(key) {
   if (settingsDialog.open) settingsDialog.close();
   spendingUI.close();
   expandedHistory.clear();
+  historyQuery.value = '';
   historyLimit = 50;
   updateLedger(newLedger());
   loadLedger();
@@ -917,7 +918,7 @@ function openMovement(record) {
   const asset = assets.get(record.code);
   setText('movement-description', [asset.name, record.mode === 'add' ? 'Ekleme' : 'Çıkarma', timeFormat.format(record.at)].join(' · '));
   setText('movement-unit', asset.unit);
-  movementAmount.value = editableNumber.format(record.units / scaleFor(record.code));
+  movementAmount.value = formatAmount(record.units, String(scaleFor(record.code)).length - 1);
   select('movement-sale').hidden = record.mode !== 'subtract' || record.code === 'TRY';
   resetSale('movement', record.sale);
   showDeleteConfirmation(false);
@@ -1024,6 +1025,7 @@ function renderGoalFields() {
 function openGoalEditor(purpose) {
   goalEditorScope = scope;
   goalBeingEdited = purpose;
+  generalSnapshot = state.goal;
   generalCategory.disabled = Boolean(purpose);
   goalCategory.value = previousGoalCategory = purpose?.category ?? 'general';
   goalName.value = purpose?.name ?? '';
@@ -1036,7 +1038,7 @@ function openGoalEditor(purpose) {
 select('edit-goal').addEventListener('click', () => openGoalEditor());
 goalCategory.addEventListener('change', () => {
   const category = goalCategory.value;
-  if (category === 'general') setGoalAmountFields(state.goal?.units ? state.goal : undefined);
+  if (category === 'general') { generalSnapshot=state.goal; setGoalAmountFields(generalSnapshot); }
   else if (previousGoalCategory === 'general' && state.goal?.units) setGoalAmountFields();
   previousGoalCategory = category;
   renderGoalFields();
@@ -1047,7 +1049,7 @@ async function saveGoal(units, date) {
   const currency = goalCurrency.value;
   const key = goalEditorScope;
   const category = goalCategory.value;
-  const purpose = goalBeingEdited;
+  const purpose = goalBeingEdited, expectedGoal = generalSnapshot;
   const general = category === 'general';
   const customName = goalName.value.trim();
   savingGoal = true;
@@ -1055,6 +1057,7 @@ async function saveGoal(units, date) {
   try {
     await changeLedger(current => {
       if (general) {
+        assertUnchanged(current.goal, expectedGoal);
         return { ...current, goal: {
           currency, units, updatedAt: Math.max(Date.now(), (current.goal?.updatedAt ?? 0) + 1), ...(date ? { date } : {}),
         } };
@@ -1064,6 +1067,7 @@ async function saveGoal(units, date) {
       if (purpose && !existing) {
         throw new Error('Bu hedef tamamlanmış.');
       }
+      if (purpose) assertUnchanged(existing, purpose);
       const name = category === 'other' ? customName
         : existing?.category === category ? existing.name : purposeCategories[category];
       const goal = { id: purpose?.id ?? crypto.randomUUID(), name, category, currency, units, updatedAt: purposeTime(current), ...(date ? { date } : {}) };
@@ -1145,6 +1149,7 @@ movementDeleteForm.addEventListener('submit', event => {
 transactionDialog.addEventListener('close', stopPurchaseRequest);
 transactionDialog.addEventListener('cancel', event => { if (updating) event.preventDefault(); });
 transactionAsset.addEventListener('change', () => {
+  select('purchase-fee').value = '';
   purchasePrice.value = '';
   resetSale('transaction');
   syncAvailable();
@@ -1500,6 +1505,19 @@ window.addEventListener('online', showConnectivity);
 window.addEventListener('offline', showConnectivity);
 showConnectivity();
 
+function refreshDay() {
+  const now = Date.now(), today = dayInIstanbul(now);
+  if (select('today').dateTime === today) return;
+  select('today').textContent = dateFormat.format(now);
+  select('today').dateTime = today;
+  renderHistory();
+  renderAmounts();
+  spendingUI.render();
+  trend.updateMarket();
+}
+window.addEventListener('pageshow', refreshDay);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
+setInterval(() => { if (!document.hidden) refreshDay(); }, 30000);
 select('today').textContent = dateFormat.format(Date.now());
 select('today').dateTime = dayInIstanbul();
 renderCurrency();
@@ -1570,8 +1588,10 @@ select('export-spending').addEventListener('click',async()=>{
  const key=scope;
  try{
   const data=await ledger(null,key);if(key!==scope)return;
-  const rows=activeExpenses(data);
-  const columns=[['Tarih',r=>r.date],['Açıklama',r=>r.title],['Kategori',r=>spendingCategories[r.category]],['Tutar (TL)',r=>r.cents/100],['İade (TL)',r=>(r.refund?.cents??0)/100],['İade tarihi',r=>r.refund?.date],['Ödeme yöntemi',r=>r.paymentMethod]];
+  const rows=activeExpenses(data), today=dayInIstanbul();
+  const columns=[['Tarih',r=>r.date],['Açıklama',r=>r.title],['Kategori',r=>spendingCategories[r.category]],['Tutar (TL)',r=>r.cents/100],['İade (TL)',r=>(r.refund?.cents??0)/100],['İade tarihi',r=>r.refund?.date],['Ödeme yöntemi',r=>r.paymentMethod],
+    ['Taksit no',r=>r.installment?.number],['Taksit sayısı',r=>r.installment?.count],
+    ['Durum',r=>r.installment && r.date>today?'Planlanan':'Gerçekleşen']];
   download(financialCsv(rows,columns),'text/csv;charset=utf-8','dirav-harcamalar-'+dayInIstanbul()+'.csv');
  }catch(e){backupStatus(e.message);}
 });
@@ -1592,6 +1612,8 @@ select('journal-show').addEventListener('click',async()=>{
 select('undo-history').addEventListener('click',async()=>{
  const undo=undoStack.at(-1);if(!undo||undo.key!==scope){backupStatus('Geri alınabilir işlem yok.');return;}
  try{await changeLedger(undo.restore??(current=>restoreMovement(current,undo.entry,undo.nextId,undo.restoredId)),undo.key);
+ if(scope!==undo.key)return;
+ if(undoDeletion===undo)hideToast();
  const i=undoStack.indexOf(undo);if(i>=0)undoStack.splice(i,1);backupStatus('İşlem geri alındı.');}
  catch(e){backupStatus(e.message);}
 });

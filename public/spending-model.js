@@ -1,4 +1,4 @@
-import { assets, balancesFor, changeMovement, dayInIstanbul, restoreMovement, scale, validDate } from './model.js';
+import { assertUnchanged, assets, balancesFor, changeMovement, dayInIstanbul, restoreMovement, scale, validDate } from './model.js';
 import { assertPurposeTransaction, purposeTime } from './purpose-model.js';
 
 export const spendingCategories = {
@@ -117,6 +117,18 @@ export function saveSpendingRow(ledger, key, row) {
     { ...row, updatedAt: Math.max(Date.now(), row.updatedAt ?? 0, (previous?.updatedAt ?? 0) + 1) }];
   return { ...ledger, ...readSpending(key === 'expenses' ? next : ledger.expenses,
     key === 'subscriptions' ? next : ledger.subscriptions, key === 'spendingBudgets' ? next : ledger.spendingBudgets) };
+}
+
+// Validate the entire selection before applying one atomic bulk change.
+export function recategorizeExpenses(ledger, selected, category) {
+  const expected = new Map(selected.map(row => [row.id, row]));
+  if (!expected.size) return ledger;
+  const active = new Map(activeExpenses(ledger).map(row => [row.id, row]));
+  for (const [id, row] of expected) assertUnchanged(active.get(id), row);
+  const now = Date.now();
+  const rows = ledger.expenses.map(row => expected.has(row.id)
+    ? { ...row, category, updatedAt: Math.max(now, row.updatedAt + 1) } : row);
+  return { ...ledger, ...readSpending(rows) };
 }
 
 export function assertExpenseLinks(ledger) {
@@ -252,9 +264,10 @@ export function nextSubscriptionDue(plan, expenses = []) {
   return date;
 }
 
-export function recordSubscriptionPayment(ledger, id, due, today = dayInIstanbul()) {
+export function recordSubscriptionPayment(ledger, id, due, today = dayInIstanbul(), shown) {
   const plan = ledger.subscriptions?.find(row => row.id === id && !row.deleted);
   if (!due || !plan || due !== nextSubscriptionDue(plan, ledger.expenses)) throw new Error('Bu ödeme değişti. Listeyi tekrar kontrol et.');
+  if (shown) assertUnchanged(plan, shown);
   const baseId = id + '@' + due;
   const existing = new Set((ledger.expenses ?? []).map(row => row.id));
   // Keep deleted payments so offline copies cannot revive them. Devices correcting
