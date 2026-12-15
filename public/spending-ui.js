@@ -1,8 +1,9 @@
-import { assets, dayInIstanbul, parseUnits, scale, scaleFor, validDate } from './model.js';
+import { assertUnchanged, assets, dayInIstanbul, parseUnits, scale, scaleFor, validDate } from './model.js';
 import { setupAllocation } from './allocation.js';
 import { setupSpendingCsv } from './spending-csv.js';
 import { generatedId } from './movements-csv.js';
-import { addExpenseInstallments, expenseInstallments, undoExpenseInstallments, activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue,
+import { formatAmount } from './money-input.js';
+import { recategorizeExpenses, addExpenseInstallments, expenseInstallments, undoExpenseInstallments, activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue,
   recordSubscriptionPayment, restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow,
   paymentMethods, spendingCategories, spendingSummary, spendingYear, spendingCalendar, upcomingSubscriptionTotal } from './spending-model.js';
 
@@ -96,7 +97,9 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   });
   select('expense-template').addEventListener('click',()=>{
     if(!lastTemplate||edit?.row)return;
+    categoryEdited=true;
     name.value=lastTemplate.title;amount.value=String(lastTemplate.cents/100).replace('.',',');category.value=lastTemplate.category;method.value=lastTemplate.paymentMethod??'';
+    updateExpensePlan();
   });
   select('duplicates-show').addEventListener('click',()=>{
     const groups=expenseDuplicateGroups(state());
@@ -111,19 +114,16 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     const rows=shownExpenses.filter(r=>!r.isRefund&&r.category!==select('bulk-category').value);
     if(!rows.length||!confirm(rows.length+' kaydın kategorisi değiştirilsin mi?'))return;
     const account=scope(),nextCategory=select('bulk-category').value;
-    try{await changeLedger(current=>{
-      let next=current;
-      for(const row of rows){
-        const existing=current.expenses?.find(r=>r.id===row.id&&!r.deleted&&r.updatedAt===row.updatedAt);
-        if(!existing)throw Error('Bir kayıt değişti. Tekrar filtrele.');
-        next=saveSpendingRow(next,'expenses',{...existing,category:nextCategory});
-      }return next;
-    },account);say('Kategoriler güncellendi.');}catch(e){say(e.message);}
+    try {
+      await changeLedger(current=>recategorizeExpenses(current,rows,nextCategory),account);
+      if(scope()===account)say('Kategoriler güncellendi.');
+    } catch(e) { if(scope()===account)say(e.message); }
   });
   let entryLimit = 50;
   let calendarLimit = 20;
   const calendarMonth = select('spending-calendar-month');
-  calendarMonth.value = dayInIstanbul().slice(0,7);
+  let displayedMonth = dayInIstanbul().slice(0,7);
+  calendarMonth.value = displayedMonth;
   calendarMonth.addEventListener('change', () => { calendarLimit = 20; render(); });
   select('spending-calendar-more').addEventListener('click', () => { calendarLimit += 20; render(); });
   const csv = setupSpendingCsv({ state, scope, changeLedger, say, masked });
@@ -307,7 +307,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         ? state().purposeGoals?.find(goal => goal.id === withdrawal.goalId)?.name ?? 'Birikim hedefi' : 'Serbest birikim';
       savingsSource.replaceChildren(new Option(source, withdrawal.goalId ?? ''));
       savingsAsset.replaceChildren(new Option(assets.get(withdrawal.code).name, withdrawal.code));
-      savingsUnits.value = String(withdrawal.units / scaleFor(withdrawal.code)).replace('.', ',');
+      savingsUnits.value = formatAmount(withdrawal.units, String(scaleFor(withdrawal.code)).length - 1);
       select('spending-savings-units-field').hidden = savingsUnits.disabled = withdrawal.code === 'TRY';
       select('spending-savings-available').textContent = withdrawal.code === 'TRY'
         ? 'Harcama tutarını değiştirirsen birikim hareketi de güncellenir.'
@@ -388,7 +388,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         const code = savingsAsset.value;
         const units = code === 'TRY'
           ? withdrawal && row.source === 'goal' && row.cents === cents ? withdrawal.units : cents * (scale / 100)
-          : parseUnits(savingsUnits.value, { code, groupThousands: true });
+          : parseUnits(savingsUnits.value, { code });
         if (!code || !units) { error('Birikimden düşülecek varlığı ve miktarı gir.'); return; }
         fromSavings = { code, units, goalId: savingsSource.value };
       }
@@ -420,9 +420,11 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
           undo = { key: account, restore: latest => undoExpenseInstallments(latest, persisted) };
           return updated;
         }
-        const original = row && current[key]?.find(item => item.id === id && !item.deleted && item.updatedAt === row.updatedAt);
-        if (row && !original) {
-          throw new Error('Kayıt değişti. Ekranı kapatıp tekrar aç.');
+        const original = row && current[key]?.find(item => item.id === id && !item.deleted);
+        if (row) {
+          // Linked TRY amounts are derived from the withdrawal, not the raw expense.
+          const shown = withdrawal ? activeExpenses(current).find(item=>item.id===id) : original;
+          assertUnchanged(shown, row);
         }
         if (deleted && withdrawal) {
           const index = current.transactions.findIndex(entry => entry.id === withdrawal.id);
@@ -470,8 +472,10 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (window.confirm(question)) saveEditor(true);
   });
 
+  let budgetSnapshot;
   function updateBudgetAmount() {
-    const budget = state().spendingBudgets?.find(row => row.id === budgetCategory.value && row.cents);
+    budgetSnapshot = state().spendingBudgets?.find(row => row.id === budgetCategory.value);
+    const budget = budgetSnapshot?.cents ? budgetSnapshot : undefined;
     budgetAmount.value = budget ? String(budget.cents / 100).replace('.', ',') : '';
     budgetRemove.hidden = !budget;
     select('spending-budget-error').hidden = true;
@@ -489,7 +493,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   async function saveBudget(cents) {
     const status = select('spending-budget-error');
     const account = budgetAccount;
-    const id = budgetCategory.value;
+    const id = budgetCategory.value, expected = budgetSnapshot;
     if (budgetSubmit.disabled) return;
     if (cents === null) {
       status.textContent = 'Geçerli bir aylık tutar gir.';
@@ -499,7 +503,10 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }
     budgetSubmit.disabled = budgetRemove.disabled = true;
     try {
-      await changeLedger(ledger => saveSpendingRow(ledger, 'spendingBudgets', { id, cents }), account);
+      await changeLedger(ledger => {
+        assertUnchanged(ledger.spendingBudgets?.find(row=>row.id===id), expected);
+        return saveSpendingRow(ledger, 'spendingBudgets', { id, cents });
+      }, account);
       if (scope() === account) {
         budgetDialog.close();
         say(cents ? 'Kategori bütçesi kaydedildi.' : 'Kategori bütçesi kaldırıldı.');
@@ -542,7 +549,11 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
 
   function renderOverview(rows, plans, today) {
     const summary = spendingSummary(rows, today);
-    if(statsLedger!==state()||statsDate!==today){statsLedger=state();statsDate=today;cachedStats=spendingInsights(state(),today);}
+    if (statsLedger !== state() || statsDate !== today) {
+      select('duplicate-rows').replaceChildren();
+      statsLedger=state();statsDate=today;cachedStats=spendingInsights(state(),today);
+    }
+    if (masked()) select('duplicate-rows').replaceChildren();
     const stats=cachedStats;
     const insights=[['Günlük net ortalama',format(stats.daily)],['Ay sonu tahmini (aynı hız)',format(stats.forecast)],['Harcama kaydı olmayan gün',String(stats.noSpendingDays)],...stats.averages.map(a=>[a.n+' ay ortalaması',a.months?format(a.cents)+' · '+a.months+' ay':'—']),['En yüksek gün',stats.dayRecord?stats.dayRecord[0]+' · '+format(stats.dayRecord[1]):'—'],['En yüksek ay',stats.monthRecord?stats.monthRecord[0]+' · '+format(stats.monthRecord[1]):'—'],['En yüksek kategori',stats.categoryRecord?spendingCategories[stats.categoryRecord[0]]+' · '+format(stats.categoryRecord[1]):'—']];
     select('spending-insights').replaceChildren(...insights.map(([label,value])=>{const item=element('div');item.append(element('dt',label),element('dd',masked()?'••••':value));return item;}));
@@ -695,12 +706,13 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     return due < today ? 'Gecikti · ' + dateText(due) : due === today ? 'Bugün' : dateText(due);
   }
 
-  async function pay(id, due) {
+  async function pay(plan, due) {
+    const id = plan.id;
     if (pendingPayments.has(id)) return;
     pendingPayments.add(id);
     const account = scope();
     try {
-      await changeLedger(current => recordSubscriptionPayment(current, id, due), account);
+      await changeLedger(current => recordSubscriptionPayment(current, id, due, dayInIstanbul(), plan), account);
       if (account === scope()) say('Abonelik ödemesi harcamalara eklendi.');
     } catch (failure) {
       if (account === scope()) say(failure.message);
@@ -725,7 +737,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         element('p', subscriptionNames[row.interval] + ' · ' + format(row.cents) + (row.installments?' · '+row.installments+' taksit':''), 'insight-note'),
         element('p', 'Sıradaki ödeme · ' + dueText(due, today), 'insight-note'));
       const controls = element('div', '', 'spending-row-actions');
-      const markPaid = button('Ödendi', () => { markPaid.disabled = true; pay(row.id, due); });
+      const markPaid = button('Ödendi', () => { markPaid.disabled = true; pay(row, due); });
       markPaid.disabled = !due || pendingPayments.has(row.id);
       controls.append(button('Düzenle', () => openEditor('subscriptions', row)), markPaid);
       item.append(copy, controls);
@@ -737,6 +749,12 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (!active) return;
     const ledger = state();
     const today = dayInIstanbul();
+    const newMonth = today.slice(0,7);
+    if (displayedMonth !== newMonth) {
+      if (calendarMonth.value === displayedMonth) { calendarMonth.value = newMonth; calendarLimit = 20; }
+      if (month.value === displayedMonth) { month.value = ''; entryLimit = 50; }
+      displayedMonth = newMonth;
+    }
     const expenses = activeExpenses(ledger);
     const rows = expenseEntries(expenses);
     const plans = (ledger.subscriptions ?? []).filter(row => !row.deleted)
@@ -762,5 +780,9 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     entryLimit = 50;
     calendarLimit = 20;
     select('duplicate-rows').replaceChildren();
+    search.value = categoryFilter.value = month.value = '';
+    calendarMonth.value = displayedMonth = dayInIstanbul().slice(0,7);
+    lastTemplate = edit = budgetSnapshot = statsLedger = cachedStats = undefined;
+    shownExpenses = [];
   } };
 }

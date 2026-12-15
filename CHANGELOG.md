@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## v1.8.2
+
+- Hedef, hareket, bütçe, harcama ve abonelik işlemlerinde eski formlardan yapılan çakışan değişiklikler engellendi.
+- Küçük varlık miktarlarının düzenlenmesi, taksit önizlemesi ve gün/ay değişiminde özetlerin güncellenmesi düzeltildi.
+- Toplu kategori değişikliği tek seferde doğrulanıyor. Harcama CSV dosyası taksit numarasını, sayısını ve durumunu içeriyor.
+- Hesap geçişinde arama alanları, tutarlar gizlendiğinde mükerrer inceleme sonuçları temizleniyor.
+
 ## v1.8.1
 
 - İşlem araçları ve dönüşüm ekranı kaldırıldı; kayıtlar korundu.

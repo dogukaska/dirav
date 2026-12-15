@@ -1,4 +1,4 @@
-import { assets, parseUnits, scale } from './model.js';
+import { assertUnchanged, assets, parseUnits, scale } from './model.js';
 import { movePurposeUnits, purposeTime, readPurposes } from './purpose-model.js';
 
 const select = id => document.getElementById(id);
@@ -86,7 +86,7 @@ export function setupPurposeUI({ state, funds, scope, changeLedger, say, edit, s
   });
 
   function openCompletion(goal) {
-    completing = goal.id;
+    completing = goal;
     completionScope = scope();
     select('purpose-complete-note').textContent = goal.name + ' kapanacak. Kalan varlıklar serbest birikime aktarılacak.';
     error('purpose-complete-error');
@@ -95,9 +95,11 @@ export function setupPurposeUI({ state, funds, scope, changeLedger, say, edit, s
 
   submit('purpose-complete-form', completion, 'purpose-complete-error', async () => {
     const key = completionScope;
-    const id = completing;
+    const expected = completing, id = expected.id;
     await changeLedger(current => {
-      if (!activeGoals(current).some(goal => goal.id === id)) throw new Error('Bu hedef zaten tamamlanmış.');
+      const goal = activeGoals(current).find(row => row.id === id);
+      if (!goal) throw new Error('Bu hedef zaten tamamlanmış.');
+      assertUnchanged(goal, expected);
       const at = purposeTime(current);
       return { ...current, ...readPurposes(current.purposeGoals.map(goal => goal.id === id
         ? { ...goal, closedAt: at, updatedAt: at } : goal), current.purposeMoves) };

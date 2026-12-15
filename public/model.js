@@ -137,13 +137,23 @@ function parsePurchase(value) {
 
 const validId = id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
 
+// Compare the actual record shown in a form, not just a millisecond timestamp.
+// IndexedDB and JSON backups may enumerate identical fields in a different order.
+function sameRecord(a,b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b,key) && sameRecord(a[key],b[key]));
+}
+export function assertUnchanged(current, shown) {
+  if (!sameRecord(current, shown)) throw Error('Kayıt başka bir sekmede veya cihazda değişti. Ekranı kapatıp tekrar aç.');
+}
+
 export function changeMovement(current, original, units, sale) {
   const index = current.transactions.findIndex(row => row.id === original.id);
   if (index === -1) throw new Error('İşlem artık kayıtlı değil.');
   const entry = current.transactions[index];
-  if (entry.units !== original.units || entry.unitsUpdatedAt !== original.unitsUpdatedAt || entry.sale?.updatedAt !== original.sale?.updatedAt) {
-    throw new Error('İşlem başka bir sekmede değişti. Bu ekranı kapatıp tekrar aç.');
-  }
+  assertUnchanged(entry, original);
 
   const transactions = [...current.transactions];
   if (units === null) {
@@ -389,6 +399,7 @@ export async function ledger(update, key = 'main') {
         data = update(previous);
         if (data !== previous) {
           assertExpenseLinks(data);
+          assertExpenseRefunds(data);
           // Keep one validated pre-change snapshot, isolated by account, in the same atomic transaction.
           if (read.result) {
             let snapshot;
