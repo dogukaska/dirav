@@ -24,6 +24,9 @@ test('original dashboard layout is restored without the appearance selector', as
   assert.doesNotMatch(savings, /id="trend-chart"/);
   assert.match(history, /id="trend-chart"/);
   assert.match(spending, /class="allocation-ring"/);
+  assert.doesNotMatch(spending, /upcoming-link|spending-upcoming-total|Abonelik ekle/);
+  assert.match(spending, /id="recent-expenses"/);
+  assert.match(html, /data-new-spending="subscriptions"/);
   const entries = html.slice(html.indexOf('id="spending-entries"'), html.indexOf('id="spending-subscriptions"'));
   assert.match(entries, /id="expense-reports"/);
   for (const id of ['spending-calendar-month', 'spending-year-summary', 'spending-categories']) {

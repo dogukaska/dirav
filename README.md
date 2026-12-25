@@ -20,7 +20,7 @@ Dirav bu cihazda son kullandığın bölümü (Harcamalarım veya Birikimlerim) 
 
 - Takvimde bir simgeye dokunarak o günün tüm vadelerini görebilirsin. Ay adına dokununca bu aya dönersin.
 - Yaklaşan ödemeler listesinden aboneliğe dokunup **Ödendi** seçeneğini onayladığında ödeme bugünün harcamalarına eklenir. Uygulama otomatik tahsilat yapmaz.
-- Takvimdeki kalan tutar seçili ayın ödenmemiş vadelerinin toplamıdır. Ana ekrandaki 30 günlük özet bugünden başlar.
+- Takvimdeki kalan tutar seçili ayın ödenmemiş vadelerinin toplamıdır. Ödenen abonelikler diğer harcamalarla birlikte Genel sekmesine yansır.
 
 ## Bilgisayarda çalıştır
 

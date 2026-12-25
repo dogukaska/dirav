@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.8.5
+
+- Genel sekmesindeki abonelik kısayolu ve vade uyarısı kaldırıldı. Kaydedilen ödemeler harcamalarda görünmeye devam ediyor.
+
 ## v1.8.4
 
 - Kategori karşılaştırması, yıllık karşılaştırma ve harcama takvimi Harcamalar sekmesindeki Raporlar ve takvim bölümüne taşındı.

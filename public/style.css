@@ -859,11 +859,7 @@ details[open] > .billing-item > strong::after { transform: rotate(90deg); }
 .spending-summary .total { font-size: clamp(2rem, 8vw, 2.75rem); margin: 2px 0; }
 .spending-comparison:empty { display: none; }
 .spending-quick { margin-top: 10px; min-height: 40px; }
-.spending-recent { padding-top: 10px; }
-#upcoming-link, .recent-row { width: 100%; display: flex; align-items: center; gap: 9px; border: none; background: transparent; color: inherit; text-align: left; font-size: .84rem; min-height: 44px; padding: 5px 0; }
-#upcoming-link { background: var(--soft); color: var(--green); border-radius: 12px; padding: 6px 12px; }
-#upcoming-link strong { margin-left: auto; }
-#upcoming-link span:last-child { font-size: 1.3rem; }
+.recent-row { width: 100%; display: flex; align-items: center; gap: 9px; border: none; background: transparent; color: inherit; text-align: left; font-size: .84rem; min-height: 44px; padding: 5px 0; }
 .recent-row { border-top: 1px solid var(--row-line); }
 .recent-row span:not(.service-logo) { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent-row small { color: var(--muted); }
