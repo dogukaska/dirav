@@ -31,7 +31,7 @@ test('a plain launch restores spending without pushing history or overriding exp
 test('brand matching uses complete words and ships every icon offline', async () => {
   for (const [name, key] of [['OpenAI Codex', 'codex'], ['Cloud', 'claude'], ['Claude Pro', 'claude'],
     ['Grok Bot', 'grokbot'], ['Grokbot', 'grokbot'], ['Grok', 'grok'], ['iCloud+', 'icloud'],
-    ['SPOTİFY Aile', 'spotify'], ['Adobe Creative Cloud', 'adobe'], ['Maximum', undefined]]) {
+    ['SPOTİFY Aile', 'spotify'], ['Adobe Creative Cloud', 'adobe'], ['Duolingo Max', 'duolingo'], ['Super Duo Lingo', 'duolingo'], ['DUOLİNGO', 'duolingo'], ['Maximum', undefined]]) {
     assert.equal(serviceKey(name), key);
   }
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
@@ -56,4 +56,15 @@ test('same-day charges, early payments, cancellations and final installments use
   assert.equal(subscriptionMonth([{ ...first, deleted: true }], [payment], '2028-02').remaining, 0);
   assert.deepEqual(subscriptionMonth(plans, [], '2028-03').events, []);
   assert.equal(subscriptionMonth(plans, [], '2029-02').events[0].date, '2029-02-28');
+});
+
+test('the local logo catalog matches multiword names and stays available offline', async () => {
+  const { extraLogos } = await import('../public/extra-logos.js');
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(worker.includes('./public/extra-logos.js'));
+  for (const key of Object.keys(extraLogos)) assert.equal(serviceKey(key), key);
+  assert.equal(serviceKey('YouTube Music Premium'), 'youtubemusic');
+  assert.equal(serviceKey('Nord VPN Max'), 'nordvpn');
+  assert.equal(serviceKey('Zoomer'), undefined);
+  assert.equal(serviceKey('Max'), 'max');
 });

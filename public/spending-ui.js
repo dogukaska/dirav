@@ -1,3 +1,4 @@
+import { extraLogos } from './extra-logos.js';
 import { setupPager } from './pagination.js';
 import { serviceKey } from './services.js';
 import { assertUnchanged, assets, dayInIstanbul, parseUnits, scale, scaleFor, validDate } from './model.js';
@@ -36,7 +37,19 @@ function serviceLogo(title) {
   logo.setAttribute('aria-hidden', 'true');
   const fallback = () => { logo.textContent = Array.from(title.trim())[0]?.toLocaleUpperCase('tr') || '?'; };
   if (!key) fallback();
-  else {
+  else if (Object.hasOwn(extraLogos, key)) {
+    const [hex, shape] = extraLogos[key];
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '-4 -4 32 32');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', shape);
+    path.setAttribute('fill', '#' + hex);
+    const [r, g, b] = hex.match(/../g).map(channel => parseInt(channel, 16));
+    if (r * .299 + g * .587 + b * .114 > 185) svg.classList.add('bright-logo');
+    svg.append(path);
+    logo.append(svg);
+  } else {
     const img = element('img');
     img.alt = '';
     img.addEventListener('error', fallback, { once: true });
@@ -112,8 +125,27 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     preview.hidden = edit?.key !== 'subscriptions' || !name.value.trim();
     preview.replaceChildren(...(preview.hidden ? [] : [serviceLogo(name.value)]));
   }
+  const renewal = select('subscription-renewal');
+  let once = false;
+  function setRenewal(single) {
+    once = single;
+    select('renew-monthly').setAttribute('aria-pressed', String(!once));
+    select('renew-once').setAttribute('aria-pressed', String(once));
+    updateInstallments();
+  }
+  select('renew-monthly').addEventListener('click', () => setRenewal(false));
+  select('renew-once').addEventListener('click', () => setRenewal(true));
+
   function updateInstallments() {
-    select('installment-field').hidden = installments.disabled = interval.disabled || interval.value !== 'monthly';
+    renewal.hidden = interval.disabled || interval.value !== 'monthly';
+    select('installment-field').hidden = installments.disabled = renewal.hidden || once;
+    if (interval.disabled) return;
+    const single = !renewal.hidden && once;
+    select('spending-date-label').textContent = single ? 'Ödeme tarihi' : 'İlk ödeme tarihi';
+    const note = single ? 'Yalnızca seçtiğin tarihte bir harcama kaydedilir. Sonraki aylarda tekrarlanmaz.'
+      : renewal.hidden ? 'Tutar her yıl ödeme tarihinde tek kalemde harcamalara eklenir.'
+      : 'İlk ödeme tarihinden itibaren her ay ödeme gününde harcama otomatik kaydedilir.';
+    select('subscription-auto-note').textContent = note + ' Dirav para çekmez.';
   }
   interval.addEventListener('change', updateInstallments);
   name.addEventListener('input', previewService);
@@ -298,7 +330,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     categoryEdited=false;
     method.value=row?.paymentMethod??'';
     select('payment-method-field').hidden=subscription;method.disabled=subscription;
-    installments.value = row?.installments ?? '';
+    installments.value = row?.installments > 1 ? row.installments : '';
     expensePlan.hidden = subscription || Boolean(row);
     expensePlan.open = false;
     expenseCount.value = '';
@@ -332,7 +364,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     category.value = row?.category ?? lastManual?.category ?? 'groceries';
     lastTemplate=lastManual;select('expense-template').hidden=subscription||Boolean(row)||!lastTemplate;
     interval.value = row?.interval ?? 'monthly';
-    updateInstallments();
+    setRenewal(row?.installments === 1);
     previewService();
     savings.open = Boolean(withdrawal);
     const sources = [{ id: '', name: 'Serbest birikim' }, ...(state().purposeGoals ?? []).filter(goal => goal.closedAt === undefined)];
@@ -394,10 +426,11 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       if(!subscription&&method.value)next.paymentMethod=method.value;
       if (row?.installment) next.installment = row.installment;
       if(subscription){
-        if (!installments.disabled && installments.value) {
+        if (interval.value === 'monthly' && once) next.installments = 1;
+        else if (!installments.disabled && installments.value) {
           const count = Number(installments.value);
-          if (!Number.isInteger(count) || count < 1 || count > 120) {
-            error('Taksit sayısı 1–120 arasında olmalı.');
+          if (!Number.isInteger(count) || count < 2 || count > 120) {
+            error('Taksit sayısı 2–120 arasında olmalı.');
             return;
           }
           next.installments = count;
@@ -754,7 +787,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   }
 
   function monthlyEquivalent(plans) {
-    return Math.round(plans.filter(p=>p.due).reduce((sum, { row }) => sum + row.cents / (row.interval === 'yearly' ? 12 : 1), 0));
+    return Math.round(plans.filter(p => p.due && p.row.installments !== 1).reduce((sum, { row }) => sum + row.cents / (row.interval === 'yearly' ? 12 : 1), 0));
   }
 
   function dueText(due, today) {
@@ -764,6 +797,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
 
   let billingMonth, selectedDate;
   const subscriptionPager = setupPager('subscription-pages', 'subscriptions-list', render);
+  const completedPager = setupPager('completed-pages', 'completed-subscriptions', render);
   const cancelledPager = setupPager('cancelled-pages', 'cancelled-subscriptions', render);
   const sort = select('subscription-sort');
   sort.addEventListener('change', () => {
@@ -892,25 +926,32 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       const item=element('li','','spending-row');
       item.append(element('strong',masked()?'••••':p.title??history.at(-1)?.title??'İptal edilen abonelik'),element('span',history.length+' ödeme · '+format(history.reduce((s,r)=>s+r.cents,0)),'insight-note'));return item;
     }));
-    select('subscription-total').textContent = plans.length
+    const upcoming = plans.filter(p => p.due);
+    const completed = plans.filter(p => !p.due).sort((a,b) => b.row.firstDue.localeCompare(a.row.firstDue));
+    select('completed-plans').hidden = !completed.length;
+    select('completed-subscriptions').replaceChildren(...completedPager.visible(completed).map(subscriptionItem));
+    select('subscription-total').textContent = upcoming.length
       ? 'Aylık karşılığı ' + format(monthlyEquivalent(plans))
-      : 'İlk aboneliğini eklediğinde ödeme günleri burada görünür.';
+      : completed.length ? 'Yaklaşan ödeme yok.' : 'İlk aboneliğini eklediğinde ödeme günleri burada görünür.';
     renderBilling(today);
-    const ordered = [...plans];
+    const ordered = upcoming;
     if (sort.value === 'price') ordered.sort((a, b) => b.row.cents - a.row.cents);
     if (sort.value === 'name') ordered.sort((a, b) => a.row.title.localeCompare(b.row.title, 'tr'));
-    select('subscriptions-list').replaceChildren(...subscriptionPager.visible(ordered).map(({ row, due }) => {
+    select('subscriptions-list').replaceChildren(...subscriptionPager.visible(ordered).map(subscriptionItem));
+
+    function subscriptionItem({ row, due }) {
       const item = element('li');
       const summary = button('', () => openEditor('subscriptions', row), 'billing-item');
-      summary.setAttribute('aria-label', row.title + ' · ' + format(row.cents) + ' · ' + dueText(due, today) + ' · Düzenle');
+      const frequency = row.installments === 1 ? 'Tek seferlik' : row.installments
+        ? row.installments + ' taksit' : subscriptionNames[row.interval];
+      const detail = (due ? dueText(due, today) : dateText(row.firstDue)) + ' · ' + frequency;
+      summary.setAttribute('aria-label', row.title + ' · ' + format(row.cents) + ' · ' + detail + ' · Düzenle');
       const copy = element('span');
-      copy.append(element('strong', row.title),
-        element('span', dueText(due, today) + ' · ' + subscriptionNames[row.interval]
-          + (row.installments ? ' · ' + row.installments + ' taksit' : ''), 'insight-note'));
+      copy.append(element('strong', row.title), element('span', detail, 'insight-note'));
       summary.append(serviceLogo(row.title), copy, element('strong', format(row.cents)));
       item.append(summary);
       return item;
-    }));
+    }
   }
 
   function render() {
@@ -951,6 +992,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     entriesPager.reset();
     calendarPager.reset();
     subscriptionPager.reset();
+    completedPager.reset();
     cancelledPager.reset();
     select('duplicate-rows').replaceChildren();
     search.value = categoryFilter.value = month.value = '';

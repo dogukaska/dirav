@@ -51,3 +51,22 @@ test('changing the billing day does not post a second charge for the same month'
   const next = recordDueSubscriptions(edited,'2028-02-14');
   assert.deepEqual(next.expenses.map(row => row.date), ['2028-01-10','2028-02-14']);
 });
+
+test('one-time plans contribute one payment even after restoring a backup months later', () => {
+  const start = example({ installments: 1 });
+  const plan = start.subscriptions[0];
+  assert.equal(subscriptionMonth([plan], [], '2028-01').remaining, 9800);
+  assert.equal(subscriptionMonth([plan], [], '2028-02').remaining, 0);
+  const data = recordDueSubscriptions(validateBackup(start), '2028-09-20');
+  assert.deepEqual(data.expenses.map(r => [r.date, r.cents]), [['2028-01-31', 9800]]);
+  assert.equal(nextSubscriptionDue(plan, data.expenses), null);
+  assert.equal(recordDueSubscriptions(data, '2030-01-31'), data);
+});
+
+test('monthly and yearly renewals post the full amount only on their billing dates', () => {
+  const monthly = recordDueSubscriptions(example(), '2028-03-30');
+  assert.deepEqual(monthly.expenses.map(r => r.date), ['2028-01-31', '2028-02-29']);
+  const annual = recordDueSubscriptions(example({ interval: 'yearly' }), '2029-01-30');
+  assert.deepEqual(annual.expenses.map(r => [r.date,r.cents]), [['2028-01-31',9800]]);
+  assert.equal(nextSubscriptionDue(annual.subscriptions[0], annual.expenses), '2029-01-31');
+});
