@@ -873,7 +873,8 @@ details[open] > .billing-item > strong::after { transform: rotate(90deg); }
 #spending-list .spending-row > div:not(.spending-row-actions) { flex: 1; min-width: 80px; }
 .report + .report { border-top: 1px solid var(--line); }
 .report > summary { padding: 14px 0; font-size: .92rem; font-weight: 650; cursor: pointer; }
-#spending-overview > section:last-child { padding-bottom: 0; }
+#expense-reports[open] { padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; }
+#expense-reports summary { width: 100%; }
 #spending-alerts:not([hidden]) { margin: 4px 0 10px; color: var(--danger); }
 #spending-filter-panel summary { padding: 10px 0; }
 @media (min-width: 800px) {

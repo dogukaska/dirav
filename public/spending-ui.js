@@ -659,6 +659,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       const control = button('', () => {
         month.value = today.slice(0, 7);
         categoryFilter.value = row.key;
+        select('expense-reports').open = false;
         search.value = '';
         select('spending-filter-panel').open = true;
         entryLimit = 50;

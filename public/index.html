@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8f9f5">
   <meta name="description" content="Dirav, kişisel birikim ve canlı piyasa takibi.">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.frankfurter.dev https://api.exchange.coinbase.com https://fipnkknquezczlohssms.supabase.co; img-src 'self' blob:; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.frankfurter.dev https://api.exchange.coinbase.com https://data-api.binance.vision https://fipnkknquezczlohssms.supabase.co; img-src 'self' blob:; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Dirav — Birikimlerim</title>
   <link rel="icon" href="./logo.svg" type="image/svg+xml">
   <script src="./theme.js"></script>
@@ -363,24 +363,6 @@
         <div class="panel-heading"><h2 id="spending-budgets-title">Kategori bütçeleri</h2><button type="button" class="quiet" id="spending-budget-open">Bütçe belirle</button></div>
         <ul class="rows" id="spending-budgets" hidden></ul>
       </section>
-      <section class="card panel spending-panel" aria-label="Harcama raporları">
-        <details class="report"><summary>Kategori karşılaştırması</summary>
-          <p class="insight-note" id="spending-insight" hidden></p>
-          <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
-          <ul class="rows" id="spending-categories"></ul>
-        </details>
-        <details class="report"><summary>Yıllık karşılaştırma</summary>
-          <p class="insight-note" id="spending-year-summary"></p>
-          <details class="history-search"><summary>Harcama analizi</summary><dl id="spending-insights" class="period-values"></dl><p id="spending-anomalies" class="insight-note"></p></details>
-          <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
-        </details>
-        <details class="report"><summary>Harcama takvimi</summary>
-          <label class="field">Ay<input type="month" min="1900-01" max="9999-12" id="spending-calendar-month"></label>
-          <p id="spending-calendar-note" class="insight-note"></p>
-          <ul class="rows" id="spending-calendar-rows"></ul>
-          <button class="quiet" type="button" id="spending-calendar-more" hidden>Daha fazla göster</button>
-        </details>
-      </section>
     </div>
     <div class="dashboard goals-dashboard" id="spending-entries" data-spending-page="entries" hidden>
       <section class="card panel spending-panel" aria-labelledby="spending-list-title">
@@ -391,6 +373,25 @@
           <label class="field">Kategori<select id="spending-filter-category"></select></label>
         </div><button class="quiet" id="spending-filter-reset" type="button">Filtreleri temizle</button></details>
         <label class="field"><input aria-label="Harcama ara" placeholder="Açıklama, kategori veya tutar ara" id="spending-search" type="search" autocomplete="off"></label>
+        <details id="expense-reports" class="history-search">
+          <summary>Raporlar ve takvim</summary>
+          <details class="report"><summary>Kategori karşılaştırması</summary>
+            <p class="insight-note" id="spending-insight" hidden></p>
+            <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
+            <ul class="rows" id="spending-categories"></ul>
+          </details>
+          <details class="report"><summary>Yıllık karşılaştırma</summary>
+            <p class="insight-note" id="spending-year-summary"></p>
+            <details class="history-search"><summary>Harcama analizi</summary><dl id="spending-insights" class="period-values"></dl><p id="spending-anomalies" class="insight-note"></p></details>
+            <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
+          </details>
+          <details class="report"><summary>Harcama takvimi</summary>
+            <label class="field">Ay<input type="month" min="1900-01" max="9999-12" id="spending-calendar-month"></label>
+            <p id="spending-calendar-note" class="insight-note"></p>
+            <ul class="rows" id="spending-calendar-rows"></ul>
+            <button class="quiet" type="button" id="spending-calendar-more" hidden>Daha fazla göster</button>
+          </details>
+        </details>
         <details class="history-search"><summary>Harcama araçları</summary><p id="duplicate-note" class="insight-note"></p><button id="duplicates-show" type="button" class="quiet">Olası mükerrerleri incele</button><ul id="duplicate-rows" class="rows"></ul>
           <label class="field">Seçili sonuçların kategorisi<select id="bulk-category"></select></label><button id="bulk-category-apply" type="button" class="quiet">Filtrelenen kayıtların kategorisini değiştir</button></details>
         <p id="spending-list-note" class="insight-note" role="status"></p>
@@ -440,7 +441,7 @@
         <details class="history-search"><summary>İptal edilen abonelikler</summary><ul id="cancelled-subscriptions" class="rows"></ul></details>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.3</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.4</strong></nav></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">

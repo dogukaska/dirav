@@ -15,6 +15,7 @@ export function watchMarket(update) {
   let stream;
   let lastReceived = 0;
   let lastSaved = 0;
+  let savedPriceCount = 0;
   let request;
   const active = () => navigator.onLine && !document.hidden;
 
@@ -37,7 +38,10 @@ export function watchMarket(update) {
     }
     data=retainLastQuotes(data,snapshot);
     show(data);
-    if (Date.now() - lastSaved >= 10_000 && (Object.keys(data.prices).length || Object.keys(data.crypto ?? {}).length)) {
+    // Feeds finish independently. Persist newly available pairs before the next tick.
+    const count = Object.keys(data.prices).length + Object.keys(data.crypto ?? {}).length;
+    if (count && (count > savedPriceCount || Date.now() - lastSaved >= 10_000)) {
+      savedPriceCount = count;
       try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
       lastSaved = Date.now();
     }

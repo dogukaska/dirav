@@ -121,6 +121,7 @@ export const purchaseSources = {
   history: 'Frankfurter',
   harem: 'Harem Altın',
   truncgil: 'Truncgil Finans',
+  binance: 'Binance · TL',
   coinbase: 'Coinbase · USD/TL',
   cryptoHistory: 'Coinbase / Frankfurter',
 };
