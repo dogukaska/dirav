@@ -3,7 +3,7 @@
 ## v1.10.0
 
 - Harcamalar ekranı İşlemler, Raporlar ve Takvim görünümlerine ayrıldı. Satıra dokunarak düzenleme ve tek satırda filtreleme eklendi.
-- Kategoriler ve yıllar grafiklerle karşılaştırılıyor. Aynı dönemi kapsayan ortalamalar bir kez gösteriliyor.
+- Yıllık raporda tutarlar çizgi grafiğiyle, iki yılın aylık farkları noktalarla gösteriliyor. Aynı dönemi kapsayan ortalamalar bir kez gösteriliyor.
 - Takvimde gün seçilerek o günün net harcaması ve işlemleri görülebilir.
 
 ## v1.9.7

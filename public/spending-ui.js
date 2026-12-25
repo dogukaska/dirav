@@ -769,40 +769,112 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }));
   }
 
-  function drawYear(yearly, today) {
+  let differenceMode = false;
+  const graphSwitch = select('year-mode');
+  for (const control of graphSwitch.children) {
+    control.addEventListener('click', () => {
+      differenceMode = control.dataset.series === 'difference';
+      render();
+    });
+  }
+
+  function drawYear(yearly, today, rows) {
+    const { year, previousYear } = yearly;
     const months = yearly.months.slice(0, Number(today.slice(5,7)));
     const caption = dateText(today).split(' ').slice(0,2).join(' ');
     select('year-period').textContent = '1 Oca – ' + caption + ' · Aynı dönem karşılaştırması';
-    pair('spending-year-summary', [yearly.year,yearly.previousYear], [yearly.total, yearly.previousTotal]);
-    const values = months.flatMap(m => [m.current, m.previous]);
-    const low = Math.min(0,...values);
-    const high = Math.max(0,...values);
-    const range = high - low || 1;
+    pair('spending-year-summary', [year,previousYear], [yearly.total, yearly.previousTotal]);
     const chart = select('year-chart');
-    chart.style.setProperty('--origin', masked() ? '100%' : (1 + low / range) * 100 + '%');
     const detail = select('year-detail');
-    chart.hidden = detail.hidden = masked();
+    chart.hidden = detail.hidden = graphSwitch.hidden = masked();
     if (masked()) { chart.replaceChildren(); detail.replaceChildren(); return; }
-    const monthName = m => monthFormat.format(new Date(yearly.year+'-'+m.month+'-01T00:00:00Z')).split(' ')[0];
+    for (const control of graphSwitch.children) {
+      control.setAttribute('aria-pressed', String((control.dataset.series === 'difference') === differenceMode));
+    }
+    const previousMonths = new Set(rows.filter(row => row.date.startsWith(previousYear + '-') &&
+      row.date.slice(5) <= today.slice(5)).map(row => row.date.slice(5,7)));
+    const delta = m => m.current - m.previous;
+    const values = differenceMode ? months.map(m => previousMonths.has(m.month) ? delta(m) : 0) : months.flatMap(m => [m.current, m.previous]);
+    const domain = Math.max(...values.map(Math.abs)) || 100;
+    const unit = 10 ** Math.floor(Math.log10(domain));
+    const limit = Math.ceil(domain / unit * 2) * unit / 2;
+    const low = Math.min(...values) < 0 ? -limit : 0;
+    const high = Math.max(...values) > 0 || !low ? limit : 0;
+    const y = value => 148 - 136 * (value - low) / (high - low);
+    const x = i => 320 * (i + .5) / months.length;
+    const svg = (tag, attrs) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg',tag);
+      for (const [key,value] of Object.entries(attrs)) node.setAttribute(key, value);
+      return node;
+    };
+    const plot = svg('svg',{viewBox:'0 0 320 160',preserveAspectRatio:'none','aria-hidden':'true'});
+    const compact = new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:limit < 200 ? 2 : 1});
+    const scale = element('div','','year-scale');
+    for (let i=0; i<=4; i++) {
+      const value = high - i * (high - low) / 4;
+      const height = y(value);
+      plot.append(svg('path',{d:'M0 '+height+'H320',stroke:value===0?'var(--muted)':'var(--line)','stroke-opacity':value === 0 ? .55 : 1}));
+      if (i % 2 === 0) {
+        const tick = element('span',compact.format(value / 100).replace(/\s*B$/, ' bin'));
+        tick.style.top = height+'px';
+        scale.append(tick);
+      }
+    }
+    const guide = svg('path',{stroke:'var(--green)','stroke-dasharray':'3 4','stroke-opacity':.6});
+    plot.append(guide);
+    if (!differenceMode) {
+      const gradient = svg('linearGradient',{id:'year-shade',x1:0,x2:0,y1:0,y2:1});
+      for (const [offset,opacity] of [[0,.26],[1,.015]]) {
+        gradient.append(svg('stop',{offset,'stop-color':'var(--series)','stop-opacity':opacity}));
+      }
+      plot.append(gradient);
+      for (const key of ['current','previous']) {
+        if (key === 'previous' && !previousMonths.size) continue;
+        // Horizontal tangents keep each segment between its two observed amounts.
+        let path = 'M'+x(0)+' '+y(months[0][key]);
+        for (let i=1;i<months.length;i++) {
+          const mid = (x(i-1) + x(i)) / 2;
+          path += ' C'+mid+' '+y(months[i-1][key])+' '+mid+' '+y(months[i][key])+' '+x(i)+' '+y(months[i][key]);
+        }
+        if (key === 'current' && low === 0) {
+          plot.append(svg('path',{d:path+' V148 H'+x(0)+'Z',fill:'url(#year-shade)'}));
+        }
+        plot.append(svg('path',{d:path,fill:'none',stroke:key==='current'?'var(--series)':'var(--previous)',
+          'stroke-width':key==='current'?2.8:2.2,'stroke-dasharray':key==='previous'?'5 4':'none'}));
+      }
+    }
+    chart.replaceChildren(scale,plot);
+    if (differenceMode && !previousMonths.size) {
+      chart.hidden = true;
+      detail.replaceChildren(element('small', previousYear + ' için karşılaştırılacak harcama kaydı yok.'));
+      return;
+    }
+    const monthName = m => monthFormat.format(new Date(year+'-'+m.month+'-01T00:00:00Z')).split(' ')[0];
+    const change = m => !previousMonths.has(m.month) ? 'kayıt yok' : delta(m) ? format(Math.abs(delta(m))) + (delta(m)>0?' fazla':' az') : 'Fark yok';
     function highlight(m) {
       chartMonth = m.month;
-      for (const bar of chart.children) bar.setAttribute('aria-pressed',String(bar.dataset.month === m.month));
-      detail.replaceChildren(element('strong',monthName(m)),element('span',yearly.year+' · '+format(m.current)),element('span',yearly.previousYear+' · '+format(m.previous)));
+      guide.setAttribute('d','M'+x(months.indexOf(m))+' 3V156');
+      for (const btn of chart.querySelectorAll('button')) btn.setAttribute('aria-pressed',String(btn.dataset.month === m.month));
+      detail.replaceChildren(element('strong',monthName(m)),element('span',year+' · '+format(m.current)),element('span',previousYear+' · '+format(m.previous)));
+      if (differenceMode) detail.append(element('small',previousMonths.has(m.month)
+        ? previousYear+' yılına göre '+change(m) : 'Geçen yıl bu ay için kayıt yok.'));
     }
-    chart.replaceChildren(...months.map(m => {
-      const bar = button('', () => highlight(m), 'year-column');
-      bar.dataset.month = m.month;
-      bar.setAttribute('aria-label', monthName(m)+' · '+yearly.year+' '+format(m.current)+' · '+yearly.previousYear+' '+format(m.previous));
-      const plot = element('span');
-      for (const value of [m.current, m.previous]) {
-        const column = element('i');
-        column.style.height = Math.abs(value) * 100 / range + '%';
-        column.style.bottom = (Math.min(0,value) - low) * 100 / range + '%';
-        plot.append(column);
+    months.forEach(m => {
+      const column = button('', () => highlight(m), 'year-column');
+      column.dataset.month = m.month;
+      column.setAttribute('aria-label', [monthName(m),year+' '+format(m.current),previousYear+' '+format(m.previous),change(m)].join(' · '));
+      for (const key of differenceMode ? ['delta'] : ['previous','current']) {
+        if (key === 'delta' && !previousMonths.has(m.month)) continue;
+        if (key === 'previous' && !previousMonths.size) continue;
+        const value = key === 'delta' ? delta(m) : m[key];
+        const dot = element('i','','dot-'+key);
+        dot.style.top = y(value)+'px';
+        if (key === 'delta') dot.dataset.sign = Math.sign(value);
+        column.append(dot);
       }
-      bar.append(plot,element('small',monthName(m).slice(0,3)));
-      return bar;
-    }));
+      column.append(element('small',monthName(m).slice(0,3)));
+      chart.append(column);
+    });
     highlight(months.find(m => m.month === chartMonth) ?? months.at(-1));
   }
 
@@ -841,7 +913,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     drawStats(stats,today);
     select('duplicate-note').textContent=stats.duplicateGroups.length?stats.duplicateGroups.length+' olası mükerrer grup.':'Olası mükerrer yok.';
     renderBudgets(summary);
-    drawYear(spendingYear(rows,today), today);
+    drawYear(spendingYear(rows,today), today, rows);
     drawCalendar(rows,today);
     const exceeded=(state().spendingBudgets??[]).filter(b=>b.cents && (summary.categories.find(c=>c.key===b.id)?.current??0)>b.cents).length;
     const alert=select('spending-alerts');

@@ -935,7 +935,7 @@ dialog::backdrop { background: #13251c68; }
 .report-pair, #spending-insights { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
 .report-pair div, #spending-insights div { padding: 12px; border-radius: 13px; background: var(--field-fill); color: var(--muted); font-size: .8rem; }
 .report-pair span::before, #year-detail span::before { display: inline-block; content: ''; width: 9px; height: 9px; background: var(--series); border-radius: 3px; margin-right: 6px; }
-.report-pair div + div span::before, #year-detail span:last-child::before { background: var(--previous); }
+.report-pair div + div span::before, #year-detail span:last-of-type::before { background: var(--previous); }
 .report-pair strong, #spending-insights dd { display: block; font-size: clamp(1rem,4.7vw,1.42rem); color: var(--ink); margin: 5px 0 0; font-weight: 710; letter-spacing: -.035em; overflow-wrap: anywhere; }
 #spending-categories .spending-category-button { padding: 10px 1px; grid-template-columns: minmax(0,1fr) fit-content(43%); gap: 6px 16px; overflow-wrap: anywhere; }
 .spending-category-button > span:first-of-type { grid-row: 1/3; grid-column: 2; align-self: center; font-weight: 650; }
@@ -943,13 +943,23 @@ dialog::backdrop { background: #13251c68; }
 .category-tracks { grid-column: 1; display: grid; gap: 3px; }
 .category-tracks i { border-radius: 6px; background: var(--series); height: 6px; }
 .category-tracks i + i { background: var(--previous); height: 4px; }
-#year-chart { display: flex; min-height: 178px; align-items: stretch; background: repeating-linear-gradient(transparent 0 36px, var(--line) 36px 37px); }
-.year-column { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: .83rem; border-radius: 7px; }
-.year-column[aria-pressed=true] { background: var(--soft); color: var(--green); font-weight: bold; }
-.year-column span { display: block; height: 144px; position: relative; }
-.year-column i { position: absolute; left: 19%; width: 28%; max-width: 22px; background: var(--series); border-radius: 4px 4px 0 0; }
-.year-column i + i { left: 53%; background: var(--previous); }
-.year-column small { display: block; padding-top: 7px; background: var(--white); font-size: clamp(.57rem,2.7vw,.78rem); }
+#year-mode { display:flex; width:fit-content; margin: 0 auto 12px; }
+#year-mode button { padding: 0 16px; min-height:34px; font-size:.8rem; }
+#year-chart { display:flex; position:relative; margin-left:39px; }
+#year-chart svg { position:absolute; inset:0; width:100%; height:160px; }
+.year-scale { position:absolute; width:48px; left:-50px; white-space:nowrap; color:var(--muted); font-size:.64rem; text-align:right; }
+.year-scale span { position:absolute; right:0; transform:translateY(-50%); }
+.year-column { flex:1; position:relative; min-width:0; padding:160px 0 0; background:none; color:var(--muted); border:0; }
+.year-column small { display:block; font-size:clamp(.54rem,2.5vw,.78rem); padding-block:5px; border-radius:6px; }
+.year-column[aria-pressed=true] small { color:var(--green); background:var(--soft); font-weight:740; }
+.year-column i { position:absolute; left:50%; transform:translate(-50%,-50%); width:7px; height:7px; border-radius:50%; border:1.5px solid var(--white); background:var(--series); }
+.year-column .dot-previous { background:var(--previous); width:9px; height:9px; }
+.year-column .dot-delta { width:12px; height:12px; background:var(--muted); }
+.year-column [data-sign="1"] { background:#d08540; }
+.year-column [data-sign="-1"] { background:#238579; }
+.year-column[aria-pressed=true] i { box-shadow:0 0 0 3px color-mix(in srgb,var(--series) 16%,transparent); border-width:2px; width:11px; height:11px; }
+.year-column[aria-pressed=true] .dot-delta { width:16px; height:16px; }
+#year-detail small { flex-basis:100%; grid-column:1/-1; color:var(--muted); text-align:center; font-size:.82rem; }
 #year-detail { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-block: 16px 6px; font-size: .82rem; }
 #stats-report h3 { margin-top: 20px; }
 #spending-insights { margin-top: 10px; }
@@ -982,7 +992,6 @@ dialog::backdrop { background: #13251c68; }
 #spending-tabs button[aria-pressed=true] { background: var(--soft); border-color: transparent; }
 #year-period { margin: 14px 0 -4px; }
 #category-change:not(:empty) { margin: -3px 0 12px; font-size: .78rem; }
-.year-column span::after { content:''; position:absolute; left:0; right:0; top:var(--origin); border-bottom:1px solid var(--line); }
 .calendar-picker { display:flex; align-items:center; gap:6px; position:relative; color:var(--green); background:var(--soft); padding: 0 10px; min-height:40px; font-size:.83rem; font-weight:640; border-radius:11px; }
 .calendar-picker:focus-within { outline:2px solid var(--green); }
 .calendar-picker #spending-calendar-month { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
@@ -1013,3 +1022,4 @@ dialog::backdrop { background: #13251c68; }
 @supports not selector(:has(*)) {
   #spending-heading { align-items:center; }
 }
+:root[data-scheme="dark"] #spending-entries { --series:#69c0da; --previous:#edb562; }
