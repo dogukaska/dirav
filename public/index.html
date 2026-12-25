@@ -425,15 +425,15 @@
                 <div class="billing-grid" aria-hidden="true"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span>Cmt</span><span>Paz</span></div>
                 <div class="billing-grid" id="billing-days"></div>
               </div>
-              <ul class="rows" id="billing-detail" aria-live="polite"></ul>
             </div>
           </div>
           <div>
-            <div class="panel-heading"><h3>Yaklaşan ödemeler</h3>
+            <div class="panel-heading"><h3 id="billing-list-title" aria-live="polite">Yaklaşan ödemeler</h3>
               <select id="subscription-sort" aria-label="Abonelik sıralaması">
                 <option value="date">Tarihe göre</option><option value="price">En yüksek tutar</option><option value="name">Ada göre</option>
               </select>
             </div>
+            <button type="button" class="quiet" id="billing-today" hidden>Bu aya dön</button>
             <p class="insight-note" id="subscription-total"></p>
             <nav class="list-pages" id="subscription-pages" aria-label="Abonelik sayfaları" hidden></nav>
             <ul class="rows" id="subscriptions-list"></ul>
@@ -451,7 +451,7 @@
         </details>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.9.2</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.9.3</strong></nav></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
@@ -713,6 +713,7 @@
         </div>
         <p id="spending-savings-available" class="insight-note"></p>
       </details>
+      <button type="button" id="merge-subscription" class="quiet danger-text" hidden>Yinelenen aboneliği incele</button>
       <p class="error" role="alert" id="spending-error" hidden></p>
       <div class="movement-actions">
         <button type="button" class="quiet danger-text" id="spending-delete" hidden>Sil</button>

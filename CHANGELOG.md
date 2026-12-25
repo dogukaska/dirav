@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## v1.9.3
+
+- Takvimde geçmiş ayların ödemeleri ve toplamı gösterilir. Geçmiş tarihli abonelik eklenince ilk ödeme ayı açılır.
+- Olası mükerrer abonelikler kayıttan önce kontrol edilir. Eşleşen planlar ve çift ödemeler onayla temizlenebilir.
+
 ## v1.9.2
 
 - Yıllık aboneliklere tek seferlik ödeme seçeneği eklendi.
