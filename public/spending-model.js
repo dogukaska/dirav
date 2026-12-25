@@ -354,3 +354,17 @@ export function spendingCalendar(rows, plans, expenses, month, today = dayInIsta
   }
   return events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind)||a.title.localeCompare(b.title,'tr'));
 }
+
+// A payment belongs to its billing date here, even if recorded early or late.
+// The expense calendar continues to use the actual transaction date.
+export function subscriptionMonth(plans, expenses, month) {
+  const pending = spendingCalendar([], plans, expenses, month);
+  const paid = expenses.filter(row => !row.deleted && row.source === 'subscription'
+    && row.occurrence.startsWith(month)).map(row => ({
+      date: row.occurrence, title: row.title, cents: row.cents, kind: 'paid',
+    }));
+  return {
+    remaining: pending.reduce((sum, event) => sum + event.cents, 0),
+    events: [...pending, ...paid].sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}

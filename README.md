@@ -12,6 +12,16 @@ Telefonunda veya bilgisayarında [Dirav’ın GitHub Pages sürümünü aç](htt
 İlk açılıştan sonra Dirav çevrimdışı da açılır. Birikimlerini kaydedebilir ve önceden alınan fiyatları görebilirsin.
 Eski arayüz görünüyorsa [güncelleme bağlantısını aç](https://dogukaska.github.io/dirav/yenile.html). Bu sayfa uygulamanın güncel dosyalarını yükleyip Dirav’a döner.
 
+Dirav bu cihazda son kullandığın bölümü (Harcamalarım veya Birikimlerim) hatırlar. İlk açılışta Birikimlerim görünür.
+
+### Abonelik takvimi
+
+**Harcamalarım → Abonelikler** bölümünde abonelik adını, tutarı, ilk ödeme tarihini ve sıklığı gir. Desteklenen adların logosu yazarken görünür. Diğer adlar için ilk harf kullanılır. Logolar uygulamayla birlikte gelir.
+
+- Takvimde bir simgeye dokunarak o günün tüm vadelerini görebilirsin. Ay adına dokununca bu aya dönersin.
+- Yaklaşan ödemeler listesinden aboneliğe dokunup **Ödendi** seçeneğini onayladığında ödeme bugünün harcamalarına eklenir. Uygulama otomatik tahsilat yapmaz.
+- Takvimdeki kalan tutar seçili ayın ödenmemiş vadelerinin toplamıdır. Ana ekrandaki 30 günlük özet bugünden başlar.
+
 ## Bilgisayarda çalıştır
 
 Node.js 24.5 veya üzeri yeterli. Ek paket kurman veya API anahtarı alman gerekmez.

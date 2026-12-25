@@ -12,7 +12,6 @@
   <script src="./theme.js"></script>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
-<link rel="stylesheet" href="/footer-links.css?v=1">
 </head>
 <body>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -336,6 +335,12 @@
         <button type="button" class="button spending-quick" data-new-spending="expenses"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Harcama ekle</button>
         <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i></div>
       </section>
+      <section class="card panel spending-panel spending-recent" aria-label="Harcama özeti">
+        <p class="insight-note" id="spending-alerts" role="status" hidden></p>
+        <button type="button" id="upcoming-link"><span>Abonelikler · Gelecek 30 gün</span><strong id="spending-upcoming-total"></strong><span aria-hidden="true">›</span></button>
+        <div class="panel-heading"><h2>Son harcamalar</h2><button class="quiet" type="button" id="all-expenses">Tümünü gör</button></div>
+        <ul class="rows" id="recent-expenses"></ul>
+      </section>
       <section class="card panel spending-panel" aria-labelledby="spending-distribution-title">
         <div class="panel-heading"><h2 id="spending-distribution-title">Harcama dağılımı</h2></div>
         <div id="spending-distribution-layout" class="allocation-layout" hidden>
@@ -354,46 +359,38 @@
         </div>
         <p class="insight-note" id="spending-distribution-note"></p>
       </section>
-      <section class="card panel spending-panel" aria-labelledby="spending-categories-title">
-        <div class="panel-heading"><h2 id="spending-categories-title">Kategori karşılaştırması</h2></div>
-        <p class="insight-note" id="spending-insight" hidden></p>
-        <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
-        <ul class="rows" id="spending-categories"></ul>
-      </section>
-      <section class="card panel spending-panel" aria-labelledby="spending-year-title">
-        <div class="panel-heading"><h2 id="spending-year-title">Yıllık karşılaştırma</h2></div>
-        <p class="insight-note" id="spending-year-summary"></p>
-        <details class="history-search"><summary>Harcama analizi</summary><dl id="spending-insights" class="period-values"></dl><p id="spending-anomalies" class="insight-note"></p></details>
-        <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
-      </section>
-      <section class="card panel spending-panel" aria-labelledby="spending-calendar-title">
-        <div class="panel-heading"><h2 id="spending-calendar-title">Harcama takvimi</h2></div>
-        <details class="history-search"><summary>Kayıtları ve ödemeleri göster</summary><label class="field">Ay<input type="month" min="1900-01" max="9999-12" id="spending-calendar-month"></label>
-        <p id="spending-calendar-note" class="insight-note"></p>
-        <ul class="rows" id="spending-calendar-rows"></ul>
-        <button class="quiet" type="button" id="spending-calendar-more" hidden>Daha fazla göster</button></details>
-      </section>
       <section class="card panel spending-panel" aria-labelledby="spending-budgets-title">
         <div class="panel-heading"><h2 id="spending-budgets-title">Kategori bütçeleri</h2><button type="button" class="quiet" id="spending-budget-open">Bütçe belirle</button></div>
         <ul class="rows" id="spending-budgets" hidden></ul>
       </section>
-      <section class="card panel spending-panel" aria-labelledby="spending-upcoming-title">
-        <div class="panel-heading"><h2 id="spending-upcoming-title">Yaklaşan abonelikler</h2></div>
-        <p class="insight-note" id="spending-alerts" role="status" hidden></p>
-        <p class="insight-note" id="spending-monthly"></p>
-        <p class="insight-note" id="spending-upcoming-total" hidden></p>
-        <ul class="rows" id="spending-upcoming"></ul>
+      <section class="card panel spending-panel" aria-label="Harcama raporları">
+        <details class="report"><summary>Kategori karşılaştırması</summary>
+          <p class="insight-note" id="spending-insight" hidden></p>
+          <p class="insight-note" id="spending-categories-empty">Karşılaştırılacak harcama yok.</p>
+          <ul class="rows" id="spending-categories"></ul>
+        </details>
+        <details class="report"><summary>Yıllık karşılaştırma</summary>
+          <p class="insight-note" id="spending-year-summary"></p>
+          <details class="history-search"><summary>Harcama analizi</summary><dl id="spending-insights" class="period-values"></dl><p id="spending-anomalies" class="insight-note"></p></details>
+          <details class="history-search"><summary>Aylık dağılım</summary><ul class="rows" id="spending-year-rows"></ul></details>
+        </details>
+        <details class="report"><summary>Harcama takvimi</summary>
+          <label class="field">Ay<input type="month" min="1900-01" max="9999-12" id="spending-calendar-month"></label>
+          <p id="spending-calendar-note" class="insight-note"></p>
+          <ul class="rows" id="spending-calendar-rows"></ul>
+          <button class="quiet" type="button" id="spending-calendar-more" hidden>Daha fazla göster</button>
+        </details>
       </section>
     </div>
     <div class="dashboard goals-dashboard" id="spending-entries" data-spending-page="entries" hidden>
       <section class="card panel spending-panel" aria-labelledby="spending-list-title">
         <div class="panel-heading"><h2 id="spending-list-title">Harcamalar</h2><button type="button" class="quiet" data-new-spending="expenses">Harcama ekle</button></div>
-        <details class="history-search" id="spending-filter-panel" open><summary>Ay ve kategori filtreleri</summary>
+        <details class="history-search" id="spending-filter-panel"><summary id="filter-summary">Ay ve kategori filtreleri</summary>
         <div class="spending-filters">
           <label class="field">Ay<select id="spending-month"></select></label>
           <label class="field">Kategori<select id="spending-filter-category"></select></label>
         </div><button class="quiet" id="spending-filter-reset" type="button">Filtreleri temizle</button></details>
-        <label class="field">Harcama ara<input id="spending-search" type="search" autocomplete="off"></label>
+        <label class="field"><input aria-label="Harcama ara" placeholder="Açıklama, kategori veya tutar ara" id="spending-search" type="search" autocomplete="off"></label>
         <details class="history-search"><summary>Harcama araçları</summary><p id="duplicate-note" class="insight-note"></p><button id="duplicates-show" type="button" class="quiet">Olası mükerrerleri incele</button><ul id="duplicate-rows" class="rows"></ul>
           <label class="field">Seçili sonuçların kategorisi<select id="bulk-category"></select></label><button id="bulk-category-apply" type="button" class="quiet">Filtrelenen kayıtların kategorisini değiştir</button></details>
         <p id="spending-list-note" class="insight-note" role="status"></p>
@@ -413,11 +410,37 @@
     <div class="dashboard goals-dashboard" id="spending-subscriptions" data-spending-page="subscriptions" hidden>
       <section class="card panel spending-panel" aria-labelledby="subscriptions-title">
         <div class="panel-heading"><h2 id="subscriptions-title">Abonelikler</h2><button type="button" class="quiet" data-new-spending="subscriptions">Abonelik ekle</button></div>
-        <p class="insight-note" id="subscription-total"></p>
-        <ul class="rows" id="subscriptions-list"></ul><details class="history-search"><summary>İptal edilen abonelikler</summary><ul id="cancelled-subscriptions" class="rows"></ul></details>
+        <div class="subscription-layout">
+          <div>
+            <div class="subscription-summary">
+              <strong id="subscription-remaining"></strong>
+              <span id="subscription-caption" aria-live="polite"></span>
+            </div>
+            <div class="subscription-calendar">
+              <div class="billing-nav">
+                <button type="button" id="billing-month" title="Bu aya dön"></button>
+                <button type="button" id="billing-prev" aria-label="Önceki ay">‹</button>
+                <button type="button" id="billing-next" aria-label="Sonraki ay">›</button>
+              </div>
+              <div class="billing-grid" aria-hidden="true"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span>Cmt</span><span>Paz</span></div>
+              <div class="billing-grid" id="billing-days"></div>
+              <ul class="rows" id="billing-detail" aria-live="polite"></ul>
+            </div>
+          </div>
+          <div>
+            <div class="panel-heading"><h3>Yaklaşan ödemeler</h3>
+              <select id="subscription-sort" aria-label="Abonelik sıralaması">
+                <option value="date">Tarihe göre</option><option value="price">En yüksek tutar</option><option value="name">Ada göre</option>
+              </select>
+            </div>
+            <p class="insight-note" id="subscription-total"></p>
+            <ul class="rows" id="subscriptions-list"></ul>
+          </div>
+        </div>
+        <details class="history-search"><summary>İptal edilen abonelikler</summary><ul id="cancelled-subscriptions" class="rows"></ul></details>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.2</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.3</strong></nav></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
@@ -640,7 +663,7 @@
   <dialog id="spending-editor" aria-labelledby="spending-editor-title">
     <div class="dialog-heading"><h2 id="spending-editor-title"></h2><button class="icon-button" type="button" data-close aria-label="Kapat"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <form id="spending-form">
-      <label class="field"><span id="spending-title-label">Açıklama</span><input id="spending-title" maxlength="100" autocomplete="off"></label>
+      <label class="field"><span class="service-label"><span id="service-preview" hidden></span><span id="spending-title-label">Açıklama</span></span><input id="spending-title" maxlength="100" autocomplete="off"></label>
       <button id="expense-template" type="button" class="quiet" hidden>Önceki harcamayı şablon olarak kullan</button>
       <label class="field">Tutar (TL)<input id="spending-amount" inputmode="decimal" maxlength="24" autocomplete="off" required></label>
       <details class="sale-fields" id="expense-installments" hidden>
