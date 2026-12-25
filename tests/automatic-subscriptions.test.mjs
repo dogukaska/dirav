@@ -70,3 +70,15 @@ test('monthly and yearly renewals post the full amount only on their billing dat
   assert.deepEqual(annual.expenses.map(r => [r.date,r.cents]), [['2028-01-31',9800]]);
   assert.equal(nextSubscriptionDue(annual.subscriptions[0], annual.expenses), '2029-01-31');
 });
+
+test('stopping yearly renewal keeps the paid expense and clears future calendar entries', () => {
+  const paid = recordDueSubscriptions(example({ interval: 'yearly' }), '2028-02-01');
+  const plan = paid.subscriptions[0];
+  const once = validateBackup(saveSpendingRow(paid, 'subscriptions', { ...plan, installments: 1 }));
+  assert.equal(nextSubscriptionDue(once.subscriptions[0], once.expenses), null);
+  assert.equal(subscriptionMonth(once.subscriptions, once.expenses, '2029-01').events.length, 0);
+  assert.deepEqual(recordDueSubscriptions(once, '2030-02-01').expenses, paid.expenses);
+  assert.throws(() => example({ interval: 'yearly', installments: 2 }));
+  const resumed = saveSpendingRow(once, 'subscriptions', plan);
+  assert.equal(nextSubscriptionDue(resumed.subscriptions[0], resumed.expenses), '2029-01-31');
+});

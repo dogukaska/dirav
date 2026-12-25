@@ -126,26 +126,28 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     preview.replaceChildren(...(preview.hidden ? [] : [serviceLogo(name.value)]));
   }
   const renewal = select('subscription-renewal');
+  const recurring = select('renew-recurring');
   let once = false;
   function setRenewal(single) {
     once = single;
-    select('renew-monthly').setAttribute('aria-pressed', String(!once));
+    recurring.setAttribute('aria-pressed', String(!once));
     select('renew-once').setAttribute('aria-pressed', String(once));
     updateInstallments();
   }
-  select('renew-monthly').addEventListener('click', () => setRenewal(false));
+  recurring.addEventListener('click', () => setRenewal(false));
   select('renew-once').addEventListener('click', () => setRenewal(true));
 
   function updateInstallments() {
-    renewal.hidden = interval.disabled || interval.value !== 'monthly';
-    select('installment-field').hidden = installments.disabled = renewal.hidden || once;
+    const yearly = interval.value === 'yearly';
+    renewal.hidden = interval.disabled;
+    select('installment-field').hidden = installments.disabled = renewal.hidden || yearly || once;
     if (interval.disabled) return;
-    const single = !renewal.hidden && once;
-    select('spending-date-label').textContent = single ? 'Ödeme tarihi' : 'İlk ödeme tarihi';
-    const note = single ? 'Yalnızca seçtiğin tarihte bir harcama kaydedilir. Sonraki aylarda tekrarlanmaz.'
-      : renewal.hidden ? 'Tutar her yıl ödeme tarihinde tek kalemde harcamalara eklenir.'
+    recurring.textContent = yearly ? 'Her yıl yenilensin' : 'Her ay yenilensin';
+    select('spending-date-label').textContent = once ? 'Ödeme tarihi' : 'İlk ödeme tarihi';
+    const note = once ? 'Ödeme yalnızca seçtiğin tarihte kaydedilir. Bu seçim hizmetteki aboneliğini iptal etmez.'
+      : yearly ? 'Tutar her yıl ödeme tarihinde tek kalemde harcamalara eklenir.'
       : 'İlk ödeme tarihinden itibaren her ay ödeme gününde harcama otomatik kaydedilir.';
-    select('subscription-auto-note').textContent = note + ' Dirav para çekmez.';
+    select('subscription-auto-note').textContent = once ? note : note + ' Dirav para çekmez.';
   }
   interval.addEventListener('change', updateInstallments);
   name.addEventListener('input', previewService);
@@ -426,7 +428,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       if(!subscription&&method.value)next.paymentMethod=method.value;
       if (row?.installment) next.installment = row.installment;
       if(subscription){
-        if (interval.value === 'monthly' && once) next.installments = 1;
+        if (once) next.installments = 1;
         else if (!installments.disabled && installments.value) {
           const count = Number(installments.value);
           if (!Number.isInteger(count) || count < 2 || count > 120) {

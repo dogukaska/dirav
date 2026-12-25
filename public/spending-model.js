@@ -77,7 +77,12 @@ export function readSpending(expenses = [], subscriptions = [], budgets = []) {
     }
     if (!activities.includes(row.interval) || !validDate(row.firstDue)) throw invalid();
     const fields={ ...amountAndTitle(row, false), interval: row.interval, firstDue: row.firstDue };
-    if(row.installments!==undefined){if(row.interval!=='monthly'||!Number.isInteger(row.installments)||row.installments<1||row.installments>120)throw invalid();fields.installments=row.installments;}
+    if (row.installments !== undefined) {
+      // A single payment is valid for either interval. Only monthly plans support installments.
+      const limit = row.interval === 'yearly' ? 1 : 120;
+      if (!Number.isInteger(row.installments) || row.installments < 1 || row.installments > limit) throw invalid();
+      fields.installments = row.installments;
+    }
     if(row.priceHistory!==undefined){
       if(!Array.isArray(row.priceHistory)||row.priceHistory.length>120)throw invalid();
       fields.priceHistory=row.priceHistory.map(p=>{if(!validDate(p.date)||!Number.isSafeInteger(p.cents)||p.cents<1||p.cents>maxCents)throw invalid();return {date:p.date,cents:p.cents};});
