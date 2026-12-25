@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.9.7
+
+- Abonelikler ödeme listesine, ay toplamına ve harcama takvimine ödeme günü geldiğinde girer. İleri tarihli abonelikler takvimden düzenlenebilir.
+
 ## v1.9.6
 
 - Aboneliklerde ödeme sayacının yerine seçili ayın toplam tutarı geldi. Tüm yaklaşanlar düğmesi kaldırıldı.

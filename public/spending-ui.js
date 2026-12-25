@@ -672,7 +672,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }));
   }
 
-  function renderOverview(rows, plans, today) {
+  function renderOverview(rows, today) {
     const summary = spendingSummary(rows, today);
     if (statsLedger !== state() || statsDate !== today) {
       select('duplicate-rows').replaceChildren();
@@ -693,7 +693,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       item.append(element('strong', title), element('span',format(m.current)+' / '+format(m.previous),'insight-note'));
       return item;
     }));
-    const events = spendingCalendar(rows, plans, state().expenses??[], /^\d{4}-(0[1-9]|1[0-2])$/.test(calendarMonth.value) ? calendarMonth.value : today.slice(0,7), today);
+    const events = spendingCalendar(rows, [], [], /^\d{4}-(0[1-9]|1[0-2])$/.test(calendarMonth.value) ? calendarMonth.value : today.slice(0,7), today);
     select('spending-calendar-note').textContent = events.length ? events.length+' kayıt · planlanan ödemeler toplama dahil değil.' : 'Bu ay kayıt veya planlanan ödeme yok.';
     select('spending-calendar-rows').replaceChildren(...calendarPager.visible(events).map(e=>{
       const item=element('li','','spending-row');
@@ -940,7 +940,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         cell.dataset.date = date;
         cell.setAttribute('aria-pressed', String(selectedDate === date));
         cell.setAttribute('aria-label', dateText(date) + ' · ' + entries.map(e =>
-          e.title + (e.kind === 'paid' ? ' ödendi' : ' bekliyor')).join(', '));
+          e.title + (e.kind === 'paid' ? ' ödendi' : ' aboneliğini düzenle')).join(', '));
         const paid = entries.every(e => e.kind === 'paid');
         const badge = element('small', number);
         if (paid) badge.prepend(element('span', '✓ '));
@@ -954,7 +954,18 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       cells.push(cell);
     }
     days.replaceChildren(...cells);
-    return selectedDate ? events.filter(event => event.date === selectedDate) : events;
+    // Keep future subscriptions editable from the calendar without listing them as payments.
+    const selected = selectedDate ? events.filter(event => event.date === selectedDate) : events;
+    const actions = select('billing-edit-actions');
+    actions.replaceChildren();
+    if (selectedDate) {
+      for (const event of selected) {
+        if (event.kind !== 'due') continue;
+        const plan = state().subscriptions?.find(p => p.id === event.id && !p.deleted);
+        if (plan) actions.append(button(plan.title + ' · Düzenle', () => openEditor('subscriptions', plan)));
+      }
+    }
+    return selected.filter(event => event.kind === 'paid');
   }
 
   function renderSubscriptions(today) {
@@ -965,22 +976,22 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     toggle.textContent = selectedDate ? 'Tümünü göster' : 'Bu aya dön';
     select('billing-list-title').textContent = selectedDate ? dateText(selectedDate)
       : current ? 'Bu ayın ödemeleri' : select('billing-month').textContent;
+    sort.hidden = events.length < 2;
     if (sort.value === 'price') events.sort((a, b) => b.cents - a.cents);
     if (sort.value === 'name') events.sort((a, b) => a.title.localeCompare(b.title, 'tr'));
     select('subscriptions-list').replaceChildren(...subscriptionPager.visible(events).map(subscriptionItem));
 
     function subscriptionItem(row) {
       const item = element('li');
-      const planId = row.kind === 'paid' ? row.id.slice(0, 36) : row.id;
+      const planId = row.id.slice(0, 36);
       const plan = state().subscriptions?.find(p => p.id === planId && !p.deleted);
       const duplicate = plan && duplicatePlan(state(), plan);
-      const key = row.kind === 'paid' && !duplicate && (!current || !plan) ? 'expenses' : 'subscriptions';
+      const key = !duplicate && (!current || !plan) ? 'expenses' : 'subscriptions';
       const summary = button('', () => {
         const record = key === 'subscriptions' ? plan : state().expenses?.find(item => item.id === row.id && !item.deleted);
         if (record) openEditor(key, record);
       }, 'billing-item');
-      const status = row.kind === 'paid' ? '✓ Ödendi' : 'Planlanan';
-      const detail = dateText(row.date) + ' · ' + status
+      const detail = dateText(row.date) + ' · ✓ Ödendi'
         + (duplicate ? ' · Olası tekrar' : '');
       summary.setAttribute('aria-label', row.title + ' · ' + format(row.cents) + ' · ' + detail + ' · Düzenle');
       const copy = element('span');
@@ -1008,10 +1019,9 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }
     const expenses = activeExpenses(ledger);
     const rows = expenseEntries(expenses);
-    const plans = (ledger.subscriptions ?? []).filter(row => !row.deleted);
     // Keep the month options available for category links from the overview.
     renderEntries(rows, new Map(expenses.map(row => [row.id, row])), today);
-    renderOverview(rows, plans, today);
+    renderOverview(rows, today);
     if (section === 'subscriptions') renderSubscriptions(today);
   }
 

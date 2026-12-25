@@ -145,7 +145,7 @@ test('subscription warning covers previous manual and cancelled charges, but ski
   assert.equal(subscriptionConflict(data, { ...candidate, cents: 222 }), undefined);
 });
 
-test('this month includes settled and upcoming payments once and excludes next month renewals', () => {
+test('the calendar shows future dates but the monthly total counts only posted charges', () => {
   let data = example({ title: 'Spotify', firstDue: '2026-09-18' });
   data = saveSpendingRow(data, 'subscriptions', { id: crypto.randomUUID(), title: 'Netflix',
     interval: 'monthly', cents: 4500, firstDue: '2026-12-28' });
@@ -155,10 +155,12 @@ test('this month includes settled and upcoming payments once and excludes next m
     ['Spotify', '2026-12-18', 'paid'], ['Netflix', '2026-12-28', 'due'],
   ]);
   assert.equal(month.remaining, 4500);
-  assert.equal(month.total, 14300);
+  assert.equal(month.total, 9800);
+  assert.equal(subscriptionMonth(data.subscriptions, data.expenses, '2027-01').total, 0);
   const settled = recordDueSubscriptions(data, '2026-12-28');
   const end = subscriptionMonth(settled.subscriptions, settled.expenses, '2026-12');
   assert.equal(end.remaining, 0);
-  assert.equal(end.total, month.total);
+  assert.equal(end.total, 14300);
+  assert.equal(recordDueSubscriptions(settled, '2026-12-29'), settled);
   assert.deepEqual(end.events.map(e => e.kind), ['paid', 'paid']);
 });
