@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## v1.9.1
+
+- Aylık aboneliklerde tek seferlik ödeme seçilebilir. Biten planlar Tamamlanan abonelikler altında gösterilir.
+- Duolingo logosu ve 102 ek hizmetin simgesi çevrimdışı kullanılabilir.
+
 ## v1.9.0
 
 - Vadesi gelen abonelikler otomatik olarak harcamalara kaydediliyor. Silinen ödemeler tekrar eklenmiyor.

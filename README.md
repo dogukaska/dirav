@@ -22,6 +22,7 @@ Dirav bu cihazda son kullandığın bölümü (Harcamalarım veya Birikimlerim) 
 - İleri gitmek için takvimi yukarı, önceki aya dönmek için aşağı kaydır. Ay adının yanındaki okları da kullanabilirsin.
 - Dirav, ilk ödeme tarihinden itibaren vadesi gelen ödemeleri harcamalara otomatik kaydeder. Uygulama kapalıyken geçen vadeler bir sonraki açılışta kendi tarihlerine işlenir. Bankadan para çekilmez.
 - Aboneliğe dokunarak bilgilerini düzenleyebilir veya aboneliği iptal edebilirsin. Geçmiş ödemeler korunur. Harcamalar listesinden bir ödemeyi silersen o dönem tekrar eklenmez.
+- Aylık planlarda **Her ay yenilensin** varsayılandır. **Tek seferlik** yalnızca seçilen tarihte kaydedilir ve aylık karşılığa dahil edilmez. Biten planları **Tamamlanan abonelikler** altında düzenleyebilirsin. Yıllık ücretin tamamı ödeme ayına yazılır.
 - Takvimdeki kalan tutar seçili ayın ödenmemiş vadelerinin toplamıdır. Ödenen abonelikler diğer harcamalarla birlikte Genel sekmesine yansır.
 
 ## Bilgisayarda çalıştır
@@ -106,3 +107,7 @@ GitHub Pages’in kaynak dalı `main`, yayın klasörü `/ (root)` olmalı. Yay�
 Harcamalar → Harcama araçları mükerrer adaylarını gösterir ve filtrelenen kayıtların kategorisini onayla değiştirir. Harcama analizindeki tahminler kaydedilmiş işlemlere dayanır; kayıt olmayan günlerin gerçekten harcamasız olduğunu varsaymaz. Ödeme yöntemi isteğe bağlıdır; taksitli plan aylık abonelik formundan oluşturulur ve taksitler vadelerinde kaydedilir. Yeni bağımsız harcama iki kategoriye bölünebilir. Abonelik fiyat değişiklikleri ve kayıtlı ödeme geçmişi izlenir.
 
 Yedekler → Güvenlik ve geçmiş: hesap bazlı son yedi günün cihaz yedeklerini ve son 50 değişiklik grubunu incele. Şifreli JSON yedeği AES-GCM ile parola kullanır; parola kaydedilmez, kaybedilirse yedek açılamaz. Oturum PIN kilidi yeniden yüklemede sona erer; tarayıcı deposunu korumaz. Geri alma yalnızca desteklenen işlemler için, mevcut oturumda ve kayıt değişmemişse geçerlidir. CSV dosyaları Excel'de açılabilir. Çakışma ekranı farklı kayıtları karşılaştırır, doğrudan kayıt ezmez. Yeni isteğe bağlı kayıt alanlarını korumak için tüm cihazları güncelle.
+
+### Abonelik logoları
+
+Dirav, hizmet adını cihazdaki simgelerle eşleştirir. Logo aramak için adları dış servislere göndermez. Eşleşme yoksa ilk harfi gösterir. Duolingo simgesi [resmî site](https://www.duolingo.com/) üzerinden alınmıştır. Ek simgeler [Simple Icons v16.41.0](https://github.com/simple-icons/simple-icons/tree/16.41.0) koleksiyonundan gelir (CC0). Markalar ilgili sahiplerine aittir.

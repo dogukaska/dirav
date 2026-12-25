@@ -842,7 +842,8 @@ dialog::backdrop { background: #13251c68; }
 .billing-day small, .billing-day b { position: absolute; bottom: 0; right: -1px; padding: 2px 3px; background: var(--white); color: var(--ink); box-shadow: 0 1px 4px #0002; font-size: .61rem; font-weight: 700; border-radius: 6px; }
 .billing-day b { top: -2px; bottom: auto; color: var(--white); background: var(--green); }
 .service-logo { width: 40px; aspect-ratio: 1; display: grid; place-items: center; background: var(--soft); color: var(--green); font-weight: 750; border-radius: 25%; box-shadow: 0 1px 4px #1324391a; overflow: hidden; flex: none; }
-.service-logo img { display: block; background: white; width: 100%; height: 100%; object-fit: contain; }
+.service-logo svg.bright-logo { background: #17191b; }
+.service-logo svg, .service-logo img { display: block; background: white; width: 100%; height: 100%; object-fit: contain; }
 .service-logo img[src$="/spotify.png"] { background: #101114; padding: 8%; }
 .service-logo img[src$="/netflix.png"] { background: #080808; padding: 9%; }
 .billing-day .service-logo { width: min(78%, 29px); transform: rotate(-6deg); }
