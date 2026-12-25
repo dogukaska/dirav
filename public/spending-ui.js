@@ -6,7 +6,7 @@ import { generatedId } from './movements-csv.js';
 import { formatAmount } from './money-input.js';
 import { recategorizeExpenses, addExpenseInstallments, expenseInstallments, undoExpenseInstallments, activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue,
   recordSubscriptionPayment, restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow,
-  paymentMethods, spendingCategories, spendingSummary, spendingYear, spendingCalendar, subscriptionMonth, upcomingSubscriptionTotal } from './spending-model.js';
+  paymentMethods, spendingCategories, spendingSummary, spendingYear, spendingCalendar, subscriptionMonth } from './spending-model.js';
 
 import { suggestedCategory, duplicateExpenses, expenseDuplicateGroups, spendingInsights, subscriptionPaymentHistory } from './insights.js';
 
@@ -620,11 +620,10 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       return item;
     }));
     select('spending-calendar-more').hidden = events.length<=calendarLimit;
-    const overdue=plans.filter(p=>p.due && p.due<=today).length;
     const exceeded=(state().spendingBudgets??[]).filter(b=>b.cents && (summary.categories.find(c=>c.key===b.id)?.current??0)>b.cents).length;
     const alert=select('spending-alerts');
-    alert.hidden=masked()||!(overdue||exceeded);
-    alert.textContent=[overdue?overdue+' abonelik ödemesi bekliyor':'',exceeded?exceeded+' kategori bütçesi aşıldı':''].filter(Boolean).join(' · ');
+    alert.hidden = masked() || !exceeded;
+    alert.textContent = exceeded ? exceeded + ' kategori bütçesi aşıldı' : '';
     select('spending-today').textContent = dateText(today);
     select('spending-today').dateTime = today;
     select('spending-total').textContent = format(summary.total);
@@ -678,8 +677,6 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     visibility.setAttribute('aria-pressed', String(masked()));
     visibility.setAttribute('aria-label', masked() ? 'Tutarları göster' : 'Tutarları gizle');
     visibility.querySelector('use').setAttribute('href', masked() ? '#i-eye-off' : '#i-eye');
-    select('spending-upcoming-total').textContent = plans.length ? format(upcomingSubscriptionTotal(
-      plans.map(({ row }) => row), state().expenses ?? [], today)) : 'Abonelik ekle';
     const recent = rows.filter(row => row.date <= today)
       .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt).slice(0, 3);
     select('recent-expenses').replaceChildren(...recent.map(row => {
@@ -697,7 +694,6 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (!recent.length) select('recent-expenses').append(element('li', 'Henüz harcama yok.', 'insight-note'));
   }
 
-  select('upcoming-link').addEventListener('click', () => show('subscriptions'));
   select('all-expenses').addEventListener('click', () => {
     month.value = 'all';
     categoryFilter.value = search.value = '';
