@@ -155,8 +155,10 @@ test('this month includes settled and upcoming payments once and excludes next m
     ['Spotify', '2026-12-18', 'paid'], ['Netflix', '2026-12-28', 'due'],
   ]);
   assert.equal(month.remaining, 4500);
+  assert.equal(month.total, 14300);
   const settled = recordDueSubscriptions(data, '2026-12-28');
   const end = subscriptionMonth(settled.subscriptions, settled.expenses, '2026-12');
   assert.equal(end.remaining, 0);
+  assert.equal(end.total, month.total);
   assert.deepEqual(end.events.map(e => e.kind), ['paid', 'paid']);
 });
