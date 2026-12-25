@@ -275,6 +275,61 @@ function* billingDates(plan) {
   }
 }
 
+// Separate plans can represent separate accounts. Never discard a match implicitly.
+function subscriptionName(title) {
+  return title.normalize('NFKC').toLowerCase().replaceAll('ı', 'i').replaceAll('i\u0307', 'i').trim().replace(/\s+/g, ' ');
+}
+
+export function subscriptionConflict(ledger, candidate, today = dayInIstanbul()) {
+  const name = subscriptionName(candidate.title);
+  const same = row => !row.deleted && row.cents === candidate.cents && subscriptionName(row.title) === name;
+  const plans = ledger.subscriptions ?? [];
+  const conflict = plans.find(p => p.id !== candidate.id && same(p) && (
+    p.firstDue === candidate.firstDue ||
+    (p.interval === candidate.interval && !p.installments && !candidate.installments)
+  ));
+  if (conflict) return conflict;
+  // Include retained history from cancelled plans and manually entered expenses.
+  const dates = new Set();
+  for (const date of billingDates(candidate)) {
+    if (date > today) break;
+    dates.add(date);
+  }
+  return ledger.expenses?.find(e => !e.id.startsWith(candidate.id + '@') && dates.has(e.date) && same(e));
+}
+
+export function duplicatePlan(ledger, plan) {
+  if (plan.deleted) return;
+  const name = subscriptionName(plan.title);
+  return ledger.subscriptions?.find(other => !other.deleted && other.id !== plan.id &&
+    other.cents === plan.cents && subscriptionName(other.title) === name &&
+    other.interval === plan.interval && other.installments === plan.installments &&
+    (other.firstDue === plan.firstDue || (!plan.installments &&
+      other.firstDue.slice(plan.interval === 'yearly' ? 5 : 8) === plan.firstDue.slice(plan.interval === 'yearly' ? 5 : 8))));
+}
+
+export function matchingPayments(ledger, keep, drop) {
+  const payments = (ledger.expenses ?? []).filter(e => !e.deleted && e.source === 'subscription' && !e.refund);
+  const key = e => JSON.stringify([e.occurrence, e.date, e.cents, subscriptionName(e.title), e.category, e.paymentMethod]);
+  const retained = new Set(payments.filter(e => e.id.startsWith(keep.id + '@')).map(key));
+  return payments.filter(e => e.id.startsWith(drop.id + '@') && retained.has(key(e)));
+}
+
+export function removeDuplicatePlan(ledger, keep, drop, shown) {
+  for (const plan of [keep, drop]) assertUnchanged(ledger.subscriptions?.find(p => p.id === plan.id), plan);
+  const matches = matchingPayments(ledger, keep, drop);
+  if (!duplicatePlan({subscriptions: [keep, drop]}, drop) || matches.length !== shown.length ||
+      matches.some((e, i) => e.id !== shown[i].id || e.updatedAt !== shown[i].updatedAt)) {
+    throw new Error('Abonelikler değişti. Kayıtları yeniden kontrol et.');
+  }
+  const ids = new Set(matches.map(e => e.id));
+  const expenses = (ledger.expenses ?? []).map(e => ids.has(e.id)
+    ? { ...e, deleted: true, updatedAt: Math.max(Date.now(), e.updatedAt + 1) } : e);
+  return saveSpendingRow({ ...ledger, expenses }, 'subscriptions', {
+    id: drop.id, deleted: true, title: drop.title, cents: drop.cents,
+  });
+}
+
 export function recordDueSubscriptions(ledger, today = dayInIstanbul()) {
   const plans = ledger.subscriptions?.filter(plan => !plan.deleted && plan.firstDue <= today);
   if (!plans?.length) return ledger;
@@ -390,7 +445,7 @@ export function spendingCalendar(rows, plans, expenses, month, today = dayInIsta
     const step = plan.interval === 'yearly' ? 12 : 1;
     if (offset < 0 || offset % step || (plan.installments&&offset>=plan.installments)) continue;
     const due = shiftDate(plan.firstDue, offset, Number(plan.firstDue.slice(-2)));
-    if (due && !recorded.has(plan.id + '@' + month)) events.push({date:due,title:plan.title,cents:plan.cents,kind:'due'});
+    if (due && !recorded.has(plan.id + '@' + month)) events.push({date:due,title:plan.title,cents:plan.cents,kind:'due',id:plan.id});
   }
   return events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind)||a.title.localeCompare(b.title,'tr'));
 }
@@ -401,7 +456,7 @@ export function subscriptionMonth(plans, expenses, month) {
   const pending = spendingCalendar([], plans, expenses, month);
   const paid = expenses.filter(row => !row.deleted && row.source === 'subscription'
     && row.occurrence.startsWith(month)).map(row => ({
-      date: row.occurrence, title: row.title, cents: row.cents, kind: 'paid',
+      id: row.id, date: row.occurrence, title: row.title, cents: row.cents, kind: 'paid',
     }));
   return {
     remaining: pending.reduce((sum, event) => sum + event.cents, 0),

@@ -833,7 +833,7 @@ dialog::backdrop { background: #13251c68; }
   background: linear-gradient(90deg, transparent 36%, #848990 40%, #fafafa 49%, #878c93 60%, transparent 65%) 0 0 / 8.3333% 100%;
   filter: drop-shadow(0 2px 1px #17241e55);
 }
-.billing-nav, .service-label, .billing-event { display: flex; align-items: center; gap: 8px; }
+.billing-nav, .service-label { display: flex; align-items: center; gap: 8px; }
 .billing-nav button, button.billing-day { background: transparent; color: inherit; padding: 0; border: 0; }
 .billing-nav button { width: 38px; height: 42px; font-size: 1.55rem; }
 .billing-nav .billing-month { margin: 0 auto 0 9px; font-weight: 700; font-size: 1.05rem; width: auto; }
@@ -850,10 +850,8 @@ dialog::backdrop { background: #13251c68; }
 .service-logo img[src$="/spotify.png"] { background: #101114; padding: 8%; }
 .service-logo img[src$="/netflix.png"] { background: #080808; padding: 9%; }
 .billing-day .service-logo { width: min(78%, 29px); transform: rotate(-6deg); }
-.billing-event, .billing-item { padding: 12px 0 6px; border-top: 1px solid var(--line); font-size: .9rem; overflow-wrap: anywhere; }
-.billing-event { margin: 6px; }
-.billing-event strong { margin-left: auto; }
-.billing-event .service-logo, .service-label .service-logo { width: 26px; }
+.billing-item { padding: 12px 0 6px; border-top: 1px solid var(--line); font-size: .9rem; overflow-wrap: anywhere; }
+.service-label .service-logo { width: 26px; }
 .billing-item { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(42%); gap: 0 10px; align-items: center; }
 .billing-item { width: 100%; text-align: left; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding-block: 11px; }
 .billing-item > strong::after { content: '›'; display: inline-block; margin-left: 7px; color: var(--muted); }
