@@ -793,8 +793,11 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }
     const previousMonths = new Set(rows.filter(row => row.date.startsWith(previousYear + '-') &&
       row.date.slice(5) <= today.slice(5)).map(row => row.date.slice(5,7)));
+    const currentMonths = new Set(rows.filter(row => row.date.startsWith(year + '-') &&
+      row.date <= today).map(row => row.date.slice(5,7)));
+    const comparable = m => currentMonths.has(m.month) && previousMonths.has(m.month);
     const delta = m => m.current - m.previous;
-    const values = differenceMode ? months.map(m => previousMonths.has(m.month) ? delta(m) : 0) : months.flatMap(m => [m.current, m.previous]);
+    const values = differenceMode ? months.map(m => comparable(m) ? delta(m) : 0) : months.flatMap(m => [m.current, m.previous]);
     const domain = Math.max(...values.map(Math.abs)) || 100;
     const unit = 10 ** Math.floor(Math.log10(domain));
     const limit = Math.ceil(domain / unit * 2) * unit / 2;
@@ -822,7 +825,25 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }
     const guide = svg('path',{stroke:'var(--green)','stroke-dasharray':'3 4','stroke-opacity':.6});
     plot.append(guide);
-    if (!differenceMode) {
+    if (differenceMode) {
+      const zero = y(0);
+      const color = svg('linearGradient', {id:'difference-color',gradientUnits:'userSpaceOnUse',x1:0,x2:0,y1:0,y2:160});
+      for (const shade of ['var(--increase)', 'var(--decrease)']) {
+        color.append(svg('stop',{offset:zero / 160,'stop-color':shade}));
+      }
+      plot.append(color);
+      // Each segment ends at a recorded month. Don't bridge gaps in either year.
+      let path = '', area = '';
+      for (let i=1; i<months.length; i++) {
+        if (!comparable(months[i-1]) || !comparable(months[i])) continue;
+        const segment = 'M'+x(i-1)+' '+y(delta(months[i-1]))+' L'+x(i)+' '+y(delta(months[i]));
+        path += segment;
+        area += segment+' V'+zero+' H'+x(i-1)+'Z';
+      }
+      plot.append(svg('path',{d:area,fill:'url(#difference-color)','fill-opacity':.14}),
+        svg('path',{d:'M0 '+zero+'H320',stroke:'var(--muted)','stroke-width':1.5}),
+        svg('path',{d:path,class:'difference-line',stroke:'url(#difference-color)','stroke-width':2.6,fill:'none','stroke-linecap':'round'}));
+    } else {
       const gradient = svg('linearGradient',{id:'year-shade',x1:0,x2:0,y1:0,y2:1});
       for (const [offset,opacity] of [[0,.26],[1,.015]]) {
         gradient.append(svg('stop',{offset,'stop-color':'var(--series)','stop-opacity':opacity}));
@@ -844,27 +865,31 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       }
     }
     chart.replaceChildren(scale,plot);
-    if (differenceMode && !previousMonths.size) {
+    if (differenceMode && !months.some(comparable)) {
       chart.hidden = true;
-      detail.replaceChildren(element('small', previousYear + ' için karşılaştırılacak harcama kaydı yok.'));
+      detail.replaceChildren(element('small', 'İki yılda da kayıt olan bir ay bulunamadı.'));
       return;
     }
     const monthName = m => monthFormat.format(new Date(year+'-'+m.month+'-01T00:00:00Z')).split(' ')[0];
-    const change = m => !previousMonths.has(m.month) ? 'kayıt yok' : delta(m) ? format(Math.abs(delta(m))) + (delta(m)>0?' fazla':' az') : 'Fark yok';
+    const change = m => !comparable(m) ? 'Karşılaştırma için kayıt eksik' : delta(m)
+      ? format(Math.abs(delta(m))) + (delta(m)>0?' daha fazla':' daha az') : 'Harcama aynı';
     function highlight(m) {
       chartMonth = m.month;
       guide.setAttribute('d','M'+x(months.indexOf(m))+' 3V156');
       for (const btn of chart.querySelectorAll('button')) btn.setAttribute('aria-pressed',String(btn.dataset.month === m.month));
       detail.replaceChildren(element('strong',monthName(m)),element('span',year+' · '+format(m.current)),element('span',previousYear+' · '+format(m.previous)));
-      if (differenceMode) detail.append(element('small',previousMonths.has(m.month)
-        ? previousYear+' yılına göre '+change(m) : 'Geçen yıl bu ay için kayıt yok.'));
+      if (differenceMode) {
+        const label = element('small', (comparable(m) ? 'Geçen yıla göre ' : '') + change(m), 'change-label');
+        if (comparable(m)) label.dataset.sign = Math.sign(delta(m));
+        detail.append(label);
+      }
     }
     months.forEach(m => {
       const column = button('', () => highlight(m), 'year-column');
       column.dataset.month = m.month;
       column.setAttribute('aria-label', [monthName(m),year+' '+format(m.current),previousYear+' '+format(m.previous),change(m)].join(' · '));
       for (const key of differenceMode ? ['delta'] : ['previous','current']) {
-        if (key === 'delta' && !previousMonths.has(m.month)) continue;
+        if (key === 'delta' && !comparable(m)) continue;
         if (key === 'previous' && !previousMonths.size) continue;
         const value = key === 'delta' ? delta(m) : m[key];
         const dot = element('i','','dot-'+key);
@@ -875,7 +900,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       column.append(element('small',monthName(m).slice(0,3)));
       chart.append(column);
     });
-    highlight(months.find(m => m.month === chartMonth) ?? months.at(-1));
+    const preferred = months.find(m => m.month === chartMonth && (!differenceMode || comparable(m)));
+    highlight(preferred ?? (differenceMode ? months.filter(comparable).at(-1) : months.at(-1)));
   }
 
   function drawStats(stats, today) {

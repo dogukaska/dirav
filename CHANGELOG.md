@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.10.1
+
+- Yıllık fark grafiğinde aylar renkli çizgilerle bağlandı. Seçili ayın farkı yazıyla belirtilir ve karşılaştırılamayan aylar boş kalır.
+
 ## v1.10.0
 
 - Harcamalar ekranı İşlemler, Raporlar ve Takvim görünümlerine ayrıldı. Satıra dokunarak düzenleme ve tek satırda filtreleme eklendi.
