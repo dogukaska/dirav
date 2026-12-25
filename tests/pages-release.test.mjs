@@ -43,3 +43,11 @@ test('both published and local footers agree with the package version', async ()
     assert.ok(html.includes('<strong id="app-version">v'+version+'</strong>'));
   }
 });
+
+test('savings history and expenses share pagination in the offline release', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /id="history-pages"/);
+  assert.doesNotMatch(html, /id="history-(toggle|more)"/);
+  assert.ok(worker.includes('./public/pagination.js'));
+});

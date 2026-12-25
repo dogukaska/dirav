@@ -1,3 +1,4 @@
+import { setupPager } from './pagination.js';
 import {
   assertUnchanged, assets, balancesFor, changeMovement, costsFor, cryptoAssets, dayInIstanbul, defaultAssets, defaultMarket,
   ledger, mergeBackup, newLedger, previousBackup, dailyBackups, ledgerJournal, parseUnits, purchaseSources, restoreMovement, scale, scaleFor, validDate, validateBackup,
@@ -93,8 +94,7 @@ const trend = setupTrend((code, currency) => {
   if (fresh(dollar) && (code === 'TRY' || fresh(row))) return (code === 'TRY' ? 1 : row.buy) / dollar.buy;
 });
 let mode = 'add';
-let showHistory = false;
-let historyLimit = 50;
+const historyPager = setupPager('history-pages', 'history-rows', renderHistory);
 let updating = false;
 let toastTimer;
 let undoDeletion;
@@ -109,7 +109,7 @@ select('asset-detail-history').addEventListener('click', () => {
   historyQuery.value = historyMonth.value = historyMode.value = '';
   historyAsset.value = code;
   select('history-search').open = true;
-  historyLimit = 50;
+  historyPager.reset();
   renderHistory();
 });
 const expandedHistory = new Set();
@@ -504,8 +504,6 @@ function renderHistory() {
   const filtering = Boolean(query.length || historyAsset.value || historyMonth.value || historyMode.value);
   const goalNames = new Map((state.purposeGoals ?? []).map(goal => [goal.id, goal.name]));
   const linkedExpenses = new Map(activeExpenses(state).map(row => [row.id, row]));
-  const toggle = select('history-toggle');
-  toggle.hidden = filtering || all.length <= 5;
   select('history-search').hidden = !all.length;
   select('history-empty').hidden = all.length > 0;
   const rows = filtering ? all.filter(record => {
@@ -519,15 +517,14 @@ function renderHistory() {
     const expenseInfo = expense && !hiddenAmounts ? expense.date + ' ' + spendingCategories[expense.category] : '';
     const text = searchText(`${assets.get(record.code).name} ${record.code} ${action} ${day} ${dateFormat.format(record.at)} ${goalNames.get(record.goalId) ?? ''} ${note} ${expenseInfo} ${hiddenAmounts?'':quantityFormat.format(record.units/scaleFor(record.code))}`);
     return query.every(word => text.includes(word));
-  }).reverse() : (showHistory ? all.slice() : all.slice(-5)).reverse();
+  }).reverse() : all.slice().reverse();
   select('history-reset').hidden = !filtering;
   select('history-no-matches').hidden = !all.length || !filtering || Boolean(rows.length);
-  setText('history-matches', filtering ? `${Math.min(rows.length,historyLimit)} / ${rows.length} hareket` : '');
-  select('history-more').hidden = rows.length <= historyLimit;
+  setText('history-matches', filtering ? `${rows.length} hareket` : '');
   const groups = new Map();
   const today = dayInIstanbul();
   const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
-  for (const record of rows.slice(0, historyLimit)) {
+  for (const record of historyPager.visible(rows)) {
     const day = dayInIstanbul(record.at);
     if (!groups.has(day)) groups.set(day, []);
     groups.get(day).push(record);
@@ -714,8 +711,8 @@ function switchScope(key) {
   if (settingsDialog.open) settingsDialog.close();
   spendingUI.close();
   expandedHistory.clear();
-  historyQuery.value = '';
-  historyLimit = 50;
+  historyQuery.value = historyAsset.value = historyMonth.value = historyMode.value = '';
+  historyPager.reset();
   updateLedger(newLedger());
   loadLedger();
 }
@@ -1273,22 +1270,13 @@ select('history-section-toggle').addEventListener('click', event => {
   event.currentTarget.setAttribute('aria-expanded', String(!body.hidden));
 });
 
-select('history-toggle').addEventListener('click', event => {
-  showHistory = !showHistory;
-  historyLimit = 50;
-  event.currentTarget.setAttribute('aria-expanded', String(showHistory));
-  event.currentTarget.replaceChildren(showHistory ? 'Daha az göster ' : 'Tümünü gör ', icon('chevron'));
-  renderHistory();
-});
-
-select('history-more').addEventListener('click', () => { historyLimit += 50; renderHistory(); });
-function resetHistoryLimit() { historyLimit = 50; renderHistory(); }
-historyQuery.addEventListener('input', resetHistoryLimit);
-for (const filter of [historyAsset, historyMonth, historyMode]) filter.addEventListener('change', resetHistoryLimit);
+function resetHistoryPage() { historyPager.reset(); renderHistory(); }
+historyQuery.addEventListener('input', resetHistoryPage);
+for (const filter of [historyAsset, historyMonth, historyMode]) filter.addEventListener('change', resetHistoryPage);
 select('history-reset').addEventListener('click', () => {
   for (const field of [historyQuery, historyAsset, historyMonth, historyMode]) field.value = '';
   historyQuery.focus();
-  renderHistory();
+  resetHistoryPage();
 });
 
 select('history-rows').addEventListener('keydown', event => {
