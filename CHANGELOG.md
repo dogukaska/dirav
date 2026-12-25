@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## v1.8.4
+
+- Kategori karşılaştırması, yıllık karşılaştırma ve harcama takvimi Harcamalar sekmesindeki Raporlar ve takvim bölümüne taşındı.
+- Harem Altın kesintilerinde dolar kuru için Truncgil, Bitcoin ve Ethereum için Binance TL fiyatları devreye giriyor.
+- Ayrı zamanlarda gelen fiyatlar çevrimdışı kullanım için kaydediliyor.
+
 ## v1.8.3
 
 - Ana ekran simgesinden açıldığında son kullanılan bölüm hatırlanıyor.

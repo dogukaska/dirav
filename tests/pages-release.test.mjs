@@ -24,7 +24,12 @@ test('original dashboard layout is restored without the appearance selector', as
   assert.doesNotMatch(savings, /id="trend-chart"/);
   assert.match(history, /id="trend-chart"/);
   assert.match(spending, /class="allocation-ring"/);
-  assert.match(spending, /id="spending-calendar-month"/);
+  const entries = html.slice(html.indexOf('id="spending-entries"'), html.indexOf('id="spending-subscriptions"'));
+  assert.match(entries, /id="expense-reports"/);
+  for (const id of ['spending-calendar-month', 'spending-year-summary', 'spending-categories']) {
+    assert.equal(spending.includes('id="' + id + '"'), false);
+    assert.ok(entries.includes('id="' + id + '"'));
+  }
   assert.doesNotMatch(html, /id="layout-choice"/);
 });
 

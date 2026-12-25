@@ -3,6 +3,9 @@ import { assets, cryptoAssets, defaultMarket } from './model.js';
 const stream = 'wss://hrmsocketonly.haremaltin.com/socket.io/?EIO=4&transport=websocket';
 const fallback = 'https://finans.truncgil.com/v4/today.json';
 export const coinbaseProduct = code => `https://api.exchange.coinbase.com/products/${code}-USD`;
+const tryPairs = cryptoAssets.map(code => code + 'TRY');
+const binanceTicker = 'https://data-api.binance.vision/api/v3/ticker/24hr?symbols='
+  + encodeURIComponent(JSON.stringify(tryPairs));
 const liveAge = 90_000;
 const updateAge = 420_000;
 const haremSymbols = new Map([
@@ -20,6 +23,7 @@ const haremSymbols = new Map([
 const sourceConfig = {
   harem: { name: 'Harem Altın', url: 'https://canlipiyasalar.haremaltin.com/' },
   truncgil: { name: 'Truncgil Finans', url: 'https://finans.truncgil.com/' },
+  binance: { name: 'Binance', url: 'https://www.binance.com/tr/markets' },
   coinbase: { name: 'Coinbase', url: 'https://exchange.coinbase.com/' },
 };
 
@@ -57,7 +61,7 @@ function truncgilQuotes(data) {
   const time = sourceTime(data?.Update_Date, /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2}) (?<clock>\d{2}:\d{2}:\d{2})$/);
   const results = {};
   for (const code of assets.keys()) {
-    if (code === 'USD') continue;
+    if (cryptoAssets.includes(code)) continue;
     const row = data?.[code];
     if (!row) continue;
     // This endpoint quotes JPY at 1/100 of the per-yen value in its legacy feed.
@@ -69,7 +73,7 @@ function truncgilQuotes(data) {
 }
 
 export function createMarket(update, { headers } = {}) {
-  const quotes = { harem: {}, truncgil: {}, coinbase: {} };
+  const quotes = { harem: {}, truncgil: {}, coinbase: {}, binance: {} };
   let socket, retryTimer, watchdog, firstPacket;
   let pollTimer, clockTimer, request;
   let running = false;
@@ -86,19 +90,28 @@ export function createMarket(update, { headers } = {}) {
       const other = quotes.truncgil[code];
       const haremFresh = harem && Math.abs(now - harem.time) <= liveAge;
       const otherFresh = other && Math.abs(now - other.time) <= updateAge;
-      if (haremFresh || (harem && !otherFresh && (!other || harem.time >= other.time))) {
+      if ((connected && haremFresh) || (harem && !otherFresh && (!other || harem.time >= other.time))) {
         prices[code] = { ...harem, source: 'harem', fresh: Boolean(haremFresh), live: Boolean(connected && haremFresh) };
       } else if (other) {
         prices[code] = { ...other, source: 'truncgil', fresh: Boolean(otherFresh), live: false };
       }
     }
     const usd = prices.USD;
-    for (const [code, row] of Object.entries(quotes.coinbase)) {
-      const fresh = Math.abs(now - row.time) <= updateAge;
-      crypto[code] = { ...row, fresh };
-      if (usd) {
-        prices[code] = { buy: row.buy * usd.buy, sell: row.sell * usd.sell, time: Math.min(row.time, usd.time),
-          source: 'coinbase', fresh: fresh && usd.fresh, live: false };
+    for (const code of cryptoAssets) {
+      const row = quotes.coinbase[code];
+      if (row) crypto[code] = { ...row, fresh: Math.abs(now - row.time) <= updateAge };
+      const converted = row && usd && {
+        buy: row.buy * usd.buy, sell: row.sell * usd.sell, time: Math.min(row.time, usd.time),
+        source: 'coinbase', fresh: crypto[code].fresh && usd.fresh, live: false,
+      };
+      // Direct TRY quotes remain usable even when both FX feeds are down.
+      const direct = quotes.binance[code];
+      const directFresh = direct && Math.abs(now - direct.time) <= updateAge;
+      if (direct && (!converted || (directFresh && (!usd.live || !converted.fresh))
+          || (!converted.fresh && direct.time > converted.time))) {
+        prices[code] = { ...direct, source: 'binance', fresh: directFresh, live: false };
+      } else if (converted) {
+        prices[code] = converted;
       }
     }
 
@@ -131,7 +144,6 @@ export function createMarket(update, { headers } = {}) {
   function reconnect() {
     disconnect();
     if (!running) return;
-    pending = false;
     update(snapshot());
     retryTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(retryDelay * 2, 30_000);
@@ -147,6 +159,9 @@ export function createMarket(update, { headers } = {}) {
       return;
     }
     firstPacket = setTimeout(reconnect, 12_000);
+    connection.addEventListener('error', () => {
+      if (socket === connection) reconnect();
+    });
     connection.addEventListener('close', () => {
       if (socket === connection) reconnect();
     });
@@ -189,6 +204,17 @@ export function createMarket(update, { headers } = {}) {
       json(fallback + '?dirav=' + Math.floor(Date.now() / 60_000)).then(data => {
         if (request === controller) publish('truncgil', truncgilQuotes(data));
       }),
+      json(binanceTicker).then(data => {
+        if (request !== controller || !Array.isArray(data)) return;
+        const rows = {};
+        for (const ticker of data) {
+          const code = cryptoAssets[tryPairs.indexOf(ticker?.symbol)];
+          if (!code) continue;
+          const row = quote(ticker.bidPrice, ticker.askPrice, ticker.closeTime);
+          if (row) rows[code] = row;
+        }
+        publish('binance', rows);
+      }),
       ...cryptoAssets.map(async code => {
         const data = await json(coinbaseProduct(code) + '/ticker');
         const row = quote(data?.bid, data?.ask, Date.parse(data?.time));
@@ -206,6 +232,7 @@ export function createMarket(update, { headers } = {}) {
   function start() {
     if (running) return;
     running = true;
+    pending = true;
     connect();
     poll();
     pollTimer = setInterval(poll, 60_000);
