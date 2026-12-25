@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.8.9
+
+- Abonelikler ve iptal edilen abonelikler ayrı ayrı onar kayıtlık sayfalara ayrıldı. Sıralama tüm listeye uygulanıyor.
+
 ## v1.8.8
 
 - Birikimlerim bölümündeki hareketler onar kayıtlık sayfalara ayrıldı. Arama ve filtreler tüm geçmişi kapsıyor.

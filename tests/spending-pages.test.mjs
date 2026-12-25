@@ -17,3 +17,12 @@ test('deleting the final item on a page returns to the last populated page', () 
   assert.deepEqual(pageOf(rows, 2), { page: 1, count: 1, rows });
   assert.deepEqual(pageOf([], 7), { page: 1, count: 1, rows: [] });
 });
+
+test('sorting all subscriptions before pagination preserves the list and monthly totals', () => {
+  const plans = Array.from({ length: 21 }, (_, i) => ({ cents: (i + 1) * 100 }));
+  const ordered = [...plans].sort((a, b) => b.cents - a.cents);
+  const pages = [1, 2, 3].map(page => pageOf(ordered, page).rows);
+  assert.deepEqual(pages.map(rows => rows.length), [10, 10, 1]);
+  assert.deepEqual(pages.map(rows => rows[0].cents), [2100, 1100, 100]);
+  assert.equal(ordered.reduce((sum, row) => sum + row.cents, 0), 23100);
+});

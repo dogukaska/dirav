@@ -777,8 +777,13 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   }
 
   let billingMonth, selectedDate;
+  const subscriptionPager = setupPager('subscription-pages', 'subscriptions-list', render);
+  const cancelledPager = setupPager('cancelled-pages', 'cancelled-subscriptions', render);
   const sort = select('subscription-sort');
-  sort.addEventListener('change', render);
+  sort.addEventListener('change', () => {
+    subscriptionPager.reset();
+    render();
+  });
 
   function changeMonth(offset) {
     if (offset) {
@@ -852,7 +857,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
 
   function renderSubscriptions(plans, today) {
     const cancelled=(state().subscriptions??[]).filter(p=>p.deleted);
-    select('cancelled-subscriptions').replaceChildren(...cancelled.map(p=>{
+    select('cancelled-subscriptions').replaceChildren(...cancelledPager.visible(cancelled).map(p=>{
       const history=subscriptionPaymentHistory(state(),p);
       const item=element('li','','spending-row');
       item.append(element('strong',masked()?'••••':p.title??history.at(-1)?.title??'İptal edilen abonelik'),element('span',history.length+' ödeme · '+format(history.reduce((s,r)=>s+r.cents,0)),'insight-note'));return item;
@@ -864,7 +869,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     const ordered = [...plans];
     if (sort.value === 'price') ordered.sort((a, b) => b.row.cents - a.row.cents);
     if (sort.value === 'name') ordered.sort((a, b) => a.row.title.localeCompare(b.row.title, 'tr'));
-    select('subscriptions-list').replaceChildren(...ordered.map(({ row, due }) => {
+    select('subscriptions-list').replaceChildren(...subscriptionPager.visible(ordered).map(({ row, due }) => {
       const item = element('li');
       const details = element('details');
       const summary = element('summary', '', 'billing-item');
@@ -925,6 +930,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     csv.close();
     entriesPager.reset();
     calendarPager.reset();
+    subscriptionPager.reset();
+    cancelledPager.reset();
     select('duplicate-rows').replaceChildren();
     search.value = categoryFilter.value = month.value = '';
     billingMonth = selectedDate = undefined;
