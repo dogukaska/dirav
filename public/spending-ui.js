@@ -57,6 +57,13 @@ export function spendingCents(value) {
   return units && units % (scale / 100) === 0 ? units / (scale / 100) : null;
 }
 
+export function spendingPage(rows, requested) {
+  const size = 10;
+  const count = Math.max(1, Math.ceil(rows.length / size));
+  const page = Math.min(count, Math.max(1, requested));
+  return { page, count, rows: rows.slice((page - 1) * size, page * size) };
+}
+
 export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked, showSavings, closeSavings }) {
   const root = document.documentElement;
   const workspace = document.querySelector('main');
@@ -146,13 +153,63 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       if(scope()===account)say('Kategoriler güncellendi.');
     } catch(e) { if(scope()===account)say(e.message); }
   });
-  let entryLimit = 50;
-  let calendarLimit = 20;
+  function setupPager(id, listId) {
+    const top = select(id);
+    const bottom = top.cloneNode(false);
+    bottom.removeAttribute('id');
+    select(listId).after(bottom);
+    let page = 1;
+    let lastCount = 0;
+    let lastPage = 0;
+
+    function go(target) {
+      if (target === page) return;
+      page = target;
+      render();
+      top.querySelector('[aria-current]')?.focus({ preventScroll: true });
+      if (top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
+    }
+
+    function control(label, target, description, disabled = false) {
+      const node = button(label, () => go(target));
+      node.setAttribute('aria-controls', listId);
+      node.setAttribute('aria-label', description);
+      node.disabled = disabled;
+      if (target === page) node.setAttribute('aria-current', 'page');
+      return node;
+    }
+
+    return {
+      reset() { page = 1; },
+      visible(rows) {
+        const result = spendingPage(rows, page);
+        const { count } = result;
+        page = result.page;
+        if (lastPage === page && lastCount === count) return result.rows;
+        lastPage = page;
+        lastCount = count;
+        // Keep the current page in a fixed-width window on narrow screens.
+        const first = Math.max(1, Math.min(page - 2, count - 4));
+        for (const nav of [top, bottom]) {
+          nav.hidden = count <= 1;
+          if (nav.hidden) continue;
+          const controls = [control('‹', page - 1, 'Önceki sayfa', page === 1)];
+          for (let n = first; n <= Math.min(first + 4, count); n++) {
+            controls.push(control(String(n), n, n + '. sayfa, toplam ' + count));
+          }
+          controls.push(control('›', page + 1, 'Sonraki sayfa', page === count));
+          nav.replaceChildren(...controls);
+        }
+        return result.rows;
+      },
+    };
+  }
+  const entriesPager = setupPager('spending-pages', 'spending-list');
+  const calendarPager = setupPager('spending-calendar-pages', 'spending-calendar-rows');
   const calendarMonth = select('spending-calendar-month');
   let displayedMonth = dayInIstanbul().slice(0,7);
   calendarMonth.value = displayedMonth;
-  calendarMonth.addEventListener('change', () => { calendarLimit = 20; render(); });
-  select('spending-calendar-more').addEventListener('click', () => { calendarLimit += 20; render(); });
+  calendarMonth.addEventListener('change', () => { calendarPager.reset(); render(); });
   const csv = setupSpendingCsv({ state, scope, changeLedger, say, masked });
 
   for (const field of [category, categoryFilter, budgetCategory, select('linked-spending-category')]) {
@@ -612,14 +669,13 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }));
     const events = spendingCalendar(rows, plans.map(p=>p.row), state().expenses??[], /^\d{4}-(0[1-9]|1[0-2])$/.test(calendarMonth.value) ? calendarMonth.value : today.slice(0,7), today);
     select('spending-calendar-note').textContent = events.length ? events.length+' kayıt · planlanan ödemeler toplama dahil değil.' : 'Bu ay kayıt veya planlanan ödeme yok.';
-    select('spending-calendar-rows').replaceChildren(...events.slice(0,calendarLimit).map(e=>{
+    select('spending-calendar-rows').replaceChildren(...calendarPager.visible(events).map(e=>{
       const item=element('li','','spending-row');
       const copy=element('div');
       copy.append(element('strong',e.title),element('p',dateText(e.date) + ' · ' + (e.installment ? e.installment.number + '/' + e.installment.count + '. taksit' + (e.kind === 'due' ? ' · Planlanan' : '') : {due:'Planlanan ödeme',refund:'İade',expense:'Harcama'}[e.kind]),'insight-note'));
       item.append(copy,element('strong', format(e.cents)));
       return item;
     }));
-    select('spending-calendar-more').hidden = events.length<=calendarLimit;
     const exceeded=(state().spendingBudgets??[]).filter(b=>b.cents && (summary.categories.find(c=>c.key===b.id)?.current??0)>b.cents).length;
     const alert=select('spending-alerts');
     alert.hidden = masked() || !exceeded;
@@ -661,7 +717,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         select('expense-reports').open = false;
         search.value = '';
         select('spending-filter-panel').open = true;
-        entryLimit = 50;
+        entriesPager.reset();
         show('entries');
       }, 'spending-category-button');
       const title = element('strong', spendingCategories[row.key]);
@@ -697,7 +753,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   select('all-expenses').addEventListener('click', () => {
     month.value = 'all';
     categoryFilter.value = search.value = '';
-    entryLimit = 50;
+    entriesPager.reset();
     show('entries');
   });
 
@@ -708,6 +764,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     month.replaceChildren(new Option('Tüm aylar', 'all'), ...available.map(key =>
       new Option(monthFormat.format(new Date(key + '-01T00:00:00Z')), key)));
     month.value = selected === 'all' || available.includes(selected) ? selected : currentMonth;
+    if (selected !== month.value) entriesPager.reset();
     select('filter-summary').textContent = month.selectedOptions[0].text + ' · ' + categoryFilter.selectedOptions[0].text;
     const terms = search.value.trim().toLocaleLowerCase('tr-TR').split(/\s+/).filter(Boolean);
     const shown = rows.filter(row => (month.value === 'all' || row.date.startsWith(month.value))
@@ -719,13 +776,12 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     const pending = shown.filter(row => row.installment && row.date > today);
     const plannedTotal = pending.reduce((sum, row) => sum + row.cents, 0);
     const total = shown.reduce((sum, row) => sum + row.cents, 0) - plannedTotal;
-    select('spending-list-note').textContent = shown.length ? Math.min(shown.length,entryLimit)+' / '+shown.length+' kayıt · Net toplam ' + format(total)
+    select('spending-list-note').textContent = shown.length ? shown.length+' kayıt · Net toplam ' + format(total)
       + (pending.length ? ' · Planlanan ' + format(plannedTotal) : '')
       : 'Bu seçimde harcama yok.';
-    select('spending-more').hidden = shown.length <= entryLimit;
     let lastDate;
     const items = [];
-    for (const row of shown.slice(0, entryLimit)) {
+    for (const row of entriesPager.visible(shown)) {
       if (row.date !== lastDate) {
         items.push(element('li', dateText(row.date), 'history-day-heading'));
         lastDate = row.date;
@@ -899,8 +955,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       selectedDate = undefined;
     }
     if (displayedMonth !== newMonth) {
-      if (calendarMonth.value === displayedMonth) { calendarMonth.value = newMonth; calendarLimit = 20; }
-      if (month.value === displayedMonth) { month.value = ''; entryLimit = 50; }
+      if (calendarMonth.value === displayedMonth) { calendarMonth.value = newMonth; calendarPager.reset(); }
+      if (month.value === displayedMonth) { month.value = ''; entriesPager.reset(); }
       displayedMonth = newMonth;
     }
     const expenses = activeExpenses(ledger);
@@ -914,19 +970,18 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (section === 'subscriptions') renderSubscriptions(plans, today);
   }
 
-  function resetEntryLimit() { entryLimit = 50; render(); }
-  month.addEventListener('change', resetEntryLimit);
-  categoryFilter.addEventListener('change', resetEntryLimit);
-  search.addEventListener('input', resetEntryLimit);
-  select('spending-more').addEventListener('click', () => { entryLimit += 50; render(); });
-  select('spending-filter-reset').addEventListener('click', () => { month.value = 'all'; categoryFilter.value = search.value = ''; resetEntryLimit(); });
+  function resetEntryPage() { entriesPager.reset(); render(); }
+  month.addEventListener('change', resetEntryPage);
+  categoryFilter.addEventListener('change', resetEntryPage);
+  search.addEventListener('input', resetEntryPage);
+  select('spending-filter-reset').addEventListener('click', () => { month.value = 'all'; categoryFilter.value = search.value = ''; resetEntryPage(); });
   select('spending-visibility').addEventListener('click', () => select('visibility').click());
   return { render, syncArea, close() {
     if (editor.open) editor.close();
     if (budgetDialog.open) budgetDialog.close();
     csv.close();
-    entryLimit = 50;
-    calendarLimit = 20;
+    entriesPager.reset();
+    calendarPager.reset();
     select('duplicate-rows').replaceChildren();
     search.value = categoryFilter.value = month.value = '';
     billingMonth = selectedDate = undefined;
