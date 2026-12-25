@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.8.8
+
+- Birikimlerim bölümündeki hareketler onar kayıtlık sayfalara ayrıldı. Arama ve filtreler tüm geçmişi kapsıyor.
+
 ## v1.8.7
 
 - Harcamalar ve harcama takvimi onar kayıtlık sayfalara ayrıldı. Toplamlar filtrelenen tüm kayıtları kapsıyor.

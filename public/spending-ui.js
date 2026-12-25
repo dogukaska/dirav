@@ -1,3 +1,4 @@
+import { setupPager } from './pagination.js';
 import { serviceKey } from './services.js';
 import { assertUnchanged, assets, dayInIstanbul, parseUnits, scale, scaleFor, validDate } from './model.js';
 import { setupAllocation } from './allocation.js';
@@ -55,13 +56,6 @@ function button(text, onClick, className = 'quiet') {
 export function spendingCents(value) {
   const units = parseUnits(value, { groupThousands: true });
   return units && units % (scale / 100) === 0 ? units / (scale / 100) : null;
-}
-
-export function spendingPage(rows, requested) {
-  const size = 10;
-  const count = Math.max(1, Math.ceil(rows.length / size));
-  const page = Math.min(count, Math.max(1, requested));
-  return { page, count, rows: rows.slice((page - 1) * size, page * size) };
 }
 
 export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked, showSavings, closeSavings }) {
@@ -153,59 +147,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       if(scope()===account)say('Kategoriler güncellendi.');
     } catch(e) { if(scope()===account)say(e.message); }
   });
-  function setupPager(id, listId) {
-    const top = select(id);
-    const bottom = top.cloneNode(false);
-    bottom.removeAttribute('id');
-    select(listId).after(bottom);
-    let page = 1;
-    let lastCount = 0;
-    let lastPage = 0;
-
-    function go(target) {
-      if (target === page) return;
-      page = target;
-      render();
-      top.querySelector('[aria-current]')?.focus({ preventScroll: true });
-      if (top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
-    }
-
-    function control(label, target, description, disabled = false) {
-      const node = button(label, () => go(target));
-      node.setAttribute('aria-controls', listId);
-      node.setAttribute('aria-label', description);
-      node.disabled = disabled;
-      if (target === page) node.setAttribute('aria-current', 'page');
-      return node;
-    }
-
-    return {
-      reset() { page = 1; },
-      visible(rows) {
-        const result = spendingPage(rows, page);
-        const { count } = result;
-        page = result.page;
-        if (lastPage === page && lastCount === count) return result.rows;
-        lastPage = page;
-        lastCount = count;
-        // Keep the current page in a fixed-width window on narrow screens.
-        const first = Math.max(1, Math.min(page - 2, count - 4));
-        for (const nav of [top, bottom]) {
-          nav.hidden = count <= 1;
-          if (nav.hidden) continue;
-          const controls = [control('‹', page - 1, 'Önceki sayfa', page === 1)];
-          for (let n = first; n <= Math.min(first + 4, count); n++) {
-            controls.push(control(String(n), n, n + '. sayfa, toplam ' + count));
-          }
-          controls.push(control('›', page + 1, 'Sonraki sayfa', page === count));
-          nav.replaceChildren(...controls);
-        }
-        return result.rows;
-      },
-    };
-  }
-  const entriesPager = setupPager('spending-pages', 'spending-list');
-  const calendarPager = setupPager('spending-calendar-pages', 'spending-calendar-rows');
+  const entriesPager = setupPager('spending-pages', 'spending-list', render);
+  const calendarPager = setupPager('spending-calendar-pages', 'spending-calendar-rows', render);
   const calendarMonth = select('spending-calendar-month');
   let displayedMonth = dayInIstanbul().slice(0,7);
   calendarMonth.value = displayedMonth;

@@ -290,7 +290,6 @@
       <section class="card panel history" aria-labelledby="history-title">
         <div class="panel-heading">
           <h2 id="history-title"><button type="button" id="history-section-toggle" class="section-toggle" aria-expanded="false" aria-controls="history-body"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Son hareketler</button></h2>
-          <button type="button" class="quiet" id="history-toggle" aria-expanded="false" aria-controls="history-rows" hidden>Tümünü gör <svg class="icon"><use href="#i-chevron"/></svg></button>
         </div>
         <div id="history-body" hidden>
           <details class="history-search" id="history-search" hidden>
@@ -310,8 +309,8 @@
             </div>
           </details>
           <p id="history-no-matches" class="insight-note" hidden>Aramana uyan hareket yok.</p>
+          <nav class="list-pages" id="history-pages" aria-label="Birikim hareketleri sayfaları" hidden></nav>
           <div id="history-rows" class="history-days"></div>
-          <button class="quiet" type="button" id="history-more" hidden>Daha fazla hareket</button>
           <div id="history-empty" class="empty">
             <span class="empty-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
             <div><strong>Henüz hareket yok</strong><p>İlk birikimini eklediğinde burada görünecek.</p></div>
@@ -387,14 +386,14 @@
           <details class="report"><summary>Harcama takvimi</summary>
             <label class="field">Ay<input type="month" min="1900-01" max="9999-12" id="spending-calendar-month"></label>
             <p id="spending-calendar-note" class="insight-note"></p>
-            <nav class="spending-pages" id="spending-calendar-pages" aria-label="Harcama takvimi sayfaları" hidden></nav>
+            <nav class="list-pages" id="spending-calendar-pages" aria-label="Harcama takvimi sayfaları" hidden></nav>
             <ul class="rows" id="spending-calendar-rows"></ul>
           </details>
         </details>
         <details class="history-search"><summary>Harcama araçları</summary><p id="duplicate-note" class="insight-note"></p><button id="duplicates-show" type="button" class="quiet">Olası mükerrerleri incele</button><ul id="duplicate-rows" class="rows"></ul>
           <label class="field">Seçili sonuçların kategorisi<select id="bulk-category"></select></label><button id="bulk-category-apply" type="button" class="quiet">Filtrelenen kayıtların kategorisini değiştir</button></details>
         <p id="spending-list-note" class="insight-note" role="status"></p>
-        <nav class="spending-pages" id="spending-pages" aria-label="Harcamalar sayfaları" hidden></nav>
+        <nav class="list-pages" id="spending-pages" aria-label="Harcamalar sayfaları" hidden></nav>
         <ul class="rows" id="spending-list"></ul>
         <details class="history-search">
           <summary>CSV içe aktar</summary>
@@ -440,7 +439,7 @@
         <details class="history-search"><summary>İptal edilen abonelikler</summary><ul id="cancelled-subscriptions" class="rows"></ul></details>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.7</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.8</strong></nav></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
