@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMarket } from '../public/quote-feed.js';
 
-async function market(t, { fx = true, direct = true, coinbase = true } = {}) {
+async function market(t, { fx = true, brokenBody = false, direct = true, coinbase = true } = {}) {
   const now = Date.now();
   const [date, time] = new Date(now + 3 * 3600000).toISOString().slice(0, 19).split('T');
   let socket;
@@ -12,6 +12,9 @@ async function market(t, { fx = true, direct = true, coinbase = true } = {}) {
     close() {}
   };
   t.mock.method(globalThis, 'fetch', async url => {
+    if (brokenBody && url.includes('truncgil') && url.includes('?dirav=')) {
+      return new Response('{"Update_Date":');
+    }
     if (url.includes('truncgil') && fx) return Response.json({
       Update_Date: date + ' ' + time, USD: { Buying: 40, Selling: 41 },
     });
@@ -65,4 +68,11 @@ test('Coinbase conversion uses backup bid and ask when Binance and Harem are una
   assert.equal(prices().BTC.buy, 4000);
   assert.equal(prices().ETH.sell, 4141);
   assert.equal(prices().ETH.source, 'coinbase');
+});
+
+test('a truncated FX response is retried before the next minute', async t => {
+  const { prices } = await market(t, { brokenBody: true });
+  assert.equal(prices().USD.source, 'truncgil');
+  assert.equal(prices().USD.sell, 41);
+  assert.equal(fetch.mock.calls.filter(call => call.arguments[0].includes('truncgil')).length, 2);
 });

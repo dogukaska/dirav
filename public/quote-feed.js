@@ -200,10 +200,21 @@ export function createMarket(update, { headers } = {}) {
       if (!response.ok) throw new Error('Fiyat kaynağına ulaşılamadı.');
       return response.json();
     }
+    async function pollFx() {
+      // A feed can return HTTP 200 and still lose the body mid-transfer.
+      // Retry once at the canonical URL, within the same poll deadline.
+      const minute = Math.floor(Date.now() / 60_000);
+      for (const url of [fallback + '?dirav=' + minute, fallback]) {
+        if (request !== controller || controller.signal.aborted) return;
+        let rows;
+        try { rows = truncgilQuotes(await json(url)); } catch { continue; }
+        if (request !== controller) return;
+        publish('truncgil', rows);
+        if (rows.USD) return;
+      }
+    }
     await Promise.allSettled([
-      json(fallback + '?dirav=' + Math.floor(Date.now() / 60_000)).then(data => {
-        if (request === controller) publish('truncgil', truncgilQuotes(data));
-      }),
+      pollFx(),
       json(binanceTicker).then(data => {
         if (request !== controller || !Array.isArray(data)) return;
         const rows = {};

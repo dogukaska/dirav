@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.8.6
+
+- Yedek döviz verisi eksik gelir veya aktarım yarıda kalırsa uygulama aynı dakika içinde bir kez daha dener.
+
 ## v1.8.5
 
 - Genel sekmesindeki abonelik kısayolu ve vade uyarısı kaldırıldı. Kaydedilen ödemeler harcamalarda görünmeye devam ediyor.
