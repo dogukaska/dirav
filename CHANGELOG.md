@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## v1.10.0
+
+- Harcamalar ekranı İşlemler, Raporlar ve Takvim görünümlerine ayrıldı. Satıra dokunarak düzenleme ve tek satırda filtreleme eklendi.
+- Kategoriler ve yıllar grafiklerle karşılaştırılıyor. Aynı dönemi kapsayan ortalamalar bir kez gösteriliyor.
+- Takvimde gün seçilerek o günün net harcaması ve işlemleri görülebilir.
+
 ## v1.9.7
 
 - Abonelikler ödeme listesine, ay toplamına ve harcama takvimine ödeme günü geldiğinde girer. İleri tarihli abonelikler takvimden düzenlenebilir.

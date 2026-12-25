@@ -533,7 +533,6 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 #spending-csv-rows select { max-width: 100%; min-height: 36px; color: var(--ink); background: var(--field-fill); border: 1px solid var(--field-line); border-radius: 8px; padding: 3px 5px; }
 #subscription-total { margin: 4px 0 10px; font-size: .86rem; }
 #subscription-total strong { margin-left: 4px; font-size: 1rem; color: var(--ink); font-variant-numeric: tabular-nums; }
-#spending-list-note, #spending-insight { margin-bottom: 7px; }
 dialog { inline-size: min(440px, calc(100% - 24px)); max-block-size: calc(100dvh - 24px); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(14px, 4vw, 22px); color: inherit; background: var(--white); box-shadow: 0 24px 88px #102b2538; }
 dialog::backdrop { background: #13251c68; }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; }
@@ -765,7 +764,6 @@ dialog::backdrop { background: #13251c68; }
 .sale-fields { margin-top: 12px; }
 .sale-fields summary { padding-block: 4px; }
 
-#spending-list .history-day-heading { list-style: none; position: static; }
 #spending-calendar-month, #trend-date-select { max-width: 100%; min-width: 0; padding: 5px 7px; font-size: .78rem; }
 #spending-calendar-month { width: 136px; }
 #spending-calendar-rows .spending-row > strong { white-space: nowrap; }
@@ -879,14 +877,7 @@ dialog::backdrop { background: #13251c68; }
 .recent-row small { color: var(--muted); }
 .recent-row strong { max-width: 45%; overflow-wrap: anywhere; }
 .recent-row .service-logo, #spending-list .service-logo { width: 28px; }
-#spending-list .spending-row { align-items: center; gap: 6px; }
-#spending-list .spending-row > div:not(.spending-row-actions) { flex: 1; min-width: 80px; }
-.report + .report { border-top: 1px solid var(--line); }
-.report > summary { padding: 14px 0; font-size: .92rem; font-weight: 650; cursor: pointer; }
-#expense-reports[open] { padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; }
-#expense-reports summary { width: 100%; }
 #spending-alerts:not([hidden]) { margin: 4px 0 10px; color: var(--danger); }
-#spending-filter-panel summary { padding: 10px 0; }
 @media (min-width: 800px) {
   #spending-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .spending-summary { grid-column: 1 / -1; }
@@ -913,3 +904,112 @@ dialog::backdrop { background: #13251c68; }
 }
 .list-pages .quiet:is(:first-child, :last-child) { font-size: 1.4rem; }
 .list-pages [aria-current] { background: var(--green); color: var(--white); }
+
+/* Expenses share one view switch. Each view owns its own filters. */
+#spending-entries { max-width: 760px; margin: auto; --series: #357a98; --previous: #dba451; }
+#spending-heading:has(#entry-add:not([hidden])) { max-width: 760px; margin-inline: auto; align-items: center; gap: 6px; }
+#entry-add { min-height: 38px; border-radius: 12px; padding: 6px 14px; }
+.expense-switch { grid-template-columns: repeat(3,1fr); margin: 0; background: var(--line); }
+.expense-switch button { padding: 0; min-width: 0; }
+.expense-switch button[aria-pressed=true] { box-shadow: 0 1px 4px #1128381c; }
+#spending-entries section { padding-block: 12px; }
+.entry-toolbar { display: grid; grid-template-columns: 1fr 1.08fr 40px; gap: 7px; }
+.entry-toolbar select, #spending-calendar-month { min-width: 0; background: var(--field-fill); color: var(--ink); border: 1px solid var(--field-line); font-size: .82rem; font-weight: 570; border-radius: 11px; padding: 0 6px; min-height: 40px; }
+.entry-toolbar button { width: 40px; height: 40px; border-radius: 11px; }
+#entry-search-toggle[aria-expanded=true] { background: var(--green); color: var(--white); }
+.entry-status { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 44px; color: var(--muted); font-size: .81rem; }
+.entry-status .quiet { padding-inline: 4px; }
+.entry-line { display: grid; grid-template-columns: 34px minmax(0,1fr) fit-content(40%) auto; gap: 9px; align-items: center; width: 100%; border: 0; border-bottom: 1px solid var(--row-line); padding: 10px 0; min-height: 58px; text-align: left; font-size: .89rem; background: transparent; color: inherit; overflow-wrap: anywhere; }
+.entry-line:hover { background: var(--field-fill); }
+.entry-line strong { font-weight: 660; }
+.entry-line > strong { text-align: right; font-variant-numeric: tabular-nums; }
+.entry-line small { display: block; color: var(--muted); margin-top: 3px; }
+.entry-arrow { font-size: 1.22rem; color: var(--muted); }
+#spending-list .service-logo, .entry-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; }
+.entry-icon { background: color-mix(in srgb, var(--accent) 14%, var(--white)); color: color-mix(in srgb,var(--accent) 72%,var(--ink)); }
+#entry-list .history-search { margin: 8px 0 0; }
+#spending-entries h3 { font-size: .96rem; margin: 0; }
+.report-switch { display: flex; gap: 12px; margin-top: -8px; border-bottom: 1px solid var(--line); }
+.report-switch button { flex: 1; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: .88rem; font-weight: 640; min-height: 46px; padding: 0 3px; }
+.report-switch button[aria-pressed=true] { border-color: var(--green); color: var(--green); }
+.report-pair, #spending-insights { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 16px 0; }
+.report-pair div, #spending-insights div { padding: 12px; border-radius: 13px; background: var(--field-fill); color: var(--muted); font-size: .8rem; }
+.report-pair span::before, #year-detail span::before { display: inline-block; content: ''; width: 9px; height: 9px; background: var(--series); border-radius: 3px; margin-right: 6px; }
+.report-pair div + div span::before, #year-detail span:last-child::before { background: var(--previous); }
+.report-pair strong, #spending-insights dd { display: block; font-size: clamp(1rem,4.7vw,1.42rem); color: var(--ink); margin: 5px 0 0; font-weight: 710; letter-spacing: -.035em; overflow-wrap: anywhere; }
+#spending-categories .spending-category-button { padding: 10px 1px; grid-template-columns: minmax(0,1fr) fit-content(43%); gap: 6px 16px; overflow-wrap: anywhere; }
+.spending-category-button > span:first-of-type { grid-row: 1/3; grid-column: 2; align-self: center; font-weight: 650; }
+.spending-category-button small { font-size: .78rem; margin-top: 2px; font-weight: 500; }
+.category-tracks { grid-column: 1; display: grid; gap: 3px; }
+.category-tracks i { border-radius: 6px; background: var(--series); height: 6px; }
+.category-tracks i + i { background: var(--previous); height: 4px; }
+#year-chart { display: flex; min-height: 178px; align-items: stretch; background: repeating-linear-gradient(transparent 0 36px, var(--line) 36px 37px); }
+.year-column { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: .83rem; border-radius: 7px; }
+.year-column[aria-pressed=true] { background: var(--soft); color: var(--green); font-weight: bold; }
+.year-column span { display: block; height: 144px; position: relative; }
+.year-column i { position: absolute; left: 19%; width: 28%; max-width: 22px; background: var(--series); border-radius: 4px 4px 0 0; }
+.year-column i + i { left: 53%; background: var(--previous); }
+.year-column small { display: block; padding-top: 7px; background: var(--white); font-size: clamp(.57rem,2.7vw,.78rem); }
+#year-detail { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-block: 16px 6px; font-size: .82rem; }
+#stats-report h3 { margin-top: 20px; }
+#spending-insights { margin-top: 10px; }
+.compact-data { margin: 8px 0; }
+.compact-data div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; font-size: .84rem; padding-block: 9px; border-top: 1px solid var(--line); }
+.compact-data dt { color: var(--muted); }
+.compact-data dd { margin: 0; font-weight: 640; }
+#expense-days { display: grid; grid-template-columns: repeat(7,1fr); gap: 5px; margin: 10px 0; }
+#expense-days span { color: var(--muted); font-size: .73rem; text-align: center; padding-bottom: 3px; }
+.expense-day { min-width: 0; height: clamp(34px,10vw,49px); border: 0; border-radius: 10px; color: var(--ink); font-size: .86rem; font-weight: 590; background: var(--soft); }
+.expense-day:disabled { background: var(--field-fill); }
+.expense-day[data-level="1"] { background: #dcecf2; color: #1d425c; }
+.expense-day[data-level="2"] { background: #a9d4df; color: #173749; }
+.expense-day[data-level="3"] { background: #387d99; color: white; }
+.expense-day[data-level="4"] { background: #214e6c; color: white; }
+.expense-day[aria-current] { text-decoration: underline; text-underline-offset: 3px; }
+.expense-day[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--previous); }
+@media(max-width:355px) {
+  .expense-switch svg { display: none; }
+  .entry-toolbar select { font-size: .74rem; padding-inline: 2px; }
+  .entry-line { gap: 5px; font-size: .82rem; }
+  .report-pair div { padding: 8px; }
+}
+#spending-tabs {
+  width: 100%; bottom: 0; border-radius: 0; border: 0; border-top: 1px solid var(--line);
+  padding: 6px max(10px, calc((100% - 480px) / 2)) max(8px,env(safe-area-inset-bottom,0px));
+  background: var(--white); box-shadow: 0 -3px 15px #10291d08;
+}
+#spending-tabs button { border-radius: 12px; min-height: 48px; }
+#spending-tabs button[aria-pressed=true] { background: var(--soft); border-color: transparent; }
+#year-period { margin: 14px 0 -4px; }
+#category-change:not(:empty) { margin: -3px 0 12px; font-size: .78rem; }
+.year-column span::after { content:''; position:absolute; left:0; right:0; top:var(--origin); border-bottom:1px solid var(--line); }
+.calendar-picker { display:flex; align-items:center; gap:6px; position:relative; color:var(--green); background:var(--soft); padding: 0 10px; min-height:40px; font-size:.83rem; font-weight:640; border-radius:11px; }
+.calendar-picker:focus-within { outline:2px solid var(--green); }
+.calendar-picker #spending-calendar-month { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+#entry-calendar .panel-heading { flex-wrap:wrap; }
+#day-key { display:flex; justify-content:end; align-items:center; gap:4px; color:var(--muted); font-size:.72rem; }
+#day-key i { width:13px; height:9px; border-radius:3px; background:#dcecf2; }
+#day-key i:nth-child(2) { background:#a9d4df; }
+#day-key i:nth-child(3) { background:#387d99; }
+#day-key i:nth-child(4) { background:#214e6c; }
+#spending-entries .list-pages { padding-block:2px; }
+#spending-entries .list-pages .quiet { min-height:36px; }
+#spending-entries .spending-row > div { min-width:0; flex:1 1 40%; }
+#spending-entries .spending-row > strong { white-space:normal; }
+#spending-entries .compact-data { font-variant-numeric:tabular-nums; }
+@media(max-width: 370px) {
+  #spending-heading:has(#entry-add:not([hidden])) h1 { font-size:1.55rem; }
+  #entry-add { padding-inline:10px; }
+  .entry-toolbar { grid-template-columns: 1fr 1.15fr 36px; gap:4px; }
+  .entry-toolbar button { width:36px; }
+}
+@media(max-width: 375px) {
+  #year-detail { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:6px; }
+  #year-detail strong { grid-row:1 / 3; }
+  #year-detail span { text-align:right; }
+}
+#year-detail span { overflow-wrap:anywhere; }
+#spending-calendar-note, #spending-list-note { overflow-wrap:anywhere; }
+@supports not selector(:has(*)) {
+  #spending-heading { align-items:center; }
+}
