@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.9.5
+
+- Abonelikler ekranından kalan ödeme tutarı ve tamamlanan ve iptal edilen abonelik listeleri kaldırıldı. Geçmiş ayların ödenen toplamı ödeme listesine taşındı.
+
 ## v1.9.4
 
 - Bu ayın ödenmiş ve bekleyen abonelikleri aynı listede gösterilir. Tüm yaklaşanlar düğmesi sonraki vadeleri açar.

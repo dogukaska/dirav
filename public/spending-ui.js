@@ -847,8 +847,6 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
 
   let billingMonth, selectedDate, showUpcoming = false;
   const subscriptionPager = setupPager('subscription-pages', 'subscriptions-list', render);
-  const completedPager = setupPager('completed-pages', 'completed-subscriptions', render);
-  const cancelledPager = setupPager('cancelled-pages', 'cancelled-subscriptions', render);
   const sort = select('subscription-sort');
   sort.addEventListener('change', () => {
     subscriptionPager.reset();
@@ -927,12 +925,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     const month = billingMonth;
     const first = new Date(month + '-01T00:00:00Z');
     const label = monthFormat.format(first);
-    const { events, remaining } = subscriptionMonth(state().subscriptions ?? [], state().expenses ?? [], month);
-    const past = month < today.slice(0, 7);
-    const paid = events.reduce((sum, e) => sum + (e.kind === 'paid' ? e.cents : 0), 0);
-    select('subscription-remaining').textContent = format(past ? paid : remaining);
-    select('subscription-caption').textContent = past ? label + ' ödenen toplam'
-      : (month === today.slice(0, 7) ? 'Bu ay' : label) + ' kalan ödeme';
+    const { events } = subscriptionMonth(state().subscriptions ?? [], state().expenses ?? [], month);
     select('billing-month').textContent = label;
     select('billing-prev').disabled = month === '1900-01';
     select('billing-next').disabled = month === '9999-12';
@@ -980,16 +973,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   }
 
   function renderSubscriptions(plans, today) {
-    const cancelled=(state().subscriptions??[]).filter(p=>p.deleted);
-    select('cancelled-subscriptions').replaceChildren(...cancelledPager.visible(cancelled).map(p=>{
-      const history=subscriptionPaymentHistory(state(),p);
-      const item=element('li','','spending-row');
-      item.append(element('strong',masked()?'••••':p.title??history.at(-1)?.title??'İptal edilen abonelik'),element('span',history.length+' ödeme · '+format(history.reduce((s,r)=>s+r.cents,0)),'insight-note'));return item;
-    }));
     const upcoming = plans.filter(p => p.due);
-    const completed = plans.filter(p => !p.due).sort((a,b) => b.row.firstDue.localeCompare(a.row.firstDue));
-    select('completed-plans').hidden = !completed.length;
-    select('completed-subscriptions').replaceChildren(...completedPager.visible(completed).map(subscriptionItem));
     const events = renderBilling(today);
     const current = billingMonth === today.slice(0, 7);
     if (!upcoming.length) showUpcoming = false;
@@ -1000,6 +984,10 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       : showUpcoming ? 'Yaklaşan ödemeler' : current ? 'Bu ayın ödemeleri' : select('billing-month').textContent;
     const paidCount = events.filter(event => event.kind === 'paid').length;
     const counts = [paidCount && paidCount + ' ödendi', events.length > paidCount && (events.length - paidCount) + ' bekliyor'];
+    if (billingMonth < today.slice(0, 7) && paidCount) {
+      const paid = events.reduce((sum, e) => sum + (e.kind === 'paid' ? e.cents : 0), 0);
+      counts.push(format(paid));
+    }
     select('subscription-total').textContent = showUpcoming ? 'Aylık karşılığı ' + format(monthlyEquivalent(plans))
       : events.length ? counts.filter(Boolean).join(' · ') : 'Bu ay için ödeme yok.';
     const ordered = showUpcoming ? upcoming : events.map(event => ({ row: event, due: event.date }));
@@ -1020,7 +1008,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       const frequency = row.kind === 'paid' ? '✓ Ödendi' : row.kind === 'due' ? 'Planlanan'
         : row.installments === 1 ? 'Tek seferlik' : row.installments
         ? row.installments + ' taksit' : subscriptionNames[row.interval];
-      const detail = (row.kind ? dateText(due) : due ? dueText(due, today) : dateText(row.firstDue)) + ' · ' + frequency
+      const detail = (row.kind ? dateText(due) : dueText(due, today)) + ' · ' + frequency
         + (duplicate ? ' · Olası tekrar' : '');
       summary.setAttribute('aria-label', row.title + ' · ' + format(row.cents) + ' · ' + detail + ' · Düzenle');
       const copy = element('span');
@@ -1071,8 +1059,6 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     entriesPager.reset();
     calendarPager.reset();
     subscriptionPager.reset();
-    completedPager.reset();
-    cancelledPager.reset();
     select('duplicate-rows').replaceChildren();
     search.value = categoryFilter.value = month.value = '';
     turn?.cancel();
