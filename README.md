@@ -23,7 +23,7 @@ Dirav bu cihazda son kullandığın bölümü (Harcamalarım veya Birikimlerim) 
 - Dirav, ilk ödeme tarihinden itibaren vadesi gelen ödemeleri harcamalara otomatik kaydeder. Uygulama kapalıyken geçen vadeler bir sonraki açılışta kendi tarihlerine işlenir. Bankadan para çekilmez.
 - Aboneliğe dokunarak bilgilerini düzenleyebilir veya aboneliği iptal edebilirsin. Geçmiş ödemeler korunur. Harcamalar listesinden bir ödemeyi silersen o dönem tekrar eklenmez.
 - Aylık planlarda **Her ay yenilensin**, yıllık planlarda **Her yıl yenilensin** varsayılandır. **Tek seferlik** yalnızca seçilen tarihte kaydedilir. Yıllık ücretin tamamı ödeme ayına yazılır.
-- Bu ayın ödenmiş ve planlanan aboneliklerini aynı listede görebilirsin. Ay toplamı seçili ayın ödenmiş ve planlanan tutarlarını içerir. Gün seçimi ve sayfalama toplamı değiştirmez. Ödenen abonelikler diğer harcamalarla birlikte Genel sekmesine yansır.
+- Ödeme listesi ve ay toplamı yalnızca gider olarak kaydedilen abonelikleri içerir. Gelecek tarihli aboneliği düzenlemek için takvimdeki simgesine dokun. Gün seçimi ve sayfalama toplamı değiştirmez. Ödenen abonelikler diğer harcamalarla birlikte Genel sekmesine yansır.
 - Aynı ad, tutar ve ödeme düzenine sahip iki abonelikte **Olası tekrar** uyarısını görebilirsin. Kaydı açıp **Yinelenen aboneliği incele** ile silinecek çift ödemelerin sayısını ve toplamını kontrol et. Yalnızca aynı hesabın iki kopyasıysa onayla. Farklı tutarlı veya iade içeren kayıtlar korunur.
 
 ## Bilgisayarda çalıştır
@@ -80,7 +80,7 @@ Döviz ve metal fiyatlarında Harem Altın önceliklidir. Bağlantı kesilirse v
 
 ## Görünüm ve güvenli kayıtlar
 
-Birikimler ve Harcamalar bağımsız ekranlardır; önceki yerleşim korunur. Birikim hareketleri ve harcama listesi onar kayda bölünür. Harcama takviminde planlanan ödeme gerçek harcamadan ayrı gösterilir. Hatırlatmalar uygulama içindedir; işletim sistemi push bildirimi değildir.
+Birikimler ve Harcamalar bağımsız ekranlardır; önceki yerleşim korunur. Birikim hareketleri ve harcama listesi onar kayda bölünür. Abonelikler ödeme günü geldiğinde harcama takvimine eklenir. Hatırlatmalar uygulama içindedir; işletim sistemi push bildirimi değildir.
 
 Her başarılı veri değişikliğinden önceki doğrulanabilen kayıt, aynı cihazda ve hesap kapsamında otomatik yedek olarak saklanır. Kullanıcı menüsündeki Yedekler'den indirilebilir. Bu yedek bir önceki kopyadır; cihaz kaybına karşı düzenli JSON yedeği de indir. Eşitleme çatışması otomatik çözülmez; kullanıcı menüsünden iki kopya indirilebilir. Eski istemcilerin yeni hedef tarihini koruması için kullanılan tüm cihazları güncelle.
 

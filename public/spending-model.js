@@ -461,7 +461,7 @@ export function subscriptionMonth(plans, expenses, month) {
   const remaining = pending.reduce((sum, event) => sum + event.cents, 0);
   return {
     remaining,
-    total: paid.reduce((sum, event) => sum + event.cents, remaining),
+    total: paid.reduce((sum, event) => sum + event.cents, 0),
     events: [...pending, ...paid].sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
