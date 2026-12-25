@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.9.4
+
+- Bu ayın ödenmiş ve bekleyen abonelikleri aynı listede gösterilir. Tüm yaklaşanlar düğmesi sonraki vadeleri açar.
+
 ## v1.9.3
 
 - Takvimde geçmiş ayların ödemeleri ve toplamı gösterilir. Geçmiş tarihli abonelik eklenince ilk ödeme ayı açılır.
