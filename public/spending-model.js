@@ -458,8 +458,10 @@ export function subscriptionMonth(plans, expenses, month) {
     && row.occurrence.startsWith(month)).map(row => ({
       id: row.id, date: row.occurrence, title: row.title, cents: row.cents, kind: 'paid',
     }));
+  const remaining = pending.reduce((sum, event) => sum + event.cents, 0);
   return {
-    remaining: pending.reduce((sum, event) => sum + event.cents, 0),
+    remaining,
+    total: paid.reduce((sum, event) => sum + event.cents, remaining),
     events: [...pending, ...paid].sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

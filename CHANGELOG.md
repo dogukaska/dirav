@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.9.6
+
+- Aboneliklerde ödeme sayacının yerine seçili ayın toplam tutarı geldi. Tüm yaklaşanlar düğmesi kaldırıldı.
+
 ## v1.9.5
 
 - Abonelikler ekranından kalan ödeme tutarı ve tamamlanan ve iptal edilen abonelik listeleri kaldırıldı. Geçmiş ayların ödenen toplamı ödeme listesine taşındı.
