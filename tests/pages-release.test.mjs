@@ -51,3 +51,18 @@ test('savings history and expenses share pagination in the offline release', asy
   assert.doesNotMatch(html, /id="history-(toggle|more)"/);
   assert.ok(worker.includes('./public/pagination.js'));
 });
+
+test('expense views start with transactions and use separate report and calendar panels', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  const entries = html.slice(html.indexOf('id="spending-entries"'), html.indexOf('id="spending-subscriptions"'));
+  for (const group of ['view', 'report']) {
+    const controls = [...entries.matchAll(new RegExp('data-' + group + '="([^"]+)" aria-pressed="(true|false)"', 'g'))];
+    assert.equal(controls.length, 3);
+    assert.deepEqual(controls.map(m => m[2]), ['true', 'false', 'false']);
+    for (const [, id, pressed] of controls) {
+      const panel = entries.match(new RegExp('<(?:section|div) id="' + id + '"[^>]*>'));
+      assert.equal(panel[0].includes(' hidden'), pressed === 'false');
+    }
+  }
+  assert.doesNotMatch(entries.slice(entries.indexOf('id="expense-reports"')), /<details/);
+});
