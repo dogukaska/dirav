@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## v1.9.2
+
+- Yıllık aboneliklere tek seferlik ödeme seçeneği eklendi.
+- Yenileme düğmeleri küçültüldü ve çevrelerindeki boşluklar dengelendi.
+
 ## v1.9.1
 
 - Aylık aboneliklerde tek seferlik ödeme seçilebilir. Biten planlar Tamamlanan abonelikler altında gösterilir.
