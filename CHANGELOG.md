@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.10.2
+
+- Antigravity logosu eklendi. Takvimde aynı güne denk gelen aboneliklerin toplam sayısı görünür. Güne dokununca abonelikler yan yana açılır.
+
 ## v1.10.1
 
 - Yıllık fark grafiğinde aylar renkli çizgilerle bağlandı. Seçili ayın farkı yazıyla belirtilir ve karşılaştırılamayan aylar boş kalır.

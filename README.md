@@ -113,4 +113,4 @@ Yedekler → Güvenlik ve geçmiş: hesap bazlı son yedi günün cihaz yedekler
 
 ### Abonelik logoları
 
-Dirav, hizmet adını cihazdaki simgelerle eşleştirir. Logo aramak için adları dış servislere göndermez. Eşleşme yoksa ilk harfi gösterir. Duolingo simgesi [resmî site](https://www.duolingo.com/) üzerinden alınmıştır. Ek simgeler [Simple Icons v16.41.0](https://github.com/simple-icons/simple-icons/tree/16.41.0) koleksiyonundan gelir (CC0). Markalar ilgili sahiplerine aittir.
+Dirav, hizmet adını cihazdaki simgelerle eşleştirir. Logo aramak için adları dış servislere göndermez. Eşleşme yoksa ilk harfi gösterir. Duolingo simgesi [resmî site](https://www.duolingo.com/) üzerinden alınmıştır. Ek simgeler [Simple Icons v16.41.0](https://github.com/simple-icons/simple-icons/tree/16.41.0) koleksiyonundan gelir (CC0). Markalar ilgili sahiplerine aittir. Antigravity simgesi [Google](https://antigravity.google/assets/image/antigravity-logo.png) kaynağından alınmıştır.

@@ -30,6 +30,7 @@ test('a plain launch restores spending without pushing history or overriding exp
 
 test('brand matching uses complete words and ships every icon offline', async () => {
   for (const [name, key] of [['OpenAI Codex', 'codex'], ['Cloud', 'claude'], ['Claude Pro', 'claude'],
+    ['Google Antigravity', 'antigravity'], ['Anti-Gravity', 'antigravity'], ['ANTİGRAVİTY', 'antigravity'],
     ['Grok Bot', 'grokbot'], ['Grokbot', 'grokbot'], ['Grok', 'grok'], ['iCloud+', 'icloud'],
     ['SPOTİFY Aile', 'spotify'], ['Adobe Creative Cloud', 'adobe'], ['Duolingo Max', 'duolingo'], ['Super Duo Lingo', 'duolingo'], ['DUOLİNGO', 'duolingo'], ['Maximum', undefined]]) {
     assert.equal(serviceKey(name), key);

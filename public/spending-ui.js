@@ -1202,13 +1202,13 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
         cell = button('', () => showDate(date), 'billing-day');
         cell.dataset.date = date;
         cell.setAttribute('aria-pressed', String(selectedDate === date));
-        cell.setAttribute('aria-label', dateText(date) + ' · ' + entries.map(e =>
+        cell.setAttribute('aria-label', dateText(date) + ' · ' + entries.length + ' abonelik · ' + entries.map(e =>
           e.title + (e.kind === 'paid' ? ' ödendi' : ' aboneliğini düzenle')).join(', '));
         const paid = entries.every(e => e.kind === 'paid');
         const badge = element('small', number);
         if (paid) badge.prepend(element('span', '✓ '));
         cell.append(serviceLogo(entries[0].title), badge);
-        if (entries.length > 1) cell.append(element('b', '+' + (entries.length - 1)));
+        if (entries.length > 1) cell.append(element('b', String(entries.length)));
       } else {
         cell = element('span', number, 'billing-day');
         if (!date.startsWith(month)) cell.classList.add('outside');
@@ -1221,6 +1221,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     const selected = selectedDate ? events.filter(event => event.date === selectedDate) : events;
     const actions = select('billing-edit-actions');
     actions.replaceChildren();
+    if (selectedDate && selected.length > 1) return selected;
     if (selectedDate) {
       for (const event of selected) {
         if (event.kind !== 'due') continue;
@@ -1239,7 +1240,11 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     toggle.textContent = selectedDate ? 'Tümünü göster' : 'Bu aya dön';
     select('billing-list-title').textContent = selectedDate ? dateText(selectedDate)
       : current ? 'Bu ayın ödemeleri' : select('billing-month').textContent;
-    sort.hidden = events.length < 2;
+    const grouped = Boolean(selectedDate && events.length > 1);
+    select('subscriptions-list').classList.toggle('billing-group', grouped);
+    sort.hidden = grouped || events.length < 2;
+    if (selectedDate) sort.after(toggle);
+    else sort.parentElement.after(toggle);
     if (sort.value === 'price') events.sort((a, b) => b.cents - a.cents);
     if (sort.value === 'name') events.sort((a, b) => a.title.localeCompare(b.title, 'tr'));
     select('subscriptions-list').replaceChildren(...subscriptionPager.visible(events).map(subscriptionItem));
@@ -1249,11 +1254,20 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       const planId = row.id.slice(0, 36);
       const plan = state().subscriptions?.find(p => p.id === planId && !p.deleted);
       const duplicate = plan && duplicatePlan(state(), plan);
-      const key = !duplicate && (!current || !plan) ? 'expenses' : 'subscriptions';
+      const paid = row.kind === 'paid';
+      const key = paid && !duplicate && (!current || !plan) ? 'expenses' : 'subscriptions';
       const summary = button('', () => {
         const record = key === 'subscriptions' ? plan : state().expenses?.find(item => item.id === row.id && !item.deleted);
         if (record) openEditor(key, record);
-      }, 'billing-item');
+      }, grouped ? 'billing-tile' : 'billing-item');
+      if (grouped) {
+        summary.append(serviceLogo(row.title), element('strong', row.title),
+          element('span', paid ? format(row.cents) : 'Düzenle'));
+        if (paid) summary.append(element('small', '✓ Ödendi'));
+        if (duplicate) summary.append(element('small', 'Olası tekrar'));
+        item.append(summary);
+        return item;
+      }
       const detail = dateText(row.date) + ' · ✓ Ödendi'
         + (duplicate ? ' · Olası tekrar' : '');
       summary.setAttribute('aria-label', row.title + ' · ' + format(row.cents) + ' · ' + detail + ' · Düzenle');

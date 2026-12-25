@@ -1029,3 +1029,16 @@ dialog::backdrop { background: #13251c68; }
 #year-detail .change-label { background:var(--soft); color:var(--ink); font-size:.88rem; font-weight:650; padding:10px 6px; border-radius:10px; }
 .change-label[data-sign="1"]::before { content:"↑ "; color:#cb7329; }
 .change-label[data-sign="-1"]::before { content:"↓ "; color:#218d7c; }
+
+.billing-day b { min-width: 17px; line-height: 13px; border-radius: 12px; box-shadow: 0 0 0 1px var(--white); }
+.billing-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 8px; }
+.billing-group:has(> li:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.billing-tile {
+  width: 100%; height: 100%; background: var(--soft); color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 1px solid var(--line); border-radius: 14px; padding: 12px 3px;
+  font-size: clamp(.72rem, 3.3vw, .85rem); font-weight: 500; overflow-wrap: anywhere;
+}
+.billing-tile > * { max-width: 100%; }
+.billing-tile .service-logo { width: 36px; margin-bottom: 4px; }
+.billing-tile small { color: var(--badge-good-ink); }

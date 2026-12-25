@@ -1,5 +1,5 @@
 const prefix = 'dirav-app-shell-';
-const version = '331f72942ed9032d';
+const version = '757b6c488873779a';
 const cacheName = prefix + version;
 const scope = new URL(self.registration.scope);
 const files = [
@@ -9,6 +9,7 @@ const files = [
   "./public/pagination.js",
   "./public/extra-logos.js",
   "./public/services.js",
+  "./public/icons/services/antigravity.png",
   "./public/icons/services/codex.png",
   "./public/icons/services/claude.png",
   "./public/icons/services/grokbot.png",

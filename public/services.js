@@ -2,6 +2,7 @@ import { extraLogos } from './extra-logos.js';
 
 // Only these bundled files can be requested. Subscription titles stay on device.
 const services = {
+  antigravity: ['antigravity', 'anti gravity'],
   codex: ['codex', 'kodeks'],
   claude: ['claude', 'cloud code', 'cloud ai', 'anthropic'],
   grokbot: ['grokbot', 'grok bot'],
