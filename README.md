@@ -22,8 +22,8 @@ Dirav bu cihazda son kullandığın bölümü (Harcamalarım veya Birikimlerim) 
 - İleri gitmek için takvimi yukarı, önceki aya dönmek için aşağı kaydır. Ay adının yanındaki okları da kullanabilirsin.
 - Dirav, ilk ödeme tarihinden itibaren vadesi gelen ödemeleri harcamalara otomatik kaydeder. Uygulama kapalıyken geçen vadeler bir sonraki açılışta kendi tarihlerine işlenir. Bankadan para çekilmez.
 - Aboneliğe dokunarak bilgilerini düzenleyebilir veya aboneliği iptal edebilirsin. Geçmiş ödemeler korunur. Harcamalar listesinden bir ödemeyi silersen o dönem tekrar eklenmez.
-- Aylık planlarda **Her ay yenilensin**, yıllık planlarda **Her yıl yenilensin** varsayılandır. **Tek seferlik** yalnızca seçilen tarihte kaydedilir ve aylık karşılığa dahil edilmez. Biten planları **Tamamlanan abonelikler** altında düzenleyebilirsin. Yıllık ücretin tamamı ödeme ayına yazılır.
-- Geçmiş aylarda ödenen toplamı ve o ayın kayıtlarını, bu ay ve ilerisi için kalan tutarı görebilirsin. Ödenen abonelikler diğer harcamalarla birlikte Genel sekmesine yansır.
+- Aylık planlarda **Her ay yenilensin**, yıllık planlarda **Her yıl yenilensin** varsayılandır. **Tek seferlik** yalnızca seçilen tarihte kaydedilir ve aylık karşılığa dahil edilmez. Yıllık ücretin tamamı ödeme ayına yazılır.
+- Bu ayın ödenmiş ve planlanan aboneliklerini aynı listede görebilirsin. Geçmiş ayların kayıtlarına ve ödenen toplama takvimden ulaşabilirsin. Ödenen abonelikler diğer harcamalarla birlikte Genel sekmesine yansır.
 - Aynı ad, tutar ve ödeme düzenine sahip iki abonelikte **Olası tekrar** uyarısını görebilirsin. Kaydı açıp **Yinelenen aboneliği incele** ile silinecek çift ödemelerin sayısını ve toplamını kontrol et. Yalnızca aynı hesabın iki kopyasıysa onayla. Farklı tutarlı veya iade içeren kayıtlar korunur.
 
 ## Bilgisayarda çalıştır

@@ -795,12 +795,10 @@ dialog::backdrop { background: #13251c68; }
 :root[data-area="spending"] :is(#savings-heading, #savings-tabs, [data-page]) { display: none; }
 
 /* Subscription calendar */
-.subscription-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin: 0 auto 18px; max-width: 480px; }
+.subscription-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin: 16px auto 8px; max-width: 480px; }
 @media (min-width: 800px) {
   .subscription-layout { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5%; }
 }
-.subscription-summary { text-align: center; padding: 8px 0 32px; color: var(--muted); font-size: .86rem; }
-.subscription-summary strong { display: block; color: var(--ink); font-size: clamp(1.9rem, 9vw, 2.85rem); letter-spacing: -.045em; overflow-wrap: anywhere; }
 .subscription-calendar {
   position: relative;
   padding: 14px 6px 10px;
