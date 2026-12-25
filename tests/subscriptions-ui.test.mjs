@@ -52,7 +52,7 @@ test('same-day charges, early payments, cancellations and final installments use
   assert.deepEqual(feb.events.map(e => [e.date, e.kind, e.cents]), [
     ['2028-02-29', 'due', 350], ['2028-02-29', 'paid', 300],
   ]);
-  assert.equal(subscriptionMonth(plans, [{ ...payment, deleted: true }], '2028-02').remaining, 700);
+  assert.equal(subscriptionMonth(plans, [{ ...payment, deleted: true }], '2028-02').remaining, 350);
   assert.equal(subscriptionMonth([{ ...first, deleted: true }], [payment], '2028-02').remaining, 0);
   assert.deepEqual(subscriptionMonth(plans, [], '2028-03').events, []);
   assert.equal(subscriptionMonth(plans, [], '2029-02').events[0].date, '2029-02-28');

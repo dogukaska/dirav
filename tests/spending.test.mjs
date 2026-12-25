@@ -64,7 +64,7 @@ test('monthly subscription keeps its billing day and concurrent payments merge o
   assert.deepEqual(validateBackup(again).subscriptions, again.subscriptions);
 });
 
-test('deleting a subscription expense reopens that due date and offline copies cannot duplicate the replacement', () => {
+test('deleted periods stay skipped and legacy offline replacements still merge once', () => {
   const date = '2026-12-09';
   const plan = { id: crypto.randomUUID(), title: 'Müzik', cents: 9_900, firstDue: date, interval: 'monthly' };
   const ledger = saveSpendingRow(newLedger(), 'subscriptions', plan);
@@ -72,7 +72,7 @@ test('deleting a subscription expense reopens that due date and offline copies c
   const removed = saveSpendingRow(paid, 'expenses', { ...paid.expenses[0], deleted: true });
   const synced = mergeBackup(removed, paid);
   assert.equal(activeExpenses(synced).length, 0);
-  assert.equal(nextSubscriptionDue(plan, synced.expenses), date);
+  assert.equal(nextSubscriptionDue(plan, synced.expenses), '2027-01-09');
   const left = recordSubscriptionPayment(removed, plan.id, date, date);
   const right = recordSubscriptionPayment(synced, plan.id, date, '2026-12-10');
   const merged = mergeBackup(validateBackup(left), validateBackup(right));

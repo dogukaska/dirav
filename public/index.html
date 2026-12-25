@@ -416,13 +416,15 @@
               <span id="subscription-caption" aria-live="polite"></span>
             </div>
             <div class="subscription-calendar">
-              <div class="billing-nav">
-                <button type="button" id="billing-month" title="Bu aya dön"></button>
-                <button type="button" id="billing-prev" aria-label="Önceki ay">‹</button>
-                <button type="button" id="billing-next" aria-label="Sonraki ay">›</button>
+              <div class="billing-sheet" id="billing-sheet">
+                <div class="billing-nav">
+                  <button type="button" id="billing-month" class="billing-month" title="Bu aya dön"></button>
+                  <button type="button" id="billing-prev" aria-label="Önceki ay">‹</button>
+                  <button type="button" id="billing-next" aria-label="Sonraki ay">›</button>
+                </div>
+                <div class="billing-grid" aria-hidden="true"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span>Cmt</span><span>Paz</span></div>
+                <div class="billing-grid" id="billing-days"></div>
               </div>
-              <div class="billing-grid" aria-hidden="true"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span>Cmt</span><span>Paz</span></div>
-              <div class="billing-grid" id="billing-days"></div>
               <ul class="rows" id="billing-detail" aria-live="polite"></ul>
             </div>
           </div>
@@ -444,7 +446,7 @@
         </details>
       </section>
     </div>
-    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.8.9</strong></nav></footer>
+    <footer class="footer"><nav class="dc-footer-links" aria-label="Uygulama bağlantıları"><a href="https://github.com/dogukaska/dirav">GitHub</a><span aria-hidden="true">·</span><a href="https://dogukaska.github.io/">Dijital Çakı</a><span aria-hidden="true">·</span><a href="https://instagram.com/dogukaska">dogukaska</a><span aria-hidden="true">·</span><strong id="app-version">v1.9.0</strong></nav></footer>
   </main>
 
   <dialog id="transaction" aria-labelledby="transaction-title">
@@ -681,6 +683,7 @@
         <label id="spending-interval-field" class="field" hidden>Ödeme aralığı<select id="spending-interval"><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
       </div>
       <label class="field" id="payment-method-field">Ödeme yöntemi (isteğe bağlı)<select id="payment-method"><option value="">Belirtilmedi</option></select></label>
+      <p class="field-note" id="subscription-auto-note" hidden>İlk ödeme tarihinden itibaren vadesi gelen ödemeler otomatik olarak harcamalara eklenir. Dirav para çekmez.</p>
       <label class="field" id="installment-field" hidden>Taksit sayısı (boşsa süresiz abonelik)<input id="installments" type="number" min="1" max="120" step="1"></label>
       <details class="history-search" id="subscription-history" hidden><summary>Fiyat ve ödeme geçmişi</summary><ul class="rows" id="subscription-history-rows"></ul></details>
       <p class="insight-note" id="spending-savings-note" hidden>Bu harcama birikim hareketine bağlı.</p>

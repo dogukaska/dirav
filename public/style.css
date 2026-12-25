@@ -806,7 +806,23 @@ dialog::backdrop { background: #13251c68; }
   background: var(--white);
   box-shadow: 0 4px var(--soft), 0 5px var(--line), 0 8px var(--soft), 0 9px var(--line), 0 12px 24px #13243912;
 }
+#billing-days { touch-action: pan-x pinch-zoom; }
+.billing-sheet {
+  position: relative;
+  background: var(--white);
+  transform-origin: center top;
+  backface-visibility: hidden;
+  border-radius: 0 0 14px 14px;
+}
+.billing-copy {
+  position: absolute;
+  inset: 14px 6px auto;
+  pointer-events: none;
+  user-select: none;
+}
+.billing-front { z-index: 1; }
 .subscription-calendar::before {
+  z-index: 2;
   content: "";
   position: absolute;
   inset: -9px 4% auto;
@@ -817,7 +833,7 @@ dialog::backdrop { background: #13251c68; }
 .billing-nav, .service-label, .billing-event { display: flex; align-items: center; gap: 8px; }
 .billing-nav button, button.billing-day { background: transparent; color: inherit; padding: 0; border: 0; }
 .billing-nav button { width: 38px; height: 42px; font-size: 1.55rem; }
-#billing-month { margin: 0 auto 0 9px; font-weight: 700; font-size: 1.05rem; width: auto; }
+.billing-nav .billing-month { margin: 0 auto 0 9px; font-weight: 700; font-size: 1.05rem; width: auto; }
 .billing-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); place-items: center; color: var(--muted); font-size: .73rem; line-height: 2.2; }
 .billing-day { position: relative; width: min(100%, 38px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; margin: 2px 0; font-size: .86rem; color: var(--ink); font-weight: 550; line-height: 1; }
 .billing-day.outside { opacity: .35; }
@@ -835,11 +851,8 @@ dialog::backdrop { background: #13251c68; }
 .billing-event strong { margin-left: auto; }
 .billing-event .service-logo, .service-label .service-logo { width: 26px; }
 .billing-item { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(42%); gap: 0 10px; align-items: center; }
-#subscriptions-list .spending-row-actions { justify-content: end; padding-bottom: 6px; }
-.billing-item { cursor: pointer; list-style: none; padding-block: 11px; }
-.billing-item::-webkit-details-marker { display: none; }
+.billing-item { width: 100%; text-align: left; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding-block: 11px; }
 .billing-item > strong::after { content: '›'; display: inline-block; margin-left: 7px; color: var(--muted); }
-details[open] > .billing-item > strong::after { transform: rotate(90deg); }
 .billing-day small span { color: var(--badge-good-ink); }
 .billing-grid button.billing-day { color: var(--ink); }
 .billing-grid button.billing-day[aria-current] { background: var(--ink); }
