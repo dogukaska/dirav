@@ -1,5 +1,9 @@
 # Sürüm notları
 
+## v1.8.7
+
+- Harcamalar ve harcama takvimi onar kayıtlık sayfalara ayrıldı. Toplamlar filtrelenen tüm kayıtları kapsıyor.
+
 ## v1.8.6
 
 - Yedek döviz verisi eksik gelir veya aktarım yarıda kalırsa uygulama aynı dakika içinde bir kez daha dener.
