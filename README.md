@@ -19,7 +19,9 @@ Dirav bu cihazda son kullandığın bölümü (Harcamalarım veya Birikimlerim) 
 **Harcamalarım → Abonelikler** bölümünde abonelik adını, tutarı, ilk ödeme tarihini ve sıklığı gir. Desteklenen adların logosu yazarken görünür. Diğer adlar için ilk harf kullanılır. Logolar uygulamayla birlikte gelir.
 
 - Takvimde bir simgeye dokunarak o günün tüm vadelerini görebilirsin. Ay adına dokununca bu aya dönersin.
-- Yaklaşan ödemeler listesinden aboneliğe dokunup **Ödendi** seçeneğini onayladığında ödeme bugünün harcamalarına eklenir. Uygulama otomatik tahsilat yapmaz.
+- İleri gitmek için takvimi yukarı, önceki aya dönmek için aşağı kaydır. Ay adının yanındaki okları da kullanabilirsin.
+- Dirav, ilk ödeme tarihinden itibaren vadesi gelen ödemeleri harcamalara otomatik kaydeder. Uygulama kapalıyken geçen vadeler bir sonraki açılışta kendi tarihlerine işlenir. Bankadan para çekilmez.
+- Aboneliğe dokunarak bilgilerini düzenleyebilir veya aboneliği iptal edebilirsin. Geçmiş ödemeler korunur. Harcamalar listesinden bir ödemeyi silersen o dönem tekrar eklenmez.
 - Takvimdeki kalan tutar seçili ayın ödenmemiş vadelerinin toplamıdır. Ödenen abonelikler diğer harcamalarla birlikte Genel sekmesine yansır.
 
 ## Bilgisayarda çalıştır
@@ -54,13 +56,13 @@ Oturum açmadan kullanılan kayıtlar bu tarayıcıda saklanır. Kullanıcı men
 
 Üstteki oklu **Harcamalarım** düğmesi harcama ekranını açar. Aynı düğme **Birikimlerim** olarak görünür ve birikim ekranına döndürür. Harcama ve abonelik tutarları TL olarak kaydedilir. **Genel** sekmesindeki halka grafikte bir dilimi seçerek o kategorinin tutarını ve bu ayki toplam içindeki payını görebilirsin. Kategori karşılaştırması bu ayı geçen ayın aynı tarih aralığıyla karşılaştırır. Karşılaştırma listesindeki bir kategoriye dokunarak ilgili kayıtları açabilir, **Harcamalar** sekmesinde aya veya kategoriye göre filtreleyebilirsin.
 
-**Abonelikler** sekmesinde aylık veya yıllık bir ödeme tanımla. **Ödendi** düğmesi ödemeyi harcama listesine ekleyip sonraki tarihe geçer. Harcamalar listesinden ödemeyi silersen o tarih yeniden ödenecek olarak görünür. **Hedeften harca** formundaki **Harcamalarım’a kaydet** seçeneğiyle gerçek TL tutarını ve kategorisini de girebilirsin. İki kayıt birlikte oluşturulur. Birikim hareketini silersen bağlı harcama görünümden kalkar ve işlemi geri aldığında yeniden görünür.
+**Abonelikler** sekmesinde aylık veya yıllık bir ödeme tanımla. Ödeme günleri İstanbul saatine göre hesaplanır. **Hedeften harca** formundaki **Harcamalarım’a kaydet** seçeneğiyle gerçek TL tutarını ve kategorisini de girebilirsin. İki kayıt birlikte oluşturulur. Birikim hareketini silersen bağlı harcama görünümden kalkar ve işlemi geri aldığında yeniden görünür.
 
 Harcama eklerken isteğe bağlı **Birikimlerimden harca** alanından serbest birikimi veya bir hedefi seçebilirsin. TL birikiminde girdiğin harcama tutarı düşülür. Diğer varlıklarda düşülecek miktarı kendi birimiyle girersin. Harcamalarım’da bağlı harcamayı düzenleyerek birikim hareketini de güncelleyebilirsin. Harcama tarihi düzenlenebilir, birikim hareketinin kayıt zamanı korunur. Silme düşülen varlığı birikime geri ekler. **Geri al**, harcamayı ve birikim hareketini birlikte geri getirir. Bakiye yetersizse iki kayıt da korunur.
 
 **Kategori bütçeleri** her ay aynı TL sınırını izler. Bu ay harcanan, kalan veya aşılan tutarı aynı satırda görebilirsin. Harcamalar, abonelikler ve kategori bütçeleri aynı hesapla eşitlenir ve JSON yedeğine dahildir.
 
-İade geldiğinde ilgili harcamayı düzenle ve **İade kaydı** bölümüne tutarı ve tarihi gir. İade, gerçekleştiği ayda aynı kategorinin net harcamasından düşülür. Birikim bakiyesi ayrıca kaydedilir. **Yaklaşan abonelikler** kartı, bugün dahil 30 gün içindeki ödenmemiş abonelik tutarlarını toplar.
+İade geldiğinde ilgili harcamayı düzenle ve **İade kaydı** bölümüne tutarı ve tarihi gir. İade, gerçekleştiği ayda aynı kategorinin net harcamasından düşülür. Birikim bakiyesi ayrıca kaydedilir. Yaklaşan ödemeler Abonelikler sekmesindedir.
 
 **Harcamalar → CSV içe aktar** bölümünde Tarih ve Tutar sütunları olan TL dosyasını seç. Açıklama, Kategori ve Tür sütunları isteğe bağlıdır. Tür sütununda gelir veya iade olarak işaretlenen satırlar atlanır. Yönü belirtilmemiş artı tutarlar varsa önce harcama yönünü seç. Önizlemede istemediğin satırların işaretini kaldırabilir ve kategorileri değiştirebilirsin. Aynı dosya tekrar açıldığında kayıtlı satırlar atlanır. Son aktarımı bildirimdeki **Geri al** düğmesiyle 12 saniye içinde geri alabilirsin.
 
@@ -76,7 +78,7 @@ Döviz ve metal fiyatlarında Harem Altın önceliklidir. Bağlantı kesilirse v
 
 ## Görünüm ve güvenli kayıtlar
 
-Birikimler ve Harcamalar bağımsız ekranlardır; önceki yerleşim korunur. Birikim hareketleri ve harcama listesi 50 kayıtla başlar; daha fazlası istenebilir. Harcama takviminde planlanan ödeme gerçek harcamadan ayrı gösterilir. Hatırlatmalar uygulama içindedir; işletim sistemi push bildirimi değildir.
+Birikimler ve Harcamalar bağımsız ekranlardır; önceki yerleşim korunur. Birikim hareketleri ve harcama listesi onar kayda bölünür. Harcama takviminde planlanan ödeme gerçek harcamadan ayrı gösterilir. Hatırlatmalar uygulama içindedir; işletim sistemi push bildirimi değildir.
 
 Her başarılı veri değişikliğinden önceki doğrulanabilen kayıt, aynı cihazda ve hesap kapsamında otomatik yedek olarak saklanır. Kullanıcı menüsündeki Yedekler'den indirilebilir. Bu yedek bir önceki kopyadır; cihaz kaybına karşı düzenli JSON yedeği de indir. Eşitleme çatışması otomatik çözülmez; kullanıcı menüsünden iki kopya indirilebilir. Eski istemcilerin yeni hedef tarihini koruması için kullanılan tüm cihazları güncelle.
 
@@ -101,6 +103,6 @@ GitHub Pages’in kaynak dalı `main`, yayın klasörü `/ (root)` olmalı. Yay�
 
 İki ana ekranın yerleşimi değişmedi. v1.8.1 ile Birikimler → Hareketler → İşlem araçları kaldırıldı. Toplam birikim kartındaki açılır varlık özeti miktarı, eldeki kâr/zararı ve hesap eksikliği uyarılarını gösterir. Geçmiş tarihli yeni hareketler serbest birikime kaydedilir.
 
-Harcamalar → Harcama araçları mükerrer adaylarını gösterir ve filtrelenen kayıtların kategorisini onayla değiştirir. Harcama analizindeki tahminler kaydedilmiş işlemlere dayanır; kayıt olmayan günlerin gerçekten harcamasız olduğunu varsaymaz. Ödeme yöntemi isteğe bağlıdır; taksitli plan aylık abonelik formundan oluşturulur, yalnızca ödeme kaydedildiğinde harcama oluşur. Yeni bağımsız harcama iki kategoriye bölünebilir. Abonelik fiyat değişiklikleri ve kayıtlı ödeme geçmişi izlenir.
+Harcamalar → Harcama araçları mükerrer adaylarını gösterir ve filtrelenen kayıtların kategorisini onayla değiştirir. Harcama analizindeki tahminler kaydedilmiş işlemlere dayanır; kayıt olmayan günlerin gerçekten harcamasız olduğunu varsaymaz. Ödeme yöntemi isteğe bağlıdır; taksitli plan aylık abonelik formundan oluşturulur ve taksitler vadelerinde kaydedilir. Yeni bağımsız harcama iki kategoriye bölünebilir. Abonelik fiyat değişiklikleri ve kayıtlı ödeme geçmişi izlenir.
 
 Yedekler → Güvenlik ve geçmiş: hesap bazlı son yedi günün cihaz yedeklerini ve son 50 değişiklik grubunu incele. Şifreli JSON yedeği AES-GCM ile parola kullanır; parola kaydedilmez, kaybedilirse yedek açılamaz. Oturum PIN kilidi yeniden yüklemede sona erer; tarayıcı deposunu korumaz. Geri alma yalnızca desteklenen işlemler için, mevcut oturumda ve kayıt değişmemişse geçerlidir. CSV dosyaları Excel'de açılabilir. Çakışma ekranı farklı kayıtları karşılaştırır, doğrudan kayıt ezmez. Yeni isteğe bağlı kayıt alanlarını korumak için tüm cihazları güncelle.

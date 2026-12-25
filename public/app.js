@@ -16,7 +16,7 @@ import { setupTrend } from './trend.js';
 import { watchMarket } from './market.js';
 import { assertPurposeTransaction, purposeBalances, purposeCategories, purposeTime, readPurposes } from './purpose-model.js';
 import { setupPurposeUI, showPortfolioPage } from './purpose-ui.js';
-import { activeExpenses, assertExpenseLinks, saveSpendingRow, spendingCategories } from './spending-model.js';
+import { activeExpenses, assertExpenseLinks, recordDueSubscriptions, saveSpendingRow, spendingCategories } from './spending-model.js';
 import { setupSpendingUI, spendingCents } from './spending-ui.js';
 import { insertDatedMovement, financialCsv, encryptBackup, decryptBackup } from './insights.js';
 
@@ -719,7 +719,7 @@ function switchScope(key) {
 
 async function changeLedger(update, key = scope, { animateTotal = false } = {}) {
   if (key !== scope) throw new Error('Hesap değişti. Bu işlemi tekrar aç.');
-  const committed = await ledger(update, key);
+  const committed = await ledger(current => recordDueSubscriptions(update(current)), key);
   announceLedger(key, committed, animateTotal);
   account.requestSync(key, true);
 }
@@ -728,7 +728,16 @@ async function loadLedger() {
   const key = scope;
   const load = ++ledgerLoad;
   try {
-    const data = await ledger(null, key);
+    let changed = false;
+    const data = await ledger(current => {
+      const next = recordDueSubscriptions(current);
+      changed = next !== current;
+      return next;
+    }, key);
+    if (changed) {
+      channel?.postMessage({ key });
+      account.requestSync(key, true);
+    }
     if (load === ledgerLoad) {
       updateLedger(data);
       warn('app-error', '');
@@ -1498,6 +1507,7 @@ function refreshDay() {
   if (select('today').dateTime === today) return;
   select('today').textContent = dateFormat.format(now);
   select('today').dateTime = today;
+  loadLedger();
   renderHistory();
   renderAmounts();
   spendingUI.render();

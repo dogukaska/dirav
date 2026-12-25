@@ -253,20 +253,57 @@ export function undoExpenseInstallments(ledger, added) {
     ? { id: row.id, updatedAt: Math.max(now, row.updatedAt + 1), deleted: true } : row)) };
 }
 
+// Monthly and yearly plans have at most one charge per calendar month.
+// A deleted payment is an intentional exception, including after offline sync.
+function recordedPeriods(expenses) {
+  return new Set(expenses.filter(row => row.source === 'subscription')
+    .map(row => row.id.slice(0, 36) + '@' + row.occurrence.slice(0, 7)));
+}
+
+function* billingDates(plan) {
+  const step = plan.interval === 'yearly' ? 12 : 1;
+  const day = Number(plan.firstDue.slice(-2));
+  for (let i = 0; !plan.installments || i < plan.installments; i++) {
+    const date = shiftDate(plan.firstDue, i * step, day);
+    if (!date) return;
+    yield date;
+  }
+}
+
+export function recordDueSubscriptions(ledger, today = dayInIstanbul()) {
+  const plans = ledger.subscriptions?.filter(plan => !plan.deleted && plan.firstDue <= today);
+  if (!plans?.length) return ledger;
+  const expenses = ledger.expenses ?? [];
+  const recorded = recordedPeriods(expenses);
+  const added = [];
+  for (const plan of plans) {
+    for (const date of billingDates(plan)) {
+      if (date > today) break;
+      if (recorded.has(plan.id + '@' + date.slice(0, 7))) continue;
+      // A price change stores the old amount on the day the new price took effect.
+      const prior = plan.priceHistory?.find(change => change.date > date);
+      added.push({
+        id: plan.id + '@' + date, source: 'subscription', occurrence: date,
+        date, title: plan.title, cents: prior?.cents ?? plan.cents, category: 'subscription',
+        updatedAt: plan.updatedAt,
+      });
+    }
+  }
+  if (!added.length) return ledger;
+  return { ...ledger, ...readSpending([...expenses, ...added]) };
+}
+
 export function nextSubscriptionDue(plan, expenses = []) {
-  let date = plan.firstDue;
-  const billingDay = Number(date.slice(-2));
-  const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription'
-    && row.id.startsWith(plan.id + '@')).map(row => row.occurrence));
-  let count=0;
-  while (date && paid.has(date)) {count++;date = shiftDate(plan.firstDue,count*(plan.interval==='yearly'?12:1),billingDay);}
-  if(plan.installments && count>=plan.installments)return null;
-  return date;
+  const recorded = recordedPeriods(expenses);
+  for (const date of billingDates(plan)) {
+    if (!recorded.has(plan.id + '@' + date.slice(0, 7))) return date;
+  }
+  return null;
 }
 
 export function recordSubscriptionPayment(ledger, id, due, today = dayInIstanbul(), shown) {
   const plan = ledger.subscriptions?.find(row => row.id === id && !row.deleted);
-  if (!due || !plan || due !== nextSubscriptionDue(plan, ledger.expenses)) throw new Error('Bu ödeme değişti. Listeyi tekrar kontrol et.');
+  if (!due || !plan || due !== nextSubscriptionDue(plan, ledger.expenses?.filter(row => !row.deleted))) throw new Error('Bu ödeme değişti. Listeyi tekrar kontrol et.');
   if (shown) assertUnchanged(plan, shown);
   const baseId = id + '@' + due;
   const existing = new Set((ledger.expenses ?? []).map(row => row.id));
@@ -283,8 +320,7 @@ export function recordSubscriptionPayment(ledger, id, due, today = dayInIstanbul
 export function upcomingSubscriptionTotal(plans, expenses, today = dayInIstanbul()) {
   const end = new Date(Date.parse(today + 'T00:00:00Z') + 29 * 86_400_000).toISOString().slice(0, 10);
   const monthIndex = date => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
-  const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription')
-    .map(row => row.id.slice(0, 36) + '@' + row.occurrence));
+  const recorded = recordedPeriods(expenses);
   let total = 0;
   for (const plan of plans) {
     if (plan.deleted) continue;
@@ -294,7 +330,7 @@ export function upcomingSubscriptionTotal(plans, expenses, today = dayInIstanbul
     for (let offset = start; ; offset += step) {
       const date = shiftDate(plan.firstDue, offset, billingDay);
       if (!date || date > end || (plan.installments&&offset>=plan.installments)) break;
-      if (date >= today && !paid.has(plan.id + '@' + date)) total += plan.cents;
+      if (date >= today && !recorded.has(plan.id + '@' + date.slice(0, 7))) total += plan.cents;
     }
   }
   return total;
@@ -341,8 +377,7 @@ export function spendingCalendar(rows, plans, expenses, month, today = dayInIsta
     kind: row.isRefund ? 'refund' : row.installment && row.date > today ? 'due' : 'expense',
     ...(row.installment && !row.isRefund ? { installment: row.installment } : {}),
   }));
-  const paid = new Set(expenses.filter(row => !row.deleted && row.source === 'subscription')
-    .map(row => row.id.slice(0,36)+'@'+row.occurrence));
+  const recorded = recordedPeriods(expenses);
   const monthIndex = date => Number(date.slice(0,4))*12 + Number(date.slice(5,7));
   for (const plan of plans) {
     if (plan.deleted) continue;
@@ -350,7 +385,7 @@ export function spendingCalendar(rows, plans, expenses, month, today = dayInIsta
     const step = plan.interval === 'yearly' ? 12 : 1;
     if (offset < 0 || offset % step || (plan.installments&&offset>=plan.installments)) continue;
     const due = shiftDate(plan.firstDue, offset, Number(plan.firstDue.slice(-2)));
-    if (due && !paid.has(plan.id+'@'+due)) events.push({date:due,title:plan.title,cents:plan.cents,kind:'due'});
+    if (due && !recorded.has(plan.id + '@' + month)) events.push({date:due,title:plan.title,cents:plan.cents,kind:'due'});
   }
   return events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind)||a.title.localeCompare(b.title,'tr'));
 }

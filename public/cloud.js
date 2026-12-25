@@ -1,3 +1,4 @@
+import { recordDueSubscriptions } from './spending-model.js';
 import { projectUrl, publishableKey } from './cloud-config.js';
 import { ledger, mergeBackup, newLedger, validateBackup } from './model.js';
 
@@ -53,7 +54,7 @@ export function sameLedger(left, right) {
 
 export function mergeLocal(current, incoming) {
   let merged;
-  try { merged = mergeBackup(current, incoming); }
+  try { merged = recordDueSubscriptions(mergeBackup(current, incoming)); }
   catch (error) { throw new CloudConflict(error.message); }
   return sameLedger(current, merged) ? current : merged;
 }

@@ -6,7 +6,7 @@ import { setupSpendingCsv } from './spending-csv.js';
 import { generatedId } from './movements-csv.js';
 import { formatAmount } from './money-input.js';
 import { recategorizeExpenses, addExpenseInstallments, expenseInstallments, undoExpenseInstallments, activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue,
-  recordSubscriptionPayment, restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow,
+  restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow,
   paymentMethods, spendingCategories, spendingSummary, spendingYear, spendingCalendar, subscriptionMonth } from './spending-model.js';
 
 import { suggestedCategory, duplicateExpenses, expenseDuplicateGroups, spendingInsights, subscriptionPaymentHistory } from './insights.js';
@@ -98,7 +98,6 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   let areaTransition;
   let entrance;
   let budgetAccount;
-  const pendingPayments = new Set();
   const method=select('payment-method'), installments=select('installments');
   const expensePlan = select('expense-installments');
   const expenseCount = select('expense-installment-count');
@@ -316,6 +315,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     select('spending-date-label').textContent = subscription ? 'İlk ödeme tarihi' : 'Harcama tarihi';
     select('spending-category-field').hidden = category.disabled = subscription;
     select('spending-interval-field').hidden = interval.disabled = !subscription;
+    select('subscription-auto-note').hidden = !subscription;
     name.required = subscription;
     name.value = row?.title ?? '';
     amount.value = row ? String(row.cents / 100).replace('.', ',') : '';
@@ -510,6 +510,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   remove.addEventListener('click', () => {
     if (!edit?.row) return;
     const question = edit.withdrawal ? 'Harcama silinecek ve düşülen miktar birikime geri eklenecek. Devam edilsin mi?'
+      : edit.key === 'subscriptions' ? 'Abonelik iptal edilsin mi? Geçmiş harcamalar korunacak.'
+      : edit.row.source === 'subscription' ? 'Bu ödeme silinsin mi? Bu dönem tekrar eklenmez. Abonelik devam eder.'
       : 'Bu kaydı silmek istiyor musun?';
     if (window.confirm(question)) saveEditor(true);
   });
@@ -760,22 +762,6 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     return due < today ? 'Gecikti · ' + dateText(due) : due === today ? 'Bugün' : dateText(due);
   }
 
-  async function pay(plan, due) {
-    const id = plan.id;
-    if (pendingPayments.has(id)) return;
-    pendingPayments.add(id);
-    const account = scope();
-    try {
-      await changeLedger(current => recordSubscriptionPayment(current, id, due, dayInIstanbul(), plan), account);
-      if (account === scope()) say('Abonelik ödemesi harcamalara eklendi.');
-    } catch (failure) {
-      if (account === scope()) say(failure.message);
-    } finally {
-      pendingPayments.delete(id);
-      render();
-    }
-  }
-
   let billingMonth, selectedDate;
   const subscriptionPager = setupPager('subscription-pages', 'subscriptions-list', render);
   const cancelledPager = setupPager('cancelled-pages', 'cancelled-subscriptions', render);
@@ -785,18 +771,62 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     render();
   });
 
+  const sheet = select('billing-sheet');
+  const daysGrid = select('billing-days');
+  let turn, touchStart;
+
   function changeMonth(offset) {
+    const previous = billingMonth;
     if (offset) {
-      const first = new Date(billingMonth + '-01T00:00:00Z');
+      const first = new Date(previous + '-01T00:00:00Z');
       first.setUTCMonth(first.getUTCMonth() + offset);
+      if (first.getUTCFullYear() < 1900 || first.getUTCFullYear() > 9999) return;
       billingMonth = first.toISOString().slice(0, 7);
     } else billingMonth = dayInIstanbul().slice(0, 7);
+    turn?.cancel();
+    const animate = previous !== billingMonth && !reducedMotion.matches && sheet.animate;
+    const old = animate ? sheet.cloneNode(true) : null;
     selectedDate = undefined;
-    render();
+    renderBilling(dayInIstanbul());
+    if (!old) return;
+
+    // Keep the binding and the real controls stationary and interactive.
+    const forward = billingMonth > previous;
+    old.inert = true;
+    old.setAttribute('aria-hidden', 'true');
+    old.removeAttribute('id');
+    for (const node of old.querySelectorAll('[id]')) node.removeAttribute('id');
+    old.classList.add('billing-copy');
+    if (forward) old.classList.add('billing-front');
+    sheet.before(old);
+    const leaf = forward ? old : sheet;
+    turn = leaf.animate([
+      { transform: 'perspective(1200px) rotateX(0deg)', filter: 'brightness(1)' },
+      { transform: 'perspective(1200px) rotateX(58deg)', filter: 'brightness(.88)', offset: .65 },
+      { transform: 'perspective(1200px) rotateX(91deg)', filter: 'brightness(.73)' },
+    ], { duration: 410, direction: forward ? 'normal' : 'reverse', easing: 'cubic-bezier(.33,0,.24,1)' });
+    const cleanup = () => old.remove();
+    turn.finished.then(cleanup, cleanup);
   }
+
   select('billing-prev').addEventListener('click', () => changeMonth(-1));
   select('billing-next').addEventListener('click', () => changeMonth(1));
   select('billing-month').addEventListener('click', () => changeMonth(0));
+
+  daysGrid.addEventListener('touchstart', event => {
+    touchStart = event.touches.length === 1 ? event.touches[0] : null;
+  }, { passive: true });
+  daysGrid.addEventListener('touchcancel', () => { touchStart = null; });
+  daysGrid.addEventListener('touchend', event => {
+    if (!touchStart) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - touchStart.clientX;
+    const dy = end.clientY - touchStart.clientY;
+    touchStart = null;
+    if (Math.abs(dy) < 48 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+    if (event.cancelable) event.preventDefault();
+    changeMonth(dy < 0 ? 1 : -1);
+  }, { passive: false });
 
   function renderBilling(today) {
     const month = billingMonth;
@@ -871,24 +901,14 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (sort.value === 'name') ordered.sort((a, b) => a.row.title.localeCompare(b.row.title, 'tr'));
     select('subscriptions-list').replaceChildren(...subscriptionPager.visible(ordered).map(({ row, due }) => {
       const item = element('li');
-      const details = element('details');
-      const summary = element('summary', '', 'billing-item');
+      const summary = button('', () => openEditor('subscriptions', row), 'billing-item');
+      summary.setAttribute('aria-label', row.title + ' · ' + format(row.cents) + ' · ' + dueText(due, today) + ' · Düzenle');
       const copy = element('span');
       copy.append(element('strong', row.title),
         element('span', dueText(due, today) + ' · ' + subscriptionNames[row.interval]
           + (row.installments ? ' · ' + row.installments + ' taksit' : ''), 'insight-note'));
-      const controls = element('div', '', 'spending-row-actions');
-      const markPaid = button('Ödendi', () => {
-        if (!window.confirm(row.title + ' · ' + dateText(due) + ' vadeli ' + format(row.cents)
-          + ' ödeme bugünün harcamalarına eklensin mi?')) return;
-        markPaid.disabled = true;
-        pay(row, due);
-      });
-      markPaid.disabled = !due || pendingPayments.has(row.id);
-      controls.append(button('Düzenle', () => openEditor('subscriptions', row)), markPaid);
       summary.append(serviceLogo(row.title), copy, element('strong', format(row.cents)));
-      details.append(summary, controls);
-      item.append(details);
+      item.append(summary);
       return item;
     }));
   }
@@ -934,6 +954,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     cancelledPager.reset();
     select('duplicate-rows').replaceChildren();
     search.value = categoryFilter.value = month.value = '';
+    turn?.cancel();
     billingMonth = selectedDate = undefined;
     calendarMonth.value = displayedMonth = dayInIstanbul().slice(0,7);
     lastTemplate = edit = budgetSnapshot = statsLedger = cachedStats = undefined;

@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## v1.9.0
+
+- Vadesi gelen abonelikler otomatik olarak harcamalara kaydediliyor. Silinen ödemeler tekrar eklenmiyor.
+- Takvimde yukarı ve aşağı kaydırarak ay değiştirebilirsin. Aboneliğe dokununca düzenleme ekranı açılır.
+
 ## v1.8.9
 
 - Abonelikler ve iptal edilen abonelikler ayrı ayrı onar kayıtlık sayfalara ayrıldı. Sıralama tüm listeye uygulanıyor.
