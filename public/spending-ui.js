@@ -1,3 +1,4 @@
+import { serviceKey } from './services.js';
 import { assertUnchanged, assets, dayInIstanbul, parseUnits, scale, scaleFor, validDate } from './model.js';
 import { setupAllocation } from './allocation.js';
 import { setupSpendingCsv } from './spending-csv.js';
@@ -5,7 +6,7 @@ import { generatedId } from './movements-csv.js';
 import { formatAmount } from './money-input.js';
 import { recategorizeExpenses, addExpenseInstallments, expenseInstallments, undoExpenseInstallments, activeExpenses, deleteExpenseFromSavings, editExpenseFromSavings, expenseEntries, nextSubscriptionDue,
   recordSubscriptionPayment, restoreExpenseFromSavings, saveExpenseFromSavings, saveSpendingRow,
-  paymentMethods, spendingCategories, spendingSummary, spendingYear, spendingCalendar, upcomingSubscriptionTotal } from './spending-model.js';
+  paymentMethods, spendingCategories, spendingSummary, spendingYear, spendingCalendar, subscriptionMonth, upcomingSubscriptionTotal } from './spending-model.js';
 
 import { suggestedCategory, duplicateExpenses, expenseDuplicateGroups, spendingInsights, subscriptionPaymentHistory } from './insights.js';
 
@@ -26,6 +27,22 @@ function element(tag, text, className) {
   if (text) node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+
+function serviceLogo(title) {
+  const key = serviceKey(title);
+  const logo = element('span', '', 'service-logo');
+  logo.setAttribute('aria-hidden', 'true');
+  const fallback = () => { logo.textContent = Array.from(title.trim())[0]?.toLocaleUpperCase('tr') || '?'; };
+  if (!key) fallback();
+  else {
+    const img = element('img');
+    img.alt = '';
+    img.addEventListener('error', fallback, { once: true });
+    img.src = new URL('./icons/services/' + key + '.png', import.meta.url).href;
+    logo.append(img);
+  }
+  return logo;
 }
 
 function button(text, onClick, className = 'quiet') {
@@ -90,6 +107,16 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   method.append(...Object.entries(paymentMethods).map(([k,v])=>new Option(v,k)));
   select('bulk-category').replaceChildren(...Object.entries(spendingCategories).map(([key, label]) => new Option(label, key)));
   category.addEventListener('change',()=>{categoryEdited=true;});
+  function previewService() {
+    const preview = select('service-preview');
+    preview.hidden = edit?.key !== 'subscriptions' || !name.value.trim();
+    preview.replaceChildren(...(preview.hidden ? [] : [serviceLogo(name.value)]));
+  }
+  function updateInstallments() {
+    select('installment-field').hidden = installments.disabled = interval.disabled || interval.value !== 'monthly';
+  }
+  interval.addEventListener('change', updateInstallments);
+  name.addEventListener('input', previewService);
   name.addEventListener('input',()=>{
     if(edit?.row||edit?.key!=='expenses'||categoryEdited)return;
     const suggestion=suggestedCategory(activeExpenses(state()),name.value);
@@ -164,7 +191,13 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     show(section);
   }
 
+  function rememberArea() {
+    try { localStorage.setItem('dirav-area', location.hash === '#harcamalar' ? 'spending' : 'savings'); } catch {}
+  }
+  rememberArea();
+
   function transitionArea() {
+    rememberArea();
     areaTransition?.skipTransition();
     entrance?.cancel();
     const spending = location.hash === '#harcamalar';
@@ -266,7 +299,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     categoryEdited=false;
     method.value=row?.paymentMethod??'';
     select('payment-method-field').hidden=subscription;method.disabled=subscription;
-    select('installment-field').hidden=!subscription;installments.disabled=!subscription;installments.value=row?.installments??'';
+    installments.value = row?.installments ?? '';
     expensePlan.hidden = subscription || Boolean(row);
     expensePlan.open = false;
     expenseCount.value = '';
@@ -299,6 +332,8 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     category.value = row?.category ?? lastManual?.category ?? 'groceries';
     lastTemplate=lastManual;select('expense-template').hidden=subscription||Boolean(row)||!lastTemplate;
     interval.value = row?.interval ?? 'monthly';
+    updateInstallments();
+    previewService();
     savings.open = Boolean(withdrawal);
     const sources = [{ id: '', name: 'Serbest birikim' }, ...(state().purposeGoals ?? []).filter(goal => goal.closedAt === undefined)];
     savingsSource.disabled = savingsAsset.disabled = Boolean(withdrawal);
@@ -359,7 +394,14 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       if(!subscription&&method.value)next.paymentMethod=method.value;
       if (row?.installment) next.installment = row.installment;
       if(subscription){
-        if(installments.value){const count=Number(installments.value);if(interval.value!=='monthly'||!Number.isInteger(count)||count<1||count>120){error('Taksitler aylık ve 1–120 arasında olmalı.');return;}next.installments=count;}
+        if (!installments.disabled && installments.value) {
+          const count = Number(installments.value);
+          if (!Number.isInteger(count) || count < 1 || count > 120) {
+            error('Taksit sayısı 1–120 arasında olmalı.');
+            return;
+          }
+          next.installments = count;
+        }
         const existingHistory=row?.priceHistory??[];
         if(row&&row.cents!==cents)next.priceHistory=[...existingHistory,{date:dayInIstanbul(),cents:row.cents}].slice(-120);
         else if(existingHistory.length)next.priceHistory=existingHistory;
@@ -635,17 +677,32 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     visibility.setAttribute('aria-pressed', String(masked()));
     visibility.setAttribute('aria-label', masked() ? 'Tutarları göster' : 'Tutarları gizle');
     visibility.querySelector('use').setAttribute('href', masked() ? '#i-eye-off' : '#i-eye');
-    select('spending-monthly').textContent = plans.length ? 'Aylık karşılığı ' + format(monthlyEquivalent(plans)) : 'Henüz abonelik eklenmedi.';
-    const upcoming = select('spending-upcoming-total');
-    upcoming.hidden = !plans.length;
-    upcoming.textContent = 'Önümüzdeki 30 gün ' + format(upcomingSubscriptionTotal(
-      plans.map(({ row }) => row), state().expenses ?? [], today));
-    select('spending-upcoming').replaceChildren(...plans.filter(item => item.due).slice(0, 3).map(({ row, due }) => {
-      const item = element('li', '', 'spending-row');
-      item.append(element('strong', row.title), element('span', dueText(due, today), 'insight-note'));
+    select('spending-upcoming-total').textContent = plans.length ? format(upcomingSubscriptionTotal(
+      plans.map(({ row }) => row), state().expenses ?? [], today)) : 'Abonelik ekle';
+    const recent = rows.filter(row => row.date <= today)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt).slice(0, 3);
+    select('recent-expenses').replaceChildren(...recent.map(row => {
+      const item = element('li');
+      const editRow = button('', () => openEditor('expenses', row.isRefund
+        ? state().expenses.find(expense => expense.id === row.id) : row), 'recent-row');
+      const title = row.title || spendingCategories[row.category];
+      if (row.source === 'subscription') editRow.append(serviceLogo(title));
+      editRow.append(element('span', (row.isRefund ? 'İade · ' : '') + title),
+        element('small', row.date === today ? 'Bugün' : dateText(row.date)),
+        element('strong', format(row.cents)));
+      item.append(editRow);
       return item;
     }));
+    if (!recent.length) select('recent-expenses').append(element('li', 'Henüz harcama yok.', 'insight-note'));
   }
+
+  select('upcoming-link').addEventListener('click', () => show('subscriptions'));
+  select('all-expenses').addEventListener('click', () => {
+    month.value = 'all';
+    categoryFilter.value = search.value = '';
+    entryLimit = 50;
+    show('entries');
+  });
 
   function renderEntries(rows, expenses, today) {
     const currentMonth = today.slice(0, 7);
@@ -654,6 +711,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     month.replaceChildren(new Option('Tüm aylar', 'all'), ...available.map(key =>
       new Option(monthFormat.format(new Date(key + '-01T00:00:00Z')), key)));
     month.value = selected === 'all' || available.includes(selected) ? selected : currentMonth;
+    select('filter-summary').textContent = month.selectedOptions[0].text + ' · ' + categoryFilter.selectedOptions[0].text;
     const terms = search.value.trim().toLocaleLowerCase('tr-TR').split(/\s+/).filter(Boolean);
     const shown = rows.filter(row => (month.value === 'all' || row.date.startsWith(month.value))
       && (!categoryFilter.value || row.category === categoryFilter.value)
@@ -677,10 +735,10 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       }
       const item = element('li', '', 'spending-row');
       const copy = element('div');
-      const meta = [dateText(row.date), spendingCategories[row.category], paymentMethods[row.paymentMethod]].filter(Boolean);
+      const meta = [row.title && spendingCategories[row.category], paymentMethods[row.paymentMethod]].filter(Boolean);
       if (row.source === 'goal') meta.push('Hedeften');
       if (row.source === 'savings') meta.push('Birikimden');
-      if (row.source === 'subscription') meta.push('Abonelik ödemesi');
+      if (row.source === 'subscription') item.append(serviceLogo(row.title));
       if (row.installment && !row.isRefund) {
         meta.push(row.installment.number + '/' + row.installment.count + '. taksit');
         if (row.date > today) meta.push('Planlanan');
@@ -722,6 +780,80 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     }
   }
 
+  let billingMonth, selectedDate;
+  const sort = select('subscription-sort');
+  sort.addEventListener('change', render);
+
+  function changeMonth(offset) {
+    if (offset) {
+      const first = new Date(billingMonth + '-01T00:00:00Z');
+      first.setUTCMonth(first.getUTCMonth() + offset);
+      billingMonth = first.toISOString().slice(0, 7);
+    } else billingMonth = dayInIstanbul().slice(0, 7);
+    selectedDate = undefined;
+    render();
+  }
+  select('billing-prev').addEventListener('click', () => changeMonth(-1));
+  select('billing-next').addEventListener('click', () => changeMonth(1));
+  select('billing-month').addEventListener('click', () => changeMonth(0));
+
+  function renderBilling(today) {
+    const month = billingMonth;
+    const first = new Date(month + '-01T00:00:00Z');
+    const label = monthFormat.format(first);
+    const { events, remaining } = subscriptionMonth(state().subscriptions ?? [], state().expenses ?? [], month);
+    select('subscription-remaining').textContent = format(remaining);
+    select('subscription-caption').textContent = (month === today.slice(0, 7) ? 'Bu ay' : label) + ' kalan ödeme';
+    select('billing-month').textContent = label;
+    select('billing-prev').disabled = month === '1900-01';
+    select('billing-next').disabled = month === '9999-12';
+    const days = select('billing-days');
+    const detail = select('billing-detail');
+    function showDate(date) {
+      selectedDate = date;
+      for (const cell of days.querySelectorAll('button')) {
+        cell.setAttribute('aria-pressed', String(cell.dataset.date === date));
+      }
+      detail.replaceChildren(...events.filter(event => event.date === date).map(event => {
+        const item = element('li', '', 'billing-event');
+        item.append(serviceLogo(event.title), element('span', event.title),
+          element('strong', (event.kind === 'paid' ? '✓ ' : '') + format(event.cents)));
+        return item;
+      }));
+    }
+    const start = (first.getUTCDay() + 6) % 7;
+    const last = new Date(first);
+    last.setUTCMonth(first.getUTCMonth() + 1, 0);
+    const length = Math.ceil((start + last.getUTCDate()) / 7) * 7;
+    const cells = [];
+    for (let i = 0; i < length; i++) {
+      const current = new Date(first);
+      current.setUTCDate(i - start + 1);
+      const date = current.toISOString().slice(0, 10);
+      const number = String(current.getUTCDate());
+      const entries = events.filter(event => event.date === date);
+      let cell;
+      if (entries.length) {
+        cell = button('', () => showDate(selectedDate === date ? undefined : date), 'billing-day');
+        cell.dataset.date = date;
+        cell.setAttribute('aria-label', dateText(date) + ' · ' + entries.map(e =>
+          e.title + (e.kind === 'paid' ? ' ödendi' : ' bekliyor')).join(', '));
+        const paid = entries.every(e => e.kind === 'paid');
+        const badge = element('small', number);
+        if (paid) badge.prepend(element('span', '✓ '));
+        cell.append(serviceLogo(entries[0].title), badge);
+        if (entries.length > 1) cell.append(element('b', '+' + (entries.length - 1)));
+      } else {
+        cell = element('span', number, 'billing-day');
+        if (!date.startsWith(month)) cell.classList.add('outside');
+      }
+      if (date === today) cell.setAttribute('aria-current', 'date');
+      cells.push(cell);
+    }
+    days.replaceChildren(...cells);
+    showDate(selectedDate);
+  }
+
   function renderSubscriptions(plans, today) {
     const cancelled=(state().subscriptions??[]).filter(p=>p.deleted);
     select('cancelled-subscriptions').replaceChildren(...cancelled.map(p=>{
@@ -729,18 +861,33 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
       const item=element('li','','spending-row');
       item.append(element('strong',masked()?'••••':p.title??history.at(-1)?.title??'İptal edilen abonelik'),element('span',history.length+' ödeme · '+format(history.reduce((s,r)=>s+r.cents,0)),'insight-note'));return item;
     }));
-    select('subscription-total').textContent = plans.length ? 'Aylık karşılığı ' + format(monthlyEquivalent(plans)) : 'Henüz abonelik eklenmedi.';
-    select('subscriptions-list').replaceChildren(...plans.map(({ row, due }) => {
-      const item = element('li', '', 'spending-row');
-      const copy = element('div');
+    select('subscription-total').textContent = plans.length
+      ? 'Aylık karşılığı ' + format(monthlyEquivalent(plans))
+      : 'İlk aboneliğini eklediğinde ödeme günleri burada görünür.';
+    renderBilling(today);
+    const ordered = [...plans];
+    if (sort.value === 'price') ordered.sort((a, b) => b.row.cents - a.row.cents);
+    if (sort.value === 'name') ordered.sort((a, b) => a.row.title.localeCompare(b.row.title, 'tr'));
+    select('subscriptions-list').replaceChildren(...ordered.map(({ row, due }) => {
+      const item = element('li');
+      const details = element('details');
+      const summary = element('summary', '', 'billing-item');
+      const copy = element('span');
       copy.append(element('strong', row.title),
-        element('p', subscriptionNames[row.interval] + ' · ' + format(row.cents) + (row.installments?' · '+row.installments+' taksit':''), 'insight-note'),
-        element('p', 'Sıradaki ödeme · ' + dueText(due, today), 'insight-note'));
+        element('span', dueText(due, today) + ' · ' + subscriptionNames[row.interval]
+          + (row.installments ? ' · ' + row.installments + ' taksit' : ''), 'insight-note'));
       const controls = element('div', '', 'spending-row-actions');
-      const markPaid = button('Ödendi', () => { markPaid.disabled = true; pay(row, due); });
+      const markPaid = button('Ödendi', () => {
+        if (!window.confirm(row.title + ' · ' + dateText(due) + ' vadeli ' + format(row.cents)
+          + ' ödeme bugünün harcamalarına eklensin mi?')) return;
+        markPaid.disabled = true;
+        pay(row, due);
+      });
       markPaid.disabled = !due || pendingPayments.has(row.id);
       controls.append(button('Düzenle', () => openEditor('subscriptions', row)), markPaid);
-      item.append(copy, controls);
+      summary.append(serviceLogo(row.title), copy, element('strong', format(row.cents)));
+      details.append(summary, controls);
+      item.append(details);
       return item;
     }));
   }
@@ -750,6 +897,10 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     const ledger = state();
     const today = dayInIstanbul();
     const newMonth = today.slice(0,7);
+    if (!billingMonth || (billingMonth === displayedMonth && displayedMonth !== newMonth)) {
+      billingMonth = newMonth;
+      selectedDate = undefined;
+    }
     if (displayedMonth !== newMonth) {
       if (calendarMonth.value === displayedMonth) { calendarMonth.value = newMonth; calendarLimit = 20; }
       if (month.value === displayedMonth) { month.value = ''; entryLimit = 50; }
@@ -763,7 +914,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     // Keep the month options available for category links from the overview.
     renderEntries(rows, new Map(expenses.map(row => [row.id, row])), today);
     renderOverview(rows, plans, today);
-    renderSubscriptions(plans, today);
+    if (section === 'subscriptions') renderSubscriptions(plans, today);
   }
 
   function resetEntryLimit() { entryLimit = 50; render(); }
@@ -781,6 +932,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     calendarLimit = 20;
     select('duplicate-rows').replaceChildren();
     search.value = categoryFilter.value = month.value = '';
+    billingMonth = selectedDate = undefined;
     calendarMonth.value = displayedMonth = dayInIstanbul().slice(0,7);
     lastTemplate = edit = budgetSnapshot = statsLedger = cachedStats = undefined;
     shownExpenses = [];

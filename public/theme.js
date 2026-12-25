@@ -3,6 +3,17 @@
   const choices = ['light', 'dark', 'system'];
   const system = matchMedia('(prefers-color-scheme: dark)');
   const root = document.documentElement;
+  // Restore only a plain launch. Keep explicit links and the back stack intact.
+  try {
+    if (!location.hash && localStorage.getItem('dirav-area') === 'spending') {
+      history.replaceState(history.state, '', '#harcamalar');
+    }
+  } catch {}
+  if (location.hash === '#harcamalar') {
+    root.dataset.area = 'spending';
+    document.title = 'Dirav — Harcamalarım';
+  }
+
   let theme = 'system';
   try {
     const saved = localStorage.getItem(key);

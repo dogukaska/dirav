@@ -18,7 +18,9 @@ export function setupAccount({ onScope, onLocal }) {
   const control = find('user-control');
   const toggle = find('user-toggle');
   const menu = find('user-menu');
-  import('/hesap/portrait.js?v=1').then(({ bindPortraits }) => bindPortraits(control.querySelectorAll('[data-dc-portrait]'))).catch(() => {});
+  if (document.documentElement.dataset.market === 'direct') {
+    import('/hesap/portrait.js?v=1').then(({ bindPortraits }) => bindPortraits(control.querySelectorAll('[data-dc-portrait]'))).catch(() => {});
+  }
   const authDialog = find('account-dialog');
   const compact = window.matchMedia('(max-width: 639px)');
   const grip = menu.querySelector('.user-grip');

@@ -532,7 +532,7 @@ h1 { font-weight: 730; font-size: clamp(2.03rem, 4.8vw, 3rem); letter-spacing: -
 #spending-budgets li progress { width: 100%; height: 7px; accent-color: var(--green); }
 #spending-csv-rows { margin-block: 8px; max-height: 42dvh; overflow: auto; }
 #spending-csv-rows select { max-width: 100%; min-height: 36px; color: var(--ink); background: var(--field-fill); border: 1px solid var(--field-line); border-radius: 8px; padding: 3px 5px; }
-#spending-monthly, #subscription-total, #spending-list-note, #spending-insight { margin-bottom: 7px; }
+#subscription-total, #spending-list-note, #spending-insight { margin-bottom: 7px; }
 dialog { inline-size: min(440px, calc(100% - 24px)); max-block-size: calc(100dvh - 24px); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(14px, 4vw, 22px); color: inherit; background: var(--white); box-shadow: 0 24px 88px #102b2538; }
 dialog::backdrop { background: #13251c68; }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; }
@@ -787,3 +787,98 @@ dialog::backdrop { background: #13251c68; }
 .holding-profit-result strong { color: #f3f7ed; font-size: .78rem; }
 .holding-profit-result [data-tone="gain"] { color: #caeaa8; }
 .holding-profit-result [data-tone="loss"] { color: #ffbfb1; }
+
+.dc-footer-links { display: inline-flex; flex-wrap: wrap; gap: 4px .48em; align-items: baseline; line-height: 1.45; }
+.dc-footer-links a { color: inherit; white-space: nowrap; }
+:root[data-area="spending"] :is(#savings-heading, #savings-tabs, [data-page]) { display: none; }
+
+/* Subscription calendar */
+.subscription-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin: 0 auto 18px; max-width: 480px; }
+@media (min-width: 800px) {
+  .subscription-layout { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5%; }
+}
+.subscription-summary { text-align: center; padding: 8px 0 32px; color: var(--muted); font-size: .86rem; }
+.subscription-summary strong { display: block; color: var(--ink); font-size: clamp(1.9rem, 9vw, 2.85rem); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.subscription-calendar {
+  position: relative;
+  padding: 14px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--white);
+  box-shadow: 0 4px var(--soft), 0 5px var(--line), 0 8px var(--soft), 0 9px var(--line), 0 12px 24px #13243912;
+}
+.subscription-calendar::before {
+  content: "";
+  position: absolute;
+  inset: -9px 4% auto;
+  height: 19px;
+  background: linear-gradient(90deg, transparent 36%, #848990 40%, #fafafa 49%, #878c93 60%, transparent 65%) 0 0 / 8.3333% 100%;
+  filter: drop-shadow(0 2px 1px #17241e55);
+}
+.billing-nav, .service-label, .billing-event { display: flex; align-items: center; gap: 8px; }
+.billing-nav button, button.billing-day { background: transparent; color: inherit; padding: 0; border: 0; }
+.billing-nav button { width: 38px; height: 42px; font-size: 1.55rem; }
+#billing-month { margin: 0 auto 0 9px; font-weight: 700; font-size: 1.05rem; width: auto; }
+.billing-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); place-items: center; color: var(--muted); font-size: .73rem; line-height: 2.2; }
+.billing-day { position: relative; width: min(100%, 38px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; margin: 2px 0; font-size: .86rem; color: var(--ink); font-weight: 550; line-height: 1; }
+.billing-day.outside { opacity: .35; }
+.billing-day[aria-current] { background: var(--ink); color: var(--white); }
+.billing-day[aria-pressed=true] { outline: 2px solid var(--green); }
+.billing-day small, .billing-day b { position: absolute; bottom: 0; right: -1px; padding: 2px 3px; background: var(--white); color: var(--ink); box-shadow: 0 1px 4px #0002; font-size: .61rem; font-weight: 700; border-radius: 6px; }
+.billing-day b { top: -2px; bottom: auto; color: var(--white); background: var(--green); }
+.service-logo { width: 40px; aspect-ratio: 1; display: grid; place-items: center; background: var(--soft); color: var(--green); font-weight: 750; border-radius: 25%; box-shadow: 0 1px 4px #1324391a; overflow: hidden; flex: none; }
+.service-logo img { display: block; background: white; width: 100%; height: 100%; object-fit: contain; }
+.service-logo img[src$="/spotify.png"] { background: #101114; padding: 8%; }
+.service-logo img[src$="/netflix.png"] { background: #080808; padding: 9%; }
+.billing-day .service-logo { width: min(78%, 29px); transform: rotate(-6deg); }
+.billing-event, .billing-item { padding: 12px 0 6px; border-top: 1px solid var(--line); font-size: .9rem; overflow-wrap: anywhere; }
+.billing-event { margin: 6px; }
+.billing-event strong { margin-left: auto; }
+.billing-event .service-logo, .service-label .service-logo { width: 26px; }
+.billing-item { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(42%); gap: 0 10px; align-items: center; }
+#subscriptions-list .spending-row-actions { justify-content: end; padding-bottom: 6px; }
+.billing-item { cursor: pointer; list-style: none; padding-block: 11px; }
+.billing-item::-webkit-details-marker { display: none; }
+.billing-item > strong::after { content: '›'; display: inline-block; margin-left: 7px; color: var(--muted); }
+details[open] > .billing-item > strong::after { transform: rotate(90deg); }
+.billing-day small span { color: var(--badge-good-ink); }
+.billing-grid button.billing-day { color: var(--ink); }
+.billing-grid button.billing-day[aria-current] { background: var(--ink); }
+.billing-item .insight-note { display: block; }
+.billing-item .insight-note { margin: 2px 0 0; }
+#subscription-sort { background: var(--soft); color: var(--ink); width: auto; max-width: 45%; padding: 6px; border-radius: 18px; border: none; font-size: .76rem; }
+.subscription-layout h3 { font-size: 1rem; margin: 0; }
+
+[data-dc-portrait] { position: relative; }
+[data-dc-portrait] .dc-profile-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; visibility: hidden; }
+[data-dc-portrait][data-photo-ready] .dc-profile-photo { visibility: visible; }
+[data-dc-portrait][data-photo-ready] > svg { visibility: hidden; }
+:root { scroll-padding-bottom: var(--page-nav-clearance); }
+#spending-heading { margin: 18px 0 12px; }
+.spending-summary { min-height: 0; padding: 12px 18px 16px; }
+.spending-summary .total { font-size: clamp(2rem, 8vw, 2.75rem); margin: 2px 0; }
+.spending-comparison:empty { display: none; }
+.spending-quick { margin-top: 10px; min-height: 40px; }
+.spending-recent { padding-top: 10px; }
+#upcoming-link, .recent-row { width: 100%; display: flex; align-items: center; gap: 9px; border: none; background: transparent; color: inherit; text-align: left; font-size: .84rem; min-height: 44px; padding: 5px 0; }
+#upcoming-link { background: var(--soft); color: var(--green); border-radius: 12px; padding: 6px 12px; }
+#upcoming-link strong { margin-left: auto; }
+#upcoming-link span:last-child { font-size: 1.3rem; }
+.recent-row { border-top: 1px solid var(--row-line); }
+.recent-row span:not(.service-logo) { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-row small { color: var(--muted); }
+.recent-row strong { max-width: 45%; overflow-wrap: anywhere; }
+.recent-row .service-logo, #spending-list .service-logo { width: 28px; }
+#spending-list .spending-row { align-items: center; gap: 6px; }
+#spending-list .spending-row > div:not(.spending-row-actions) { flex: 1; min-width: 80px; }
+.report + .report { border-top: 1px solid var(--line); }
+.report > summary { padding: 14px 0; font-size: .92rem; font-weight: 650; cursor: pointer; }
+#spending-overview > section:last-child { padding-bottom: 0; }
+#spending-alerts:not([hidden]) { margin: 4px 0 10px; color: var(--danger); }
+#spending-filter-panel summary { padding: 10px 0; }
+@media (min-width: 800px) {
+  #spending-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .spending-summary { grid-column: 1 / -1; }
+  .spending-quick { position: absolute; right: 20px; bottom: 18px; }
+  .spending-summary .total, .spending-comparison { max-width: 70%; }
+}

@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## v1.8.3
+
+- Ana ekran simgesinden açıldığında son kullanılan bölüm hatırlanıyor.
+- Harcamalarım özetine son üç işlem ve yaklaşan aboneliklerin toplamı eklendi. Raporlar açılır bölümlere taşındı.
+- Abonelik takvimi, aylık kalan tutar ve çevrimdışı çalışan 29 hizmet logosu eklendi.
+- Yıllık aboneliklerde taksit alanı gizlendi. Ödeme kaydından önce vade ve tutar gösteriliyor.
+
 ## v1.8.2
 
 - Hedef, hareket, bütçe, harcama ve abonelik işlemlerinde eski formlardan yapılan çakışan değişiklikler engellendi.
