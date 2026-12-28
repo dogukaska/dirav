@@ -6,6 +6,8 @@ import { createMarket } from './public/quote-feed.js';
 const host = process.env.HOST ?? '127.0.0.1';
 const port = Number(process.env.PORT ?? 3000);
 const staticFiles = new Map([
+  ...['vendor/inter-latin-wght-normal.woff2', 'vendor/inter-latin-ext-wght-normal.woff2']
+    .map(path => ['/' + path, [path, 'font/woff2']]),
   ...serviceIcons.map(path => ['/' + path, [path, 'image/png']]),
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],

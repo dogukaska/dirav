@@ -1027,25 +1027,20 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   });
 
   function categoryIcon(key) {
-    const paths = {
-      groceries: 'M2 4h3l3 12h11l3-9H6 M10 20h.1 M18 20h.1',
-      home: 'M3 11l9-8 9 8M5 10v11h5v-7h4v7h5V10',
-      dining: 'M4 3v6q3 6 6 0V3M7 3v18M19 3q-5 3-5 11h5M19 3v18',
-      transport: 'M5 17V6q0-3 7-3t7 3v11H5Zm0-6h14M8 14h.1m7.9 0h.1M8 17l-2 4m10-4 2 4',
-      health: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5Z',
-      leisure: 'M12 3l3 6 6 1-5 5 1 6-5-3-5 3 1-6-5-5 6-1Z',
-      shopping: 'M5 8h14l1 13H4ZM9 10V6a3 3 0 0 1 6 0v4',
-      subscription: 'M4 8h15l-4-4M20 16H5l4 4',
-      other: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
+    const symbols = {
+      groceries: 'shopping-cart', home: 'house', dining: 'utensils',
+      transport: 'bus', health: 'cross', leisure: 'star',
+      shopping: 'shopping-bag', subscription: 'calendar-sync', other: 'ellipsis',
     };
     const icon = element('span','','entry-icon');
     icon.style.setProperty('--accent',categoryColors[key]);
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 24 24');
     svg.setAttribute('class','icon');
-    const path = document.createElementNS(svg.namespaceURI,'path');
-    path.setAttribute('d',paths[key] ?? paths.other);
-    svg.append(path);
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', '#i-' + (symbols[key] ?? symbols.other));
+    svg.append(use);
     icon.append(svg);
     return icon;
   }
