@@ -1,3 +1,4 @@
+import { setupAssetChart } from './asset-chart.js';
 import { setupPager } from './pagination.js';
 import {
   assertUnchanged, assets, balancesFor, changeMovement, costsFor, cryptoAssets, dayInIstanbul, defaultAssets, defaultMarket,
@@ -48,6 +49,7 @@ const purchasePrice = select('purchase-price');
 const saveTransaction = select('save-transaction');
 const movementDialog = select('movement-edit');
 const assetDetail = select('asset-detail');
+const paintAssetChart = setupAssetChart(assetDetail, priceFormat);
 const movementForm = select('movement-form');
 const movementDeleteForm = select('movement-delete-form');
 const movementAmount = select('movement-amount');
@@ -225,7 +227,16 @@ function renderHoldings() {
     value.append(amount, icon('chevron'));
     amount.id = 'value-' + code;
     button.setAttribute('aria-describedby', amount.id);
-    button.append(assetName(assets.get(code)));
+    const name = assetName(assets.get(code));
+    const units = element('small');
+    units.id = 'units-' + code;
+    name.querySelector('strong').append(units);
+    button.append(name);
+    const result = element('small');
+    result.id = 'return-' + code;
+    const stack = element('span');
+    amount.replaceWith(stack);
+    stack.append(amount, result);
     const item = element('tr');
     const nameCell = element('th');
     nameCell.scope = 'row';
@@ -265,6 +276,8 @@ function renderAssetDetail() {
   const cost = costs.get(code);
   const price = code === 'TRY' ? lira : market.prices.get(code);
   const gain = holdingGain(code, price, cost);
+  paintAssetChart(code, price);
+  select('asset-detail-profit').dataset.tone = hiddenAmounts || gain === undefined ? 'neutral' : profitTone(gain);
   setText('asset-detail-quantity', hiddenAmounts ? '••••' : quantity(code, units));
   const valuation = portfolioValue(totalCurrency, new Map([[code, units]]));
   setText('asset-detail-value', holdingValue(units, valuation.positions[0]?.value));
@@ -326,6 +339,7 @@ function renderGoal(portfolio) {
   const ratio = Math.min(total / target, 1);
   const available = !missing || Boolean(portfolio.positions.length);
   paintGoalMeter(hiddenAmounts || !available ? [] : goalSegments(portfolio.positions, target, missing), formatter);
+  setText('goal-percent', hiddenAmounts || !available || missing ? '—' : percent.format(ratio < 1 ? Math.min(.999, ratio) : 1));
   setText('goal-current', hiddenAmounts ? '••••' : available ? formatter.format(total) : '—');
   setText('goal-target', hiddenAmounts ? ' / ••••' : ' / ' + formatter.format(target));
   if (hiddenAmounts) {
@@ -360,8 +374,7 @@ function renderAllocation(portfolio) {
   const formatter = baseMoney.get(totalCurrency);
   const rows = hiddenAmounts ? [] : positions.map(({ code, value }) => {
     const asset = assets.get(code);
-    const currency = asset.unit === code && !cryptoAssets.includes(code);
-    const amount = currency ? quantity(code, balances.get(code)) : formatter.format(value);
+    const amount = formatter.format(value);
     return { code, value, amount, label: asset.name };
   });
   paintAllocation(rows, formatter.format);
@@ -429,11 +442,16 @@ function renderAmounts(animateTotal = false) {
     const position = costs.get(code);
     const price = code === 'TRY' ? lira : market.prices.get(code);
     const gain = holdingGain(code, price, position);
-    const row = element('li', 'holding-profit-row');
-    const label = element('div', 'holding-profit-label');
+    const item = element('li');
+    const row = element('button', 'holding-profit-row');
+    row.type = 'button';
+    row.dataset.holding = code;
+    row.setAttribute('aria-haspopup', 'dialog');
+    item.append(row);
+    const label = element('span', 'holding-profit-label');
     label.append(element('span', '', assets.get(code).name),
       element('small', '', hiddenAmounts ? '••••' : quantity(code, units)));
-    const result = element('div', 'holding-profit-result');
+    const result = element('span', 'holding-profit-result');
     const value = element('strong', '', hiddenAmounts ? '••••' : gain === undefined ? '—' : formatProfit(gain, position.cost));
     value.dataset.tone = hiddenAmounts || gain === undefined ? 'neutral' : profitTone(gain);
     result.append(value);
@@ -447,11 +465,14 @@ function renderAmounts(animateTotal = false) {
       if (notes.length) result.append(element('small', '', notes.join(' · ')));
     }
     row.append(label, result);
-    return row;
+    return item;
   });
   profitDetails.hidden = !profitRows.length;
   if (profitDetails.hidden) profitDetails.open = false;
-  select('holding-profit-rows').replaceChildren(...profitRows);
+  const profitList = select('holding-profit-rows');
+  const focused = profitList.contains(document.activeElement) && document.activeElement.dataset.holding;
+  profitList.replaceChildren(...profitRows);
+  if (focused) profitList.querySelector('[data-holding="' + focused + '"]')?.focus({preventScroll:true});
 
   let realized = 0;
   let sales = 0;
@@ -475,6 +496,13 @@ function renderAmounts(animateTotal = false) {
   for (const row of select('holdings').querySelectorAll('[data-holding]')) {
     const code = row.dataset.holding;
     const units = balances.get(code) ?? 0;
+    const cost = costs.get(code);
+    const gain = holdingGain(code, code === 'TRY' ? lira : market.prices.get(code), cost);
+    setText('units-' + code, hiddenAmounts || !units ? '' : quantity(code, units));
+    const result = select('return-' + code);
+    result.textContent = hiddenAmounts || gain === undefined || !units ? ''
+      : signedPercent.format(gain / cost.cost) + (units - cost.known > .001 ? ' · Kısmi' : '');
+    result.dataset.tone = result.textContent ? profitTone(gain) : 'neutral';
     setText('value-' + code, holdingValue(units, values.get(code)));
   }
   renderAssetDetail();
@@ -988,8 +1016,12 @@ document.addEventListener('click', event => {
   if (transaction) openTransaction(transaction);
   if (holding) {
     assetDetailCode = holding;
-    setText('asset-detail-title', assets.get(holding).name);
+    const asset = assets.get(holding);
+    const title = assetName(asset);
+    title.querySelector('strong').append(element('small', '', asset.unit === holding ? holding : '1 ' + asset.unit));
+    select('asset-detail-title').replaceChildren(title);
     assetDetail.showModal();
+    assetDetail.scrollTop = 0;
     renderAssetDetail();
   }
   if (assetTransaction) {
@@ -1537,6 +1569,7 @@ const refresh = watchMarket(snapshot => {
     }
   }
 });
+select('asset-refresh').addEventListener('click', () => select('refresh').click());
 select('refresh').addEventListener('click', async event => {
   const button = event.currentTarget;
   button.disabled = true;

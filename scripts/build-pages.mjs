@@ -8,7 +8,7 @@ const assets = [
   'vendor/inter-latin-wght-normal.woff2', 'vendor/inter-latin-ext-wght-normal.woff2',
   'pagination.js', 'extra-logos.js', 'services.js', ...serviceIcons,
   'style.css', 'insights.js', 'theme.js', 'app.js', 'model.js', 'spending-model.js', 'spending-ui.js', 'spending-csv.js', 'purpose-model.js', 'purpose-ui.js', 'market.js', 'quote-feed.js', 'purchase-prices.js', 'logo.svg',
-  'trend.js', 'trend-data.js', 'movements-csv.js', 'money-input.js', 'date-picker.js', 'tooltip.js', 'allocation.js', 'goal-meter.js', 'total-counter.js',
+  'trend.js', 'trend-data.js', 'asset-chart.js', 'movements-csv.js', 'money-input.js', 'date-picker.js', 'tooltip.js', 'allocation.js', 'goal-meter.js', 'total-counter.js',
   'account.js', 'cloud.js', 'cloud-config.js', 'vendor/supabase.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];

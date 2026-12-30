@@ -140,23 +140,13 @@
     <div class="dashboard" id="page-overview" data-page="overview">
       <section class="summary" aria-labelledby="total-label">
         <div class="summary-top">
-          <h2 id="total-label">TOPLAM BİRİKİM</h2>
+          <h2 id="total-label">Toplam birikim</h2>
           <button class="icon-button reveal metric-help" type="button" aria-label="Toplam birikim hesabı" aria-describedby="valuation" aria-expanded="false" data-tooltip-source="valuation"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
           <button id="visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false" data-tooltip><svg class="icon"><use href="#i-eye"/></svg></button>
         </div>
         <p id="total" class="total"><span id="total-readout" class="sr-only">₺0,00</span><span id="total-visual" aria-hidden="true">₺0<span class="total-decimals">,00</span></span></p>
-        <div class="summary-valuation">
-          <span id="total-status" class="total-status" hidden></span>
-          <p id="valuation" hidden>Alış fiyatlarıyla TL karşılığı</p>
-          <div id="total-currency" class="currency-switch" role="group" aria-label="Toplam birikim para birimi">
-            <button type="button" data-currency="TRY" aria-pressed="true">TL</button>
-            <button type="button" data-currency="USD" aria-pressed="false">USD</button>
-            <button type="button" data-currency="EUR" aria-pressed="false">EUR</button>
-            <button type="button" data-currency="GBP" aria-pressed="false">GBP</button>
-          </div>
-        </div>
         <div class="profit-summary" id="profit-summary">
-          <span>Eldeki varlıkların kârı / zararı</span>
+          <span>Kâr / zarar</span>
           <strong id="profit-total">—</strong>
           <small id="profit-note"></small>
         </div>
@@ -169,22 +159,29 @@
           <strong id="realized-total">—</strong>
           <small id="realized-note"></small>
         </div>
-        <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
-      </section>
-
-      <section class="card quick" aria-labelledby="quick-title">
-        <h2 id="quick-title">Hızlı işlem</h2>
-        <button type="button" class="button primary" data-transaction="add"><svg class="icon"><use href="#i-circle-plus"/></svg> Birikim ekle</button>
-        <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-circle-minus"/></svg> Birikim çıkar</button>
+        <div class="summary-valuation">
+          <span id="total-status" class="total-status" hidden></span>
+          <p id="valuation" hidden>Alış fiyatlarıyla TL karşılığı</p>
+          <div id="total-currency" class="currency-switch" role="group" aria-label="Toplam birikim para birimi">
+            <button type="button" data-currency="TRY" aria-pressed="true">TL</button>
+            <button type="button" data-currency="USD" aria-pressed="false">USD</button>
+            <button type="button" data-currency="EUR" aria-pressed="false">EUR</button>
+            <button type="button" data-currency="GBP" aria-pressed="false">GBP</button>
+          </div>
+        </div>
+        <div class="summary-actions">
+        <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-circle-minus"/></svg> Çıkar</button>
+        <button type="button" class="button primary" data-transaction="add"><svg class="icon"><use href="#i-circle-plus"/></svg> Ekle</button>
+        </div>
       </section>
 
       <section class="card panel allocation" aria-labelledby="allocation-title">
         <div class="panel-heading"><h2 id="allocation-title">Varlık dağılımı</h2></div>
         <div id="allocation-layout" class="allocation-layout" hidden>
           <div class="allocation-ring" aria-hidden="true">
-            <svg viewBox="0 0 100 100" focusable="false">
-              <circle class="allocation-track" cx="50" cy="50" r="41"/>
-              <g id="allocation-segments" transform="rotate(-90 50 50)"></g>
+            <svg viewBox="0 0 100 50" focusable="false">
+              <path class="allocation-track" d="M5 50 A45 45 0 0 1 95 50"/>
+              <g id="allocation-segments"></g>
             </svg>
             <div class="allocation-center">
               <span id="allocation-label">Toplam</span>
@@ -235,12 +232,16 @@
           <h3>Genel</h3>
           <p class="goal-amounts"><strong id="goal-current"></strong><span id="goal-target"></span></p>
           <div id="goal-meter" hidden>
-            <div id="goal-track" class="goal-track" aria-hidden="true"></div>
+            <div class="allocation-ring">
+              <svg id="goal-track" viewBox="0 0 100 50" aria-hidden="true"></svg>
+              <strong id="goal-percent" class="allocation-center"></strong>
+            </div>
             <div id="goal-legend" class="goal-legend" role="group" aria-label="Hedefin varlık dağılımı"></div>
             <p id="goal-readout" class="insight-note"></p>
           </div>
           <p id="goal-note" class="insight-note"></p>
           <p id="goal-plan" class="insight-note"></p>
+          <button type="button" class="button primary" data-transaction="add">Birikim ekle</button>
         </div>
         <p id="goal-reminders" class="insight-note" role="status" hidden></p>
         <p id="purpose-shortages" class="insight-note" role="status" hidden></p>
@@ -341,26 +342,27 @@
     <div class="dashboard goals-dashboard" id="spending-overview" data-spending-page="overview" hidden>
       <section class="summary spending-summary" aria-labelledby="spending-total-title">
         <div class="summary-top">
-          <h2 id="spending-total-title">BU AY NET HARCAMA</h2>
+          <h2 id="spending-total-title">Bu ay net harcama</h2>
           <button id="spending-visibility" class="icon-button reveal" type="button" aria-label="Tutarları gizle" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
         </div>
         <p class="total" id="spending-total"></p>
         <p class="spending-comparison" id="spending-comparison"></p>
-        <button type="button" class="button spending-quick" data-new-spending="expenses"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Harcama ekle</button>
-        <div class="summary-decoration" aria-hidden="true"><i></i><i></i><i></i></div>
-      </section>
-      <section class="card panel spending-panel spending-recent" aria-label="Harcama özeti">
-        <p class="insight-note" id="spending-alerts" role="status" hidden></p>
-        <div class="panel-heading"><h2>Son harcamalar</h2><button class="quiet" type="button" id="all-expenses">Tümünü gör</button></div>
-        <ul class="rows" id="recent-expenses"></ul>
+        <div id="budget-summary" hidden>
+          <progress id="budget-progress" aria-label="Kategori bütçelerinin kullanımı"></progress>
+          <p id="budget-caption"></p>
+        </div>
+        <div class="summary-actions">
+          <button type="button" id="open-reports" class="button secondary"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg>Raporlar</button>
+          <button type="button" class="button primary" data-new-spending="expenses"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Harcama ekle</button>
+        </div>
       </section>
       <section class="card panel spending-panel" aria-labelledby="spending-distribution-title">
         <div class="panel-heading"><h2 id="spending-distribution-title">Harcama dağılımı</h2></div>
         <div id="spending-distribution-layout" class="allocation-layout" hidden>
           <div class="allocation-ring" aria-hidden="true">
-            <svg viewBox="0 0 100 100" focusable="false">
-              <circle class="allocation-track" cx="50" cy="50" r="41"/>
-              <g id="spending-distribution-segments" transform="rotate(-90 50 50)"></g>
+            <svg viewBox="0 0 100 50" focusable="false">
+              <path class="allocation-track" d="M5 50 A45 45 0 0 1 95 50"/>
+              <g id="spending-distribution-segments"></g>
             </svg>
             <div class="allocation-center">
               <span id="spending-distribution-label">Toplam</span>
@@ -371,6 +373,15 @@
           <ul id="spending-distribution-bars" class="rows allocation-legend" aria-label="Harcama payları"></ul>
         </div>
         <p class="insight-note" id="spending-distribution-note"></p>
+      </section>
+      <section id="next-bills" class="card panel spending-panel" hidden>
+        <div class="panel-heading"><h2>Yaklaşan ödemeler</h2></div>
+        <ul class="rows" id="next-bills-list"></ul>
+      </section>
+      <section class="card panel spending-panel spending-recent" aria-label="Harcama özeti">
+        <p class="insight-note" id="spending-alerts" role="status" hidden></p>
+        <div class="panel-heading"><h2>Son harcamalar</h2><button class="quiet" type="button" id="all-expenses">Tümünü gör</button></div>
+        <ul class="rows" id="recent-expenses"></ul>
       </section>
       <section class="card panel spending-panel" aria-labelledby="spending-budgets-title">
         <div class="panel-heading"><h2 id="spending-budgets-title">Kategori bütçeleri</h2><button type="button" class="quiet" id="spending-budget-open">Bütçe belirle</button></div>
@@ -541,19 +552,43 @@
   </dialog>
 
   <dialog id="asset-detail" aria-labelledby="asset-detail-title">
-    <div class="dialog-heading"><h2 id="asset-detail-title"></h2><button class="icon-button" data-close type="button" aria-label="Kapat" autofocus><svg class="icon"><use href="#i-close"/></svg></button></div>
-    <dl class="asset-detail-values">
-      <div><dt>Miktar</dt><dd id="asset-detail-quantity"></dd></div>
-      <div><dt>Güncel değer</dt><dd id="asset-detail-value"></dd></div>
-      <div><dt>Ortalama alış fiyatı</dt><dd id="asset-detail-cost"></dd></div>
-      <div><dt>Eldeki varlığın kârı / zararı</dt><dd id="asset-detail-profit"></dd></div>
-      <div><dt>Satışlardan gerçekleşen kâr / zarar</dt><dd id="asset-detail-realized"></dd></div>
-    </dl>
-    <p class="insight-note" id="asset-detail-note"></p>
-    <button class="quiet" id="asset-detail-history" type="button">Bu varlığın hareketleri</button>
-    <div class="movement-actions">
-      <button class="button secondary" type="button" data-asset-transaction="subtract">Çıkar</button>
-      <button class="button primary" type="button" data-asset-transaction="add">Ekle</button>
+    <div class="asset-page">
+      <div class="dialog-heading">
+        <button class="icon-button" data-close type="button" aria-label="Geri" autofocus><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        <button class="quiet" id="asset-refresh" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Yenile</button>
+      </div>
+      <h2 id="asset-detail-title"></h2>
+      <p id="unit-price"></p>
+      <p id="unit-stamp" class="insight-note"></p>
+      <section id="price-panel" aria-label="Birim fiyat geçmişi">
+        <p id="price-change" role="status"></p>
+        <svg id="price-chart" viewBox="0 0 320 128" aria-hidden="true" hidden>
+          <defs><linearGradient id="price-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".2"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+          <path id="price-area" fill="url(#price-fill)"/>
+          <path id="price-line" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+          <line id="price-guide" y1="0" y2="128" stroke="currentColor" stroke-dasharray="3 3" opacity=".45" hidden/>
+          <circle id="price-end" r="3" fill="currentColor"/>
+        </svg>
+        <input id="price-slider" type="range" min="0" aria-label="Grafikte tarih seç" hidden>
+        <p id="price-range" class="insight-note"></p>
+        <div class="periods" role="group" aria-label="Fiyat dönemi">
+          <button data-days="7" type="button">1 hafta</button><button data-days="30" type="button">1 ay</button>
+          <button data-days="90" type="button">3 ay</button><button data-days="180" type="button">6 ay</button><button data-days="365" type="button">1 yıl</button>
+        </div>
+      </section>
+      <h3>Birikimim</h3>
+      <dl class="asset-detail-values">
+        <div><dt>Miktar ve değer</dt><dd id="asset-detail-quantity"></dd><dd id="asset-detail-value"></dd></div>
+        <div><dt>Eldeki kâr / zarar</dt><dd id="asset-detail-profit"></dd></div>
+        <div><dt>Ortalama alış fiyatı</dt><dd id="asset-detail-cost"></dd></div>
+        <div><dt>Satışlardan gerçekleşen kâr / zarar</dt><dd id="asset-detail-realized"></dd></div>
+      </dl>
+      <p class="insight-note" id="asset-detail-note"></p>
+      <button class="quiet" id="asset-detail-history" type="button">Bu varlığın hareketleri</button>
+      <div class="movement-actions">
+        <button class="button secondary" type="button" data-asset-transaction="subtract">Çıkar</button>
+        <button class="button primary" type="button" data-asset-transaction="add">Ekle</button>
+      </div>
     </div>
   </dialog>
 

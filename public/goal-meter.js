@@ -31,8 +31,10 @@ export function goalSegments(positions, target, missing) {
 
 export function setupGoalMeter(meter, track, legend, readout) {
   const controls = categories.map(([key, label]) => {
-    const segment = document.createElement('span');
-    segment.className = 'goal-segment';
+    const segment = document.createElementNS(track.namespaceURI, 'path');
+    segment.setAttribute('class', 'goal-segment');
+    segment.setAttribute('d', 'M5 50 A45 45 0 0 1 95 50');
+    segment.setAttribute('pathLength', '100');
     segment.dataset.group = key;
     const button = document.createElement('button');
     button.type = 'button';
@@ -64,11 +66,16 @@ export function setupGoalMeter(meter, track, legend, readout) {
   return (segments, formatter) => {
     if (!segments.some(({ key }) => key === selected)) selected = undefined;
     meter.hidden = !segments.length;
+    let offset = 0;
     for (const control of controls) {
       const { key, segment, button } = control;
       const row = segments.find(item => item.key === key);
-      segment.hidden = button.hidden = !row;
-      segment.style.flexGrow = row?.share ?? 0;
+      button.hidden = !row;
+      segment.toggleAttribute('hidden', !row);
+      const width = (row?.share ?? 0) * 100;
+      segment.setAttribute('stroke-dasharray', width + ' 100');
+      segment.setAttribute('stroke-dashoffset', -offset);
+      offset += width;
       control.text = row ? row.value === null ? 'Bazı varlıkların kuru eksik. Kalan tutar kesinleşmedi.'
         : row.label + ' · ' + formatter.format(row.value) : '';
       if (row) button.setAttribute('aria-label', control.text);

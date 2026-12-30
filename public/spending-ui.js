@@ -656,6 +656,15 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
 
   function renderBudgets(summary) {
     const budgets = (state().spendingBudgets ?? []).filter(row => row.cents);
+    const summaryBox = select('budget-summary');
+    summaryBox.hidden = masked() || !budgets.length;
+    const bar = select('budget-progress');
+    bar.max = budgets.reduce((sum, b) => sum + b.cents, 0) || 1;
+    const used = budgets.reduce((sum, b) => sum + (summary.categories.find(c => c.key === b.id)?.current ?? 0), 0);
+    bar.value = summaryBox.hidden ? 0 : Math.max(0, used);
+    const remaining = bar.max - used;
+    select('budget-caption').textContent = summaryBox.hidden ? '' : 'Bütçeli kategoriler · '
+      + format(Math.abs(remaining)) + (remaining < 0 ? ' aşım' : ' kaldı');
     const list = select('spending-budgets');
     list.hidden = !budgets.length;
     list.replaceChildren(...budgets.map(row => {
@@ -939,6 +948,26 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     drawStats(stats,today);
     select('duplicate-note').textContent=stats.duplicateGroups.length?stats.duplicateGroups.length+' olası mükerrer grup.':'Olası mükerrer yok.';
     renderBudgets(summary);
+    const start = new Date(today + 'T00:00:00Z');
+    start.setUTCDate(1);
+    start.setUTCMonth(start.getUTCMonth() + 1);
+    const upcoming = [today.slice(0,7), start.toISOString().slice(0,7)]
+      .flatMap(month => subscriptionMonth(state().subscriptions ?? [], state().expenses ?? [], month).events)
+      .filter(event => event.kind === 'due' && event.date >= today).slice(0,3);
+    select('next-bills').hidden = !upcoming.length;
+    select('next-bills-list').replaceChildren(...upcoming.map(event => {
+      const item = element('li');
+      const control = button('', () => {
+        billingMonth = event.date.slice(0,7);
+        selectedDate = event.date;
+        subscriptionPager.reset();
+        show('subscriptions');
+      }, 'recent-row');
+      control.append(serviceLogo(event.title), element('span', event.title),
+        element('small', dateText(event.date)), element('strong', format(event.cents)));
+      item.append(control);
+      return item;
+    }));
     drawYear(spendingYear(rows,today), today, rows);
     drawCalendar(rows,today);
     const exceeded=(state().spendingBudgets??[]).filter(b=>b.cents && (summary.categories.find(c=>c.key===b.id)?.current??0)>b.cents).length;
@@ -1018,6 +1047,10 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (!recent.length) select('recent-expenses').append(element('li', 'Henüz harcama yok.', 'insight-note'));
   }
 
+  select('open-reports').addEventListener('click', () => {
+    show('entries');
+    selectPanel('view', 'expense-reports');
+  });
   select('all-expenses').addEventListener('click', () => {
     month.value = 'all';
     categoryFilter.value = search.value = '';

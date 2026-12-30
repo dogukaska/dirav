@@ -12,6 +12,19 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
   const label = select('label');
   const amount = select('amount');
   const share = select('share');
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'quiet';
+  more.setAttribute('aria-controls', list.id);
+  layout.append(more);
+  let expanded = false;
+  function updateList() {
+    more.hidden = entries.length <= 2;
+    more.textContent = expanded ? 'Daha az göster' : 'Tümünü göster (' + entries.length + ')';
+    more.setAttribute('aria-expanded', String(expanded));
+    entries.forEach(({code}, i) => { elements.get(code).item.hidden = i >= 2 && !expanded; });
+  }
+  more.addEventListener('click', () => { expanded = !expanded; updateList(); });
   let entries = [];
   let format;
   let pinned;
@@ -27,7 +40,7 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
     share.textContent = item ? shareText(item.value / total) : '';
     for (const { code } of entries) {
       const { button, part } = elements.get(code);
-      button.setAttribute('aria-pressed', String(code === pinned));
+      if (!button.dataset.holding) button.setAttribute('aria-pressed', String(code === pinned));
       part.classList.toggle('dimmed', Boolean(item && code !== active));
     }
   }
@@ -39,8 +52,8 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
   }
 
   function createPart({ code, label: name }) {
-    const part = document.createElementNS(svgNS, 'circle');
-    for (const [attribute, value] of Object.entries({ cx: 50, cy: 50, r: 41, pathLength: 100 })) part.setAttribute(attribute, value);
+    const part = document.createElementNS(svgNS, 'path');
+    for (const [attribute, value] of Object.entries({ d: 'M5 50 A45 45 0 0 1 95 50', pathLength: 100 })) part.setAttribute(attribute, value);
     part.setAttribute('class', 'allocation-arc');
     const tint = palette[code] ?? other[[...code].reduce((sum, char) => sum + char.charCodeAt(0), 0) % other.length];
     part.setAttribute('stroke', tint);
@@ -48,6 +61,10 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'allocation-item';
+    if (prefix === 'allocation') {
+      button.dataset.holding = code;
+      button.setAttribute('aria-haspopup', 'dialog');
+    }
     const mark = document.createElement('span');
     mark.className = 'allocation-swatch';
     mark.setAttribute('aria-hidden', 'true');
@@ -55,18 +72,19 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
     const nameLabel = document.createElement('span');
     nameLabel.textContent = name;
     const shareLabel = document.createElement('strong');
-    button.append(mark, nameLabel, shareLabel);
+    const valueLabel = document.createElement('b');
+    button.append(mark, nameLabel, valueLabel, shareLabel);
     item.append(button);
     for (const target of [button, part]) {
       target.addEventListener('pointerenter', event => {
         if (event.pointerType === 'mouse') { preview = code; readout(); }
       });
       target.addEventListener('pointerleave', () => { preview = undefined; readout(); });
-      target.addEventListener('click', () => selectPart(code));
+      if (target === part || !button.dataset.holding) target.addEventListener('click', () => selectPart(code));
     }
     button.addEventListener('focus', () => { preview = code; readout(); });
     button.addEventListener('blur', () => { preview = undefined; readout(); });
-    const nodes = { part, item, button, shareLabel };
+    const nodes = { part, item, button, shareLabel, valueLabel };
     elements.set(code, nodes);
     return nodes;
   }
@@ -86,6 +104,7 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
     else if (event.key === 'End') next = entries.length - 1;
     else return;
     event.preventDefault();
+    if (next >= 2 && !expanded) { expanded = true; updateList(); }
     elements.get(entries[next].code).button.focus();
   });
 
@@ -104,16 +123,18 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
       const nodes = entries.map(item => elements.get(item.code) ?? createPart(item));
       ring.replaceChildren(...nodes.map(row => row.part));
       list.replaceChildren(...nodes.map(row => row.item));
+      updateList();
     }
     let at = 0;
     for (const { code, label: name, value, amount } of entries) {
-      const { part, button, shareLabel } = elements.get(code);
+      const { part, button, shareLabel, valueLabel } = elements.get(code);
       const portion = value / total;
       const turns = portion * 100;
       const gap = entries.length === 1 ? 0 : Math.min(1.1, turns / 3);
       part.setAttribute('stroke-dasharray', `${turns - gap} ${100 - turns + gap}`);
       part.setAttribute('stroke-dashoffset', String(-at - gap / 2));
       at += turns;
+      valueLabel.textContent = amount;
       shareLabel.textContent = shareText(portion);
       button.setAttribute('aria-label', `${name}, ${amount}, ${shareText(portion)}`);
     }
