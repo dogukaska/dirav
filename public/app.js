@@ -211,44 +211,6 @@ function quantity(code, units) {
   return amountText + ' ' + assets.get(code).unit;
 }
 
-function renderHoldings() {
-  const rows = select('holdings');
-  const current = [...rows.querySelectorAll('[data-holding]')].map(row => row.dataset.holding);
-  const visible = [...new Set([...defaultAssets, ...[...balances].filter(([, units]) => units > 0).map(([code]) => code)])];
-  if (current.join(',') === visible.join(',')) return;
-  const items = visible.map(code => {
-    const button = element('button', 'holding');
-    button.type = 'button';
-    button.dataset.holding = code;
-    button.setAttribute('aria-label', assets.get(code).name + ' ayrıntıları');
-    button.setAttribute('aria-haspopup', 'dialog');
-    const value = element('span', 'holding-value');
-    const amount = element('span');
-    value.append(amount, icon('chevron'));
-    amount.id = 'value-' + code;
-    button.setAttribute('aria-describedby', amount.id);
-    const name = assetName(assets.get(code));
-    const units = element('small');
-    units.id = 'units-' + code;
-    name.querySelector('strong').append(units);
-    button.append(name);
-    const result = element('small');
-    result.id = 'return-' + code;
-    const stack = element('span');
-    amount.replaceWith(stack);
-    stack.append(amount, result);
-    const item = element('tr');
-    const nameCell = element('th');
-    nameCell.scope = 'row';
-    nameCell.append(button);
-    const valueCell = element('td');
-    valueCell.append(value);
-    item.append(nameCell, valueCell);
-    return item;
-  });
-  rows.replaceChildren(...items);
-}
-
 function formatProfit(profit, cost) {
   return signedMoney.format(profit) + ' (' + signedPercent.format(profit / cost) + ')';
 }
@@ -491,20 +453,6 @@ function renderAmounts(animateTotal = false) {
   setText('realized-note', hiddenAmounts || !unknown ? ''
     : (sales ? 'Kısmi hesap · ' : '') + unknown + ' işlemde satış fiyatı veya alış maliyeti eksik');
 
-  setText('holding-value-label', currencyLabel + ' değeri');
-  const values = new Map(portfolio.positions.map(({ code, value }) => [code, value]));
-  for (const row of select('holdings').querySelectorAll('[data-holding]')) {
-    const code = row.dataset.holding;
-    const units = balances.get(code) ?? 0;
-    const cost = costs.get(code);
-    const gain = holdingGain(code, code === 'TRY' ? lira : market.prices.get(code), cost);
-    setText('units-' + code, hiddenAmounts || !units ? '' : quantity(code, units));
-    const result = select('return-' + code);
-    result.textContent = hiddenAmounts || gain === undefined || !units ? ''
-      : signedPercent.format(gain / cost.cost) + (units - cost.known > .001 ? ' · Kısmi' : '');
-    result.dataset.tone = result.textContent ? profitTone(gain) : 'neutral';
-    setText('value-' + code, holdingValue(units, values.get(code)));
-  }
   renderAssetDetail();
 }
 
@@ -645,7 +593,13 @@ function renderMarket() {
     body.replaceChildren(...[...ordered].map(code => {
       const row = element('tr');
       row.dataset.code = code;
-      const name = element('th', '', ['USD', 'EUR', 'GBP'].includes(code) ? code : assets.get(code).name);
+      const name = element('th');
+      const detail = element('button', '', ['USD', 'EUR', 'GBP'].includes(code) ? code : assets.get(code).name);
+      detail.type = 'button';
+      detail.dataset.holding = code;
+      detail.setAttribute('aria-haspopup', 'dialog');
+      detail.setAttribute('aria-label', assets.get(code).name + ' ayrıntıları');
+      name.append(detail);
       name.scope = 'row';
       row.append(name, element('td'), element('td'));
       return row;
@@ -705,7 +659,6 @@ function updateLedger(data, animateTotal = false) {
   balances = balancesFor(state.transactions);
   activity = new Map();
   costs = costsFor(state.transactions, activity);
-  renderHoldings();
   renderAmounts(animateTotal);
   renderHistory();
   renderMarket();
@@ -1301,7 +1254,7 @@ transactionForm.addEventListener('submit', async event => {
   }
 });
 
-select('holdings').addEventListener('click', event => {
+select('market-rows').addEventListener('click', event => {
   if (event.target.closest('td')) event.target.closest('tr')?.querySelector('[data-holding]')?.click();
 });
 
