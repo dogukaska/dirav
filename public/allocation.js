@@ -1,3 +1,4 @@
+const previewCount = 3;
 const svgNS = 'http://www.w3.org/2000/svg';
 const colors = { GRA: '#c09446', USD: '#398571', GUMUS: '#77899a', GBP: '#856ba3', EUR: '#5079ad', BTC: '#cf7345', ETH: '#7979c6', TRY: '#799752' };
 const other = ['#637975', '#aa7796', '#aa9764'];
@@ -19,10 +20,10 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
   layout.append(more);
   let expanded = false;
   function updateList() {
-    more.hidden = entries.length <= 2;
+    more.hidden = entries.length <= previewCount;
     more.textContent = expanded ? 'Daha az göster' : 'Tümünü göster (' + entries.length + ')';
     more.setAttribute('aria-expanded', String(expanded));
-    entries.forEach(({code}, i) => { elements.get(code).item.hidden = i >= 2 && !expanded; });
+    entries.forEach(({code}, i) => { elements.get(code).item.hidden = i >= previewCount && !expanded; });
   }
   more.addEventListener('click', () => { expanded = !expanded; updateList(); });
   let entries = [];
@@ -104,7 +105,7 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
     else if (event.key === 'End') next = entries.length - 1;
     else return;
     event.preventDefault();
-    if (next >= 2 && !expanded) { expanded = true; updateList(); }
+    if (next >= previewCount && !expanded) { expanded = true; updateList(); }
     elements.get(entries[next].code).button.focus();
   });
 
