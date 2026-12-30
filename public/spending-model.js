@@ -3,7 +3,7 @@ import { assertPurposeTransaction, purposeTime } from './purpose-model.js';
 
 export const spendingCategories = {
   groceries: 'Market', dining: 'Yeme içme', home: 'Ev ve faturalar', transport: 'Ulaşım',
-  shopping: 'Alışveriş', health: 'Sağlık', leisure: 'Eğlence', petshop: 'Pet Shop', subscription: 'Abonelikler', other: 'Diğer',
+  shopping: 'Alışveriş', health: 'Sağlık', education: 'Eğitim', leisure: 'Eğlence', petshop: 'Pet Shop', subscription: 'Abonelikler', other: 'Diğer',
 };
 
 export const paymentMethods = {cash:'Nakit',debit:'Banka kartı',credit:'Kredi kartı',transfer:'Havale/EFT',other:'Diğer'};

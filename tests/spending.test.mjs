@@ -244,13 +244,15 @@ test('an installment purchase is recorded once across months and keeps every cen
   assert.throws(() => expenseInstallments({ ...purchase, date: '9999-12-31' }, 2), /tarih aralığının/);
 });
 
-test('Pet Shop expenses keep their category across CSV import, backup, budgets and reports', async () => {
-  const date = '2026-12-09';
-  const { records } = await readSpendingCsv('Tarih;Tutar;Açıklama;Kategori\n2026-12-09;-120;Mama;Pet Shop', date);
-  assert.equal(records[0].category, 'petshop');
-  const ledger = saveSpendingRow(newLedger(), 'spendingBudgets', { id: 'petshop', cents: 50000 });
-  const data = validateBackup(planSpendingImport(ledger, records).data);
-  assert.equal(data.spendingBudgets[0].id, 'petshop');
-  const summary = spendingSummary(expenseEntries(activeExpenses(data)), date);
-  assert.equal(summary.categories.find(row => row.key === 'petshop').current, 12000);
-});
+for (const [key, label, title] of [['petshop', 'Pet Shop', 'Mama'], ['education', 'Eğitim', 'Kurs']]) {
+  test(label + ' expenses keep their category across CSV import, backup, budgets and reports', async () => {
+    const date = '2026-12-09';
+    const { records } = await readSpendingCsv('Tarih;Tutar;Açıklama;Kategori\n2026-12-09;-120;' + title + ';' + label, date);
+    assert.equal(records[0].category, key);
+    const ledger = saveSpendingRow(newLedger(), 'spendingBudgets', { id: key, cents: 50000 });
+    const data = validateBackup(planSpendingImport(ledger, records).data);
+    assert.equal(data.spendingBudgets[0].id, key);
+    const summary = spendingSummary(expenseEntries(activeExpenses(data)), date);
+    assert.equal(summary.categories.find(row => row.key === key).current, 12000);
+  });
+}

@@ -21,7 +21,7 @@ const dateText = date => dateFormat.format(new Date(date + 'T00:00:00Z'));
 const select = id => document.getElementById(id);
 const categoryColors = {
   groceries: '#5086ae', dining: '#bc8556', home: '#5c9381', transport: '#776ca4',
-  shopping: '#b97996', health: '#68a4ad', leisure: '#a38648', petshop: '#ce754b', subscription: '#546c9b', other: '#85919d',
+  shopping: '#b97996', health: '#68a4ad', education: '#8660b6', leisure: '#a38648', petshop: '#ce754b', subscription: '#546c9b', other: '#85919d',
 };
 
 function element(tag, text, className) {
@@ -1062,7 +1062,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
   function categoryIcon(key) {
     const symbols = {
       groceries: 'shopping-cart', home: 'house', dining: 'utensils',
-      transport: 'bus', health: 'cross', leisure: 'star', petshop: 'paw-print',
+      transport: 'bus', health: 'cross', education: 'graduation-cap', leisure: 'star', petshop: 'paw-print',
       shopping: 'shopping-bag', subscription: 'calendar-sync', other: 'ellipsis',
     };
     const icon = element('span','','entry-icon');
