@@ -247,9 +247,9 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     if (!document.startViewTransition) {
       syncArea();
       entrance = workspace.animate?.([
-        { opacity: .25, transform: `translateX(${spending ? 24 : -24}px) scale(.98)` },
+        { opacity: .25, transform: `translateX(${spending ? 12 : -12}px)` },
         { opacity: 1, transform: 'none' },
-      ], { duration: 300, easing: 'cubic-bezier(.22, .75, .24, 1)' });
+      ], { duration: 180, easing: 'ease-out' });
       return;
     }
     root.dataset.areaTransition = spending ? 'forward' : 'back';

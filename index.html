@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-market="direct" data-release="0ec1785fc4825bca">
+<html lang="tr" data-market="direct" data-release="33314631c331ccb0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -155,16 +155,15 @@
           <small id="profit-note"></small>
         </div>
         <details id="holding-profit-details" class="holding-profit-details" hidden>
-          <summary><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Varlık bazında kâr / zarar</summary>
+          <summary><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg> Varlık bazında göster</summary>
           <ul id="holding-profit-rows" aria-label="Eldeki varlıkların kâr ve zararı"></ul>
         </details>
         <div class="profit-summary realized-summary" id="realized-summary" hidden>
-          <span>Satıştan gerçekleşen kâr / zarar</span>
+          <span>Satış kârı / zararı</span>
           <strong id="realized-total">—</strong>
           <small id="realized-note"></small>
         </div>
         <div class="summary-valuation">
-          <span id="total-status" class="total-status" hidden></span>
           <p id="valuation" hidden>Alış fiyatlarıyla TL karşılığı</p>
           <div id="total-currency" class="currency-switch" role="group" aria-label="Toplam birikim para birimi">
             <button type="button" data-currency="TRY" aria-pressed="true">TL</button>
@@ -172,6 +171,7 @@
             <button type="button" data-currency="EUR" aria-pressed="false">EUR</button>
             <button type="button" data-currency="GBP" aria-pressed="false">GBP</button>
           </div>
+          <span id="total-status" class="total-status" hidden></span>
         </div>
         <div class="summary-actions">
         <button type="button" class="button secondary" data-transaction="subtract"><svg class="icon"><use href="#i-circle-minus"/></svg> Çıkar</button>

@@ -380,7 +380,7 @@ function renderAmounts(animateTotal = false) {
   status.hidden = hiddenAmounts || !(totalMissing || stale || portfolio.positions.some(({ code }) => code !== totalCurrency));
   status.dataset.state = totalMissing || stale ? 'warning' : 'current';
   setText('total-status', totalMissing ? (total > 0 ? 'Kısmi toplam' : 'Kur eksik')
-    : stale ? 'Son alınan fiyatlarla' : 'Güncel');
+    : stale ? 'Güncel değil' : 'Güncel');
   setText('valuation', caption);
   renderGoal(state.goal?.units && state.goal.currency !== totalCurrency ? portfolioValue(state.goal.currency) : portfolio);
   renderAllocation(portfolio);
