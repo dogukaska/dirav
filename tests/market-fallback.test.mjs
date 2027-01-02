@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMarket } from '../public/quote-feed.js';
 
-async function market(t, { fx = true, brokenBody = false, direct = true, coinbase = true } = {}) {
+async function market(t, { fx = true, brokenBody = 0, direct = true, coinbase = true } = {}) {
   const now = Date.now();
   const [date, time] = new Date(now + 3 * 3600000).toISOString().slice(0, 19).split('T');
   let socket, coins;
@@ -12,11 +12,12 @@ async function market(t, { fx = true, brokenBody = false, direct = true, coinbas
     close() {}
   };
   t.mock.method(globalThis, 'fetch', async url => {
-    if (brokenBody && url.includes('truncgil') && url.includes('?dirav=')) {
+    if (url.includes('truncgil') && brokenBody-- > 0) {
       return new Response('{"Update_Date":');
     }
     if (url.includes('truncgil') && fx) return Response.json({
-      Update_Date: date + ' ' + time, USD: { Buying: 40, Selling: 41 },
+      Update_Date: date + ' ' + time,
+      ...Object.fromEntries(['USD', 'EUR', 'GBP', 'GRA', 'GUMUS'].map(code => [code, { Buying: 40, Selling: 41 }])),
     });
     if (url.includes('binance') && direct) return Response.json([
       { symbol: 'BTCTRY', bidPrice: '4010', askPrice: '4011', closeTime: now },
@@ -75,7 +76,7 @@ test('Coinbase conversion uses backup bid and ask when Binance and Harem are una
 });
 
 test('a truncated FX response is retried before the next minute', async t => {
-  const { prices } = await market(t, { brokenBody: true });
+  const { prices } = await market(t, { brokenBody: 1 });
   assert.equal(prices().USD.source, 'truncgil');
   assert.equal(prices().USD.sell, 41);
   assert.equal(fetch.mock.calls.filter(call => call.arguments[0].includes('truncgil')).length, 2);
@@ -114,4 +115,14 @@ test('backup polls arrive after 15 seconds when streams are unavailable', async 
   t.mock.timers.tick(15_000);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls(), 2);
+});
+
+test('a second incomplete transfer triggers delayed recovery within the first poll', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const feed = await market(t, { brokenBody: 2 });
+  assert.equal(feed.prices().USD, undefined);
+  t.mock.timers.tick(750);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(feed.prices().USD.buy, 40);
+  assert.equal(feed.prices().GRA.fresh, true);
 });

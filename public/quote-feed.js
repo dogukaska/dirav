@@ -8,6 +8,7 @@ const binanceTicker = 'https://data-api.binance.vision/api/v3/ticker/24hr?symbol
   + encodeURIComponent(JSON.stringify(tryPairs));
 const cryptoStream = 'wss://data-stream.binance.vision/stream?streams='
   + tryPairs.map(pair => pair.toLowerCase() + '@ticker').join('/');
+const fxAssets = defaultMarket.filter(code => !cryptoAssets.includes(code));
 const liveAge = 90_000;
 const updateAge = 420_000;
 const haremSymbols = new Map([
@@ -132,9 +133,10 @@ export function createMarket(update, { headers } = {}) {
     const primary = defaultMarket.map(code => prices[code]);
     const status = primary.every(row => row?.live) ? 'live'
       : primary.every(row => row?.fresh) ? (primary.some(row => row?.live) ? 'mixed' : 'updated')
+      : pending ? 'pending'
       : primary.some(row => row?.fresh) ? 'partial'
       : primary.some(Boolean) ? 'stale'
-      : pending ? 'pending' : 'unavailable';
+      : 'unavailable';
     return { prices, crypto, status, sources: sourceConfig };
   }
 
@@ -190,7 +192,6 @@ export function createMarket(update, { headers } = {}) {
         clearTimeout(watchdog);
         watchdog = setTimeout(retry, source === 'binance' ? 10_000 : 55_000);
         connected = true;
-        pending = false;
         delay = 1_500;
         publish(source, rows);
       });
@@ -215,19 +216,22 @@ export function createMarket(update, { headers } = {}) {
     }
     async function pollFx() {
       // A feed can return HTTP 200 and still lose the body mid-transfer.
-      // Retry once at the canonical URL, within the same poll deadline.
+      // After two failed transfers, allow the connection to recover and
+      // request a new copy, still within the original eight-second deadline.
       const interval = Math.floor(Date.now() / 15_000);
-      for (const url of [fallback + '?dirav=' + interval, fallback]) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt === 2) await new Promise(resolve => setTimeout(resolve, 750));
+        const url = attempt === 1 ? fallback : fallback + '?dirav=' + (attempt ? Date.now() : interval);
         if (request !== controller || controller.signal.aborted) return;
         let rows;
         try { rows = truncgilQuotes(await json(url)); } catch { continue; }
         if (request !== controller) return;
         publish('truncgil', rows);
-        if (rows.USD && Math.abs(Date.now() - rows.USD.time) <= updateAge) return;
+        if (fxAssets.every(code => rows[code] && Math.abs(Date.now() - rows[code].time) <= updateAge)) return;
       }
     }
     const { prices } = snapshot();
-    const needsFX = defaultMarket.some(code => !cryptoAssets.includes(code) && !prices[code]?.live);
+    const needsFX = fxAssets.some(code => !prices[code]?.live);
     const needsCrypto = cryptoAssets.some(code => !prices[code]?.live);
     await Promise.allSettled([
       (full || needsFX) && pollFx(),
