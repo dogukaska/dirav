@@ -7,8 +7,10 @@ export function retainLastQuotes(current, previous) {
   if(!previous)return current;
   const preserve=(next={},old={})=>({...Object.fromEntries(Object.entries(old).filter(([code])=>!next[code]).map(([code,row])=>[code,{...row,fresh:false,live:false}])),...next});
   const prices=preserve(current.prices,previous.prices),crypto=preserve(current.crypto,previous.crypto);
-  const missing=Object.keys(prices).length>Object.keys(current.prices??{}).length||Object.keys(crypto).length>Object.keys(current.crypto??{}).length;
-  return {...current,prices,crypto,sources:{...previous.sources,...current.sources},status:missing?(Object.values(prices).some(row=>row.fresh)?'partial':'stale'):current.status};
+  // The feed computes coverage from the seven TRY rows displayed in Piyasa.
+  // A cached auxiliary currency or USD crypto pair cannot change that coverage.
+  const status = current.status === 'unavailable' && Object.keys(prices).length ? 'stale' : current.status;
+  return { ...current, prices, crypto, sources: { ...previous.sources, ...current.sources }, status };
 }
 export function watchMarket(update) {
   let snapshot;

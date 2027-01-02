@@ -17,7 +17,7 @@ const shellPaths = ['./', './index.html', './manifest.webmanifest', ...assetPath
 
 const html = (await readFile(new URL('index.html', source), 'utf8'))
   .replace('<html lang="tr">', '<html lang="tr" data-market="direct" data-release="%%DIRAV_RELEASE%%">')
-  .replace("connect-src 'self' ", "connect-src 'self' wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com ")
+  .replace("connect-src 'self' ", "connect-src 'self' wss://data-stream.binance.vision wss://hrmsocketonly.haremaltin.com https://finans.truncgil.com ")
   .replace(/(["'])\.\/(logo\.svg|style\.css|theme\.js|app\.js)\1/g, '$1./public/$2$1')
   .replace('  <title>', [
     '  <link rel="manifest" href="./manifest.webmanifest">',

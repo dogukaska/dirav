@@ -651,7 +651,10 @@ function renderMarket() {
     badge.replaceChildren(element('i'), ' ' + labels[status]);
   }
   const line = select('market-source');
-  const message = activeSources.size ? 'Son fiyat: ' + timeFormat.format(mostRecent) + ' · ' + [...activeSources].map(source => sources[source].name).join(' / ')
+  const delayed = ordered.filter(code => !prices.get(code)?.fresh);
+  const warning = status === 'partial' ? ' · Güncel olmayanlar: ' + delayed.map(code =>
+    ['GRA', 'GUMUS'].includes(code) ? assets.get(code).name : code).join(', ') : '';
+  const message = activeSources.size ? 'Son fiyat: ' + timeFormat.format(mostRecent) + ' · ' + [...activeSources].map(source => sources[source].name).join(' / ') + warning
     : status === 'pending' ? 'Fiyatlar yükleniyor…' : 'Fiyatlar şu anda alınamıyor.';
   if (line.textContent !== message) {
     line.replaceChildren();
@@ -667,6 +670,7 @@ function renderMarket() {
         link.rel = 'noopener noreferrer';
         line.append(link);
       });
+      if (warning) line.append(warning);
     } else line.textContent = message;
   }
 }

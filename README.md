@@ -74,7 +74,7 @@ Kullanıcı menüsünden **Yedekler → CSV indir** seçeneğiyle hareketlerini 
 
 Şablonda `tarih`, `varlik`, `islem` ve `miktar` sütunları zorunlu. `birim_fiyat_tl` ve `not` isteğe bağlı. Tarihi `YYYY-AA-GG` veya `GG.AA.YYYY` biçiminde ve işlemi `Ekle` veya `Çıkar` olarak yaz. Birim alış fiyatı yalnızca ekleme satırlarında kullanılır. Aynı CSV’yi tekrar yüklediğinde kaydedilmiş işlemler atlanır. Hedef dahil Dirav kayıtlarının tamamını taşımak için JSON yedeğini kullan.
 
-Döviz ve metal fiyatlarında Harem Altın önceliklidir. Bağlantı kesilirse veya fiyat güncelliğini kaybederse USD/TL dahil yedek kurlar Truncgil Finans’tan alınır. Bitcoin ve Ethereum için Coinbase’in dolar fiyatları canlı USD/TL kuruyla çevrilir. Canlı kur veya Coinbase fiyatı yoksa Binance’in doğrudan TL alış ve satış fiyatları kullanılır. Bunlar da alınamazsa mevcut Coinbase fiyatı yedek kurla çevrilir. Yedek fiyatlar dakikada bir sorgulanır. Eski fiyatlar ayrıca işaretlenir.
+Döviz ve metal fiyatlarında Harem Altın önceliklidir. Bağlantı kesilirse veya fiyat güncelliğini kaybederse USD/TL dahil yedek kurlar Truncgil Finans’tan alınır. Bitcoin ve Ethereum için Binance’in doğrudan TL alış ve satış akışı önceliklidir. Akış kesilirse Coinbase’in dolar fiyatları canlı USD/TL kuruyla çevrilir veya Binance’in TL fiyatları sorgulanır. Canlı akış olmadığında yedek fiyatlar 15 saniyede bir kontrol edilir. Kaynakların kendi yayımlama sıklığı değişebilir. Piyasa durumu yalnızca tabloda gösterilen yedi TL fiyatına göre belirlenir. Güncel olmayan varlıklar kaynakların yanında belirtilir.
 
 [Harem Altın](https://canlipiyasalar.haremaltin.com/) · [Truncgil Finans](https://finans.truncgil.com/) · [Coinbase](https://exchange.coinbase.com/) · [Binance](https://www.binance.com/tr/markets)
 

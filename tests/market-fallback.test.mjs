@@ -5,10 +5,10 @@ import { createMarket } from '../public/quote-feed.js';
 async function market(t, { fx = true, brokenBody = false, direct = true, coinbase = true } = {}) {
   const now = Date.now();
   const [date, time] = new Date(now + 3 * 3600000).toISOString().slice(0, 19).split('T');
-  let socket;
+  let socket, coins;
   const previous = globalThis.WebSocket;
   globalThis.WebSocket = class extends EventTarget {
-    constructor() { super(); socket = this; }
+    constructor(url) { super(); if (url.includes('binance')) coins = this; else socket = this; }
     close() {}
   };
   t.mock.method(globalThis, 'fetch', async url => {
@@ -32,6 +32,10 @@ async function market(t, { fx = true, brokenBody = false, direct = true, coinbas
   feed.start();
   await new Promise(resolve => setImmediate(resolve));
   return {
+    tick: (symbol, E = Date.now()) => coins.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ data: { s: symbol, b: '4100', a: '4101', E } }),
+    })),
+    loseCoins: () => coins.dispatchEvent(new Event('close')),
     prices: () => feed.snapshot().prices,
     disconnect: () => socket.dispatchEvent(new Event('error')),
     connect: () => {
@@ -75,4 +79,39 @@ test('a truncated FX response is retried before the next minute', async t => {
   assert.equal(prices().USD.source, 'truncgil');
   assert.equal(prices().USD.sell, 41);
   assert.equal(fetch.mock.calls.filter(call => call.arguments[0].includes('truncgil')).length, 2);
+});
+
+test('streamed TRY prices take priority and lose live status immediately on disconnect', async t => {
+  const feed = await market(t);
+  feed.connect();
+  feed.tick('BTCTRY', Date.now() - 20_000);
+  assert.equal(feed.prices().BTC.buy, 4200);
+  feed.tick('BTCTRY');
+  assert.equal(feed.prices().BTC.buy, 4100);
+  assert.equal(feed.prices().BTC.live, true);
+  assert.equal(feed.prices().ETH.live, false);
+  feed.loseCoins();
+  assert.equal(feed.prices().BTC.live, false);
+  assert.equal(feed.prices().BTC.source, 'coinbase');
+});
+
+test('cached auxiliary quotes cannot make a complete market partial', async () => {
+  const { retainLastQuotes } = await import('../public/market.js');
+  const { defaultMarket } = await import('../public/model.js');
+  const prices = Object.fromEntries(defaultMarket.map(code => [code, { fresh: true }]));
+  const old = { prices: { CHF: { fresh: true } }, crypto: { BTC: { fresh: true } } };
+  const result = retainLastQuotes({ prices, status: 'updated' }, old);
+  assert.equal(result.status, 'updated');
+  assert.equal(result.prices.CHF.fresh, false);
+  assert.equal(result.crypto.BTC.fresh, false);
+});
+
+test('backup polls arrive after 15 seconds when streams are unavailable', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  await market(t);
+  const calls = () => fetch.mock.calls.filter(call => call.arguments[0].includes('truncgil')).length;
+  assert.equal(calls(), 1);
+  t.mock.timers.tick(15_000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls(), 2);
 });

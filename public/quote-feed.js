@@ -6,6 +6,8 @@ export const coinbaseProduct = code => `https://api.exchange.coinbase.com/produc
 const tryPairs = cryptoAssets.map(code => code + 'TRY');
 const binanceTicker = 'https://data-api.binance.vision/api/v3/ticker/24hr?symbols='
   + encodeURIComponent(JSON.stringify(tryPairs));
+const cryptoStream = 'wss://data-stream.binance.vision/stream?streams='
+  + tryPairs.map(pair => pair.toLowerCase() + '@ticker').join('/');
 const liveAge = 90_000;
 const updateAge = 420_000;
 const haremSymbols = new Map([
@@ -74,12 +76,23 @@ function truncgilQuotes(data) {
 
 export function createMarket(update, { headers } = {}) {
   const quotes = { harem: {}, truncgil: {}, coinbase: {}, binance: {} };
-  let socket, retryTimer, watchdog, firstPacket;
-  let pollTimer, clockTimer, request;
+  let pollTimer, request;
   let running = false;
-  let retryDelay = 1_500;
-  let connected = false;
   let pending = true;
+  const fxSocket = channel(stream, 'harem', (data, connection) => {
+    if (data.startsWith('0')) connection.send('40');
+    else if (data === '2') connection.send('3');
+    else if (data.startsWith('42')) {
+      const [event, packet] = JSON.parse(data.slice(2));
+      if (event === 'price_changed') return haremQuotes(packet?.data);
+    }
+  });
+  const coinSocket = channel(cryptoStream, 'binance', data => {
+    const ticker = JSON.parse(data).data;
+    const code = cryptoAssets[tryPairs.indexOf(ticker?.s)];
+    const row = code && quote(ticker.b, ticker.a, ticker.E);
+    if (row && Math.abs(Date.now() - row.time) <= 10_000) return { [code]: { ...row, streamed: true } };
+  });
 
   function snapshot() {
     const now = Date.now();
@@ -90,8 +103,8 @@ export function createMarket(update, { headers } = {}) {
       const other = quotes.truncgil[code];
       const haremFresh = harem && Math.abs(now - harem.time) <= liveAge;
       const otherFresh = other && Math.abs(now - other.time) <= updateAge;
-      if ((connected && haremFresh) || (harem && !otherFresh && (!other || harem.time >= other.time))) {
-        prices[code] = { ...harem, source: 'harem', fresh: Boolean(haremFresh), live: Boolean(connected && haremFresh) };
+      if ((fxSocket.connected && haremFresh) || (harem && !otherFresh && (!other || harem.time >= other.time))) {
+        prices[code] = { ...harem, source: 'harem', fresh: Boolean(haremFresh), live: Boolean(fxSocket.connected && haremFresh) };
       } else if (other) {
         prices[code] = { ...other, source: 'truncgil', fresh: Boolean(otherFresh), live: false };
       }
@@ -107,9 +120,10 @@ export function createMarket(update, { headers } = {}) {
       // Direct TRY quotes remain usable even when both FX feeds are down.
       const direct = quotes.binance[code];
       const directFresh = direct && Math.abs(now - direct.time) <= updateAge;
-      if (direct && (!converted || (directFresh && (!usd.live || !converted.fresh))
+      const live = Boolean(coinSocket.connected && direct?.streamed && Math.abs(now - direct.time) <= 10_000);
+      if (direct && (live || !converted || (directFresh && (!usd.live || !converted.fresh))
           || (!converted.fresh && direct.time > converted.time))) {
-        prices[code] = { ...direct, source: 'binance', fresh: directFresh, live: false };
+        prices[code] = { ...direct, source: 'binance', fresh: directFresh, live };
       } else if (converted) {
         prices[code] = converted;
       }
@@ -131,62 +145,61 @@ export function createMarket(update, { headers } = {}) {
     update(snapshot());
   }
 
-  function disconnect() {
-    clearTimeout(retryTimer);
-    clearTimeout(watchdog);
-    clearTimeout(firstPacket);
-    connected = false;
-    const previous = socket;
-    socket = undefined;
-    previous?.close();
-  }
+  function channel(url, source, decode) {
+    let socket, retryTimer, watchdog;
+    let delay = 1_500;
+    let connected = false;
 
-  function reconnect() {
-    disconnect();
-    if (!running) return;
-    update(snapshot());
-    retryTimer = setTimeout(connect, retryDelay);
-    retryDelay = Math.min(retryDelay * 2, 30_000);
-  }
-
-  function connect() {
-    if (!running || socket) return;
-    let connection;
-    try {
-      connection = socket = new WebSocket(stream);
-    } catch {
-      reconnect();
-      return;
-    }
-    firstPacket = setTimeout(reconnect, 12_000);
-    connection.addEventListener('error', () => {
-      if (socket === connection) reconnect();
-    });
-    connection.addEventListener('close', () => {
-      if (socket === connection) reconnect();
-    });
-    connection.addEventListener('message', ({ data }) => {
-      if (socket !== connection || typeof data !== 'string') return;
+    function close() {
+      clearTimeout(retryTimer);
       clearTimeout(watchdog);
-      watchdog = setTimeout(reconnect, 55_000);
-      if (data.startsWith('0')) connection.send('40');
-      else if (data === '2') connection.send('3');
-      else if (data.startsWith('42')) {
-        let packet;
-        try { packet = JSON.parse(data.slice(2)); } catch { return; }
-        if (packet?.[0] !== 'price_changed') return;
-        const rows = haremQuotes(packet[1]?.data);
-        if (!Object.keys(rows).length) return;
-        clearTimeout(firstPacket);
+      connected = false;
+      const previous = socket;
+      socket = undefined;
+      previous?.close();
+    }
+
+    function retry() {
+      const wasConnected = connected;
+      close();
+      if (!running) return;
+      if (wasConnected) {
+        update(snapshot());
+        poll();
+      }
+      retryTimer = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 30_000);
+    }
+
+    function connect() {
+      if (!running || socket) return;
+      clearTimeout(retryTimer);
+      let connection;
+      try { connection = socket = new WebSocket(url); }
+      catch { retry(); return; }
+      watchdog = setTimeout(retry, 12_000);
+      const lost = () => { if (socket === connection) retry(); };
+      connection.addEventListener('error', lost);
+      connection.addEventListener('close', lost);
+      connection.addEventListener('message', ({ data }) => {
+        if (socket !== connection || typeof data !== 'string') return;
+        let rows;
+        try { rows = decode(data, connection); } catch { return; }
+        if (!rows || !Object.keys(rows).length) return;
+        // Heartbeats alone do not prove that price data is flowing.
+        clearTimeout(watchdog);
+        watchdog = setTimeout(retry, source === 'binance' ? 10_000 : 55_000);
         connected = true;
         pending = false;
-        retryDelay = 1_500;
-        publish('harem', rows);
-      }
-    });
+        delay = 1_500;
+        publish(source, rows);
+      });
+    }
+
+    return { connect, close, get connected() { return connected; } };
   }
 
-  async function poll() {
+  async function poll(full = true) {
     if (!running || request) return;
     const controller = request = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8_000);
@@ -203,19 +216,22 @@ export function createMarket(update, { headers } = {}) {
     async function pollFx() {
       // A feed can return HTTP 200 and still lose the body mid-transfer.
       // Retry once at the canonical URL, within the same poll deadline.
-      const minute = Math.floor(Date.now() / 60_000);
-      for (const url of [fallback + '?dirav=' + minute, fallback]) {
+      const interval = Math.floor(Date.now() / 15_000);
+      for (const url of [fallback + '?dirav=' + interval, fallback]) {
         if (request !== controller || controller.signal.aborted) return;
         let rows;
         try { rows = truncgilQuotes(await json(url)); } catch { continue; }
         if (request !== controller) return;
         publish('truncgil', rows);
-        if (rows.USD) return;
+        if (rows.USD && Math.abs(Date.now() - rows.USD.time) <= updateAge) return;
       }
     }
+    const { prices } = snapshot();
+    const needsFX = defaultMarket.some(code => !cryptoAssets.includes(code) && !prices[code]?.live);
+    const needsCrypto = cryptoAssets.some(code => !prices[code]?.live);
     await Promise.allSettled([
-      pollFx(),
-      json(binanceTicker).then(data => {
+      (full || needsFX) && pollFx(),
+      needsCrypto && json(binanceTicker).then(data => {
         if (request !== controller || !Array.isArray(data)) return;
         const rows = {};
         for (const ticker of data) {
@@ -227,6 +243,7 @@ export function createMarket(update, { headers } = {}) {
         publish('binance', rows);
       }),
       ...cryptoAssets.map(async code => {
+        if (!full && prices[code]?.fresh && prices[code].source === 'binance') return;
         const data = await json(coinbaseProduct(code) + '/ticker');
         const row = quote(data?.bid, data?.ask, Date.parse(data?.time));
         if (row && request === controller) publish('coinbase', { [code]: row });
@@ -244,17 +261,18 @@ export function createMarket(update, { headers } = {}) {
     if (running) return;
     running = true;
     pending = true;
-    connect();
+    coinSocket.connect();
+    fxSocket.connect();
     poll();
-    pollTimer = setInterval(poll, 60_000);
-    clockTimer = setInterval(() => update(snapshot()), 15_000);
+    let ticks = 0;
+    pollTimer = setInterval(() => poll(++ticks % 4 === 0), 15_000);
   }
 
   function stop() {
     running = false;
-    disconnect();
+    fxSocket.close();
+    coinSocket.close();
     clearInterval(pollTimer);
-    clearInterval(clockTimer);
     const previous = request;
     request = undefined;
     previous?.abort();
@@ -262,11 +280,8 @@ export function createMarket(update, { headers } = {}) {
 
   function refresh() {
     if (!running) return;
-    if (!connected) {
-      disconnect();
-      retryDelay = 1_500;
-      connect();
-    }
+    fxSocket.connect();
+    coinSocket.connect();
     return poll();
   }
 
