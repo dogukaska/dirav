@@ -212,7 +212,15 @@ export function createMarket(update, { headers } = {}) {
         signal: controller.signal,
       });
       if (!response.ok) throw new Error('Fiyat kaynağına ulaşılamadı.');
-      return response.json();
+      if (!url.startsWith(fallback)) return response.json();
+      // Some responses lose only the root closing brace in transit. Accept
+      // complete nested objects only. Never complete a value or a quote.
+      const body = (await response.text()).trimEnd();
+      try { return JSON.parse(body); }
+      catch (error) {
+        if (!body.endsWith('}') || body.endsWith('}}')) throw error;
+        return JSON.parse(body + '}');
+      }
     }
     async function pollFx() {
       // A feed can return HTTP 200 and still lose the body mid-transfer.

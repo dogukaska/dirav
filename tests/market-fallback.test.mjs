@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMarket } from '../public/quote-feed.js';
 
-async function market(t, { fx = true, brokenBody = 0, direct = true, coinbase = true } = {}) {
+async function market(t, { fx = true, brokenBody = 0, missingBrace = false, direct = true, coinbase = true } = {}) {
   const now = Date.now();
   const [date, time] = new Date(now + 3 * 3600000).toISOString().slice(0, 19).split('T');
   let socket, coins;
@@ -15,10 +15,13 @@ async function market(t, { fx = true, brokenBody = 0, direct = true, coinbase = 
     if (url.includes('truncgil') && brokenBody-- > 0) {
       return new Response('{"Update_Date":');
     }
-    if (url.includes('truncgil') && fx) return Response.json({
-      Update_Date: date + ' ' + time,
-      ...Object.fromEntries(['USD', 'EUR', 'GBP', 'GRA', 'GUMUS'].map(code => [code, { Buying: 40, Selling: 41 }])),
-    });
+    if (url.includes('truncgil') && fx) {
+      const body = JSON.stringify({
+        Update_Date: date + ' ' + time,
+        ...Object.fromEntries(['USD', 'EUR', 'GBP', 'GRA', 'GUMUS'].map(code => [code, { Buying: 40, Selling: 41 }])),
+      });
+      return new Response(missingBrace ? body.slice(0, -1) : body);
+    }
     if (url.includes('binance') && direct) return Response.json([
       { symbol: 'BTCTRY', bidPrice: '4010', askPrice: '4011', closeTime: now },
       { symbol: 'ETHTRY', bidPrice: '500', askPrice: '510', closeTime: now },
@@ -125,4 +128,11 @@ test('a second incomplete transfer triggers delayed recovery within the first po
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(feed.prices().USD.buy, 40);
   assert.equal(feed.prices().GRA.fresh, true);
+});
+
+test('complete FX objects survive a missing final root brace without another request', async t => {
+  const feed = await market(t, { missingBrace: true });
+  assert.equal(feed.prices().USD.buy, 40);
+  assert.equal(feed.prices().GUMUS.sell, 41);
+  assert.equal(fetch.mock.calls.filter(call => call.arguments[0].includes('truncgil')).length, 1);
 });
