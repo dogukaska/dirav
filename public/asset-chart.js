@@ -21,6 +21,8 @@ export function setupAssetChart(dialog, formatter) {
   const chart = byId('price-chart');
   const change = byId('price-change');
   const range = byId('price-range');
+  const retry = byId('price-retry');
+  let failed = false;
   const buttons = panel.querySelectorAll('[data-days]');
   const slider = byId('price-slider');
   const guide = byId('price-guide');
@@ -56,6 +58,7 @@ export function setupAssetChart(dialog, formatter) {
   slider.addEventListener('blur', () => inspect());
 
   function draw() {
+    retry.hidden = !failed;
     slider.hidden = true;
     chart.toggleAttribute('hidden', true);
     range.textContent = '';
@@ -66,7 +69,9 @@ export function setupAssetChart(dialog, formatter) {
     }
     points = pricePoints(code, today - days, today, history, quote);
     if (points.length < 2) {
-      change.textContent = 'Bu dönem için yeterli fiyat verisi yok.';
+      change.textContent = failed ? 'Fiyat geçmişi alınamadı.'
+        : days < 365 ? 'Bu dönemde yeterli fiyat yok. Daha uzun bir dönem seçebilirsin.'
+        : 'Son bir yılda grafik için yeterli fiyat yok.';
       return;
     }
     const first = points[0], last = points.at(-1);
@@ -76,6 +81,7 @@ export function setupAssetChart(dialog, formatter) {
     const values = points.map(p => p.value);
     const low = Math.min(...values), high = Math.max(...values);
     range.textContent = date(first.day) + ' – ' + date(last.day) + ' · En düşük ' + formatter.format(low) + ' · En yüksek ' + formatter.format(high);
+    if (failed) range.textContent += ' · Bazı fiyatlar alınamadı.';
     coords = points.map(p => [
       5 + 310 * (p.day - first.day) / (last.day - first.day),
       high === low ? 64 : 118 - 108 * (p.value - low) / (high - low)
@@ -93,6 +99,7 @@ export function setupAssetChart(dialog, formatter) {
     request?.abort();
     request = new AbortController();
     const {signal} = request;
+    failed = false;
     cursor = undefined;
     points = [];
     history = undefined;
@@ -100,8 +107,12 @@ export function setupAssetChart(dialog, formatter) {
     for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days));
     draw();
     const first = today - days;
-    const rates = await loadTrendRates([{code, day:first}], first, today, signal);
+    let requestFailed = false;
+    const rates = await loadTrendRates([{code, day:first}], first, today, signal, 'TRY', () => {
+      requestFailed = true;
+    });
     if (signal.aborted || !dialog.open) return;
+    failed = requestFailed;
     history = rates;
     draw();
   }
@@ -110,6 +121,7 @@ export function setupAssetChart(dialog, formatter) {
     days = Number(b.dataset.days);
     load();
   });
+  retry.addEventListener('click', load);
   byId('asset-refresh').addEventListener('click', () => { if (!panel.hidden) load(); });
   dialog.addEventListener('close', () => { request?.abort(); code = undefined; });
   return (asset, price) => {

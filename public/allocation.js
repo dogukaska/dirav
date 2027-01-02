@@ -5,6 +5,29 @@ const other = ['#637975', '#aa7796', '#aa9764'];
 const percent = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 1 });
 const shareText = share => share < .001 ? '<' + percent.format(.001) : percent.format(share);
 
+const compactFormats = new Map();
+export function compactAmount(value, currency, digits = 3) {
+  const key = currency + digits;
+  if (!compactFormats.has(key)) {
+    compactFormats.set(key, new Intl.NumberFormat('tr-TR', {
+      style: 'currency', currency, currencyDisplay: 'narrowSymbol',
+      notation: 'compact', maximumSignificantDigits: digits,
+    }));
+  }
+  return compactFormats.get(key).format(value);
+}
+
+// Compare the rendered amount with the space left after padding, including after rotation.
+function fitAmount(label) {
+  if (!label.clientWidth) return;
+  const { full, value, currency } = label.dataset;
+  label.textContent = full;
+  for (const digits of [3, 2, 1]) {
+    if (label.scrollWidth <= label.clientWidth) break;
+    label.textContent = compactAmount(Number(value), currency, digits);
+  }
+}
+
 export function setupAllocation(prefix = 'allocation', palette = colors) {
   const select = name => document.getElementById(prefix + '-' + name);
   const layout = select('layout');
@@ -32,6 +55,9 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
   let preview;
   let total = 0;
   const elements = new Map();
+  const observer = new ResizeObserver(changes => {
+    for (const {target} of changes) fitAmount(target);
+  });
 
   function readout() {
     const active = preview ?? pinned;
@@ -74,6 +100,7 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
     nameLabel.textContent = name;
     const shareLabel = document.createElement('strong');
     const valueLabel = document.createElement('b');
+    observer.observe(valueLabel);
     button.append(mark, nameLabel, valueLabel, shareLabel);
     item.append(button);
     for (const target of [button, part]) {
@@ -109,7 +136,7 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
     elements.get(entries[next].code).button.focus();
   });
 
-  return (data, formatted) => {
+  return (data, formatted, currency = 'TRY') => {
     format = formatted;
     const next = data.filter(item => item.value > 0).sort((a, b) => b.value - a.value);
     const changed = next.map(item => item.code).join() !== entries.map(item => item.code).join();
@@ -120,7 +147,11 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
       const active = new Set(entries.map(item => item.code));
       if (!active.has(pinned)) pinned = undefined;
       if (!active.has(preview)) preview = undefined;
-      for (const code of elements.keys()) if (!active.has(code)) elements.delete(code);
+      for (const [code, row] of elements) {
+        if (active.has(code)) continue;
+        observer.unobserve(row.valueLabel);
+        elements.delete(code);
+      }
       const nodes = entries.map(item => elements.get(item.code) ?? createPart(item));
       ring.replaceChildren(...nodes.map(row => row.part));
       list.replaceChildren(...nodes.map(row => row.item));
@@ -135,7 +166,14 @@ export function setupAllocation(prefix = 'allocation', palette = colors) {
       part.setAttribute('stroke-dasharray', `${turns - gap} ${100 - turns + gap}`);
       part.setAttribute('stroke-dashoffset', String(-at - gap / 2));
       at += turns;
-      valueLabel.textContent = amount;
+      if (valueLabel.dataset.full !== amount) {
+        valueLabel.dataset.full = amount;
+        valueLabel.dataset.value = prefix === 'allocation' ? value : value / 100;
+        valueLabel.dataset.currency = currency;
+        valueLabel.title = amount;
+        valueLabel.textContent = amount;
+        fitAmount(valueLabel);
+      }
       shareLabel.textContent = shareText(portion);
       button.setAttribute('aria-label', `${name}, ${amount}, ${shareText(portion)}`);
     }

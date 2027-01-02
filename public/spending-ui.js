@@ -424,6 +424,7 @@ export function setupSpendingUI({ state, funds, scope, changeLedger, say, masked
     remove.hidden = !row;
     error('');
     editor.showModal();
+    form.querySelector('.editor-fields').scrollTop = 0;
   }
 
   function error(message) {

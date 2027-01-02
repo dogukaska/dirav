@@ -23,25 +23,27 @@ export function trendMovements(transactions) {
   })).filter(row => Number.isFinite(row.day)).sort((a, b) => a.day - b.day || a.at - b.at);
 }
 
-async function fetchRows(url, signal) {
+async function fetchRows(url, signal, onError) {
   const saved = cachedPrices.get(url.href);
   if (saved) return saved;
   try {
     const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(9_000)]) });
-    if (!response.ok) return [];
+    if (!response.ok) throw new Error(String(response.status));
     const rows = await response.json();
-    if (!Array.isArray(rows) || signal.aborted) return [];
+    if (signal.aborted) return [];
+    if (!Array.isArray(rows)) throw new TypeError('Geçersiz fiyat yanıtı');
     if (rows.length) {
       if (cachedPrices.size >= 36) cachedPrices.delete(cachedPrices.keys().next().value);
       cachedPrices.set(url.href, rows);
     }
     return rows;
   } catch {
+    if (!signal.aborted) onError?.();
     return [];
   }
 }
 
-export async function loadTrendRates(movements, first, today, signal, currency = 'TRY') {
+export async function loadTrendRates(movements, first, today, signal, currency = 'TRY', onError) {
   const windows = new Map();
   function windowFor(day) {
     const anchor = Math.floor(day / windowDays) * windowDays;
@@ -85,7 +87,7 @@ export async function loadTrendRates(movements, first, today, signal, currency =
       if (!coins.has(code)) continue;
       const url = new URL(coinbaseProduct(code) + '/candles');
       url.search = new URLSearchParams({ start: dateAt(anchor) + 'T00:00:00Z', end: dateAt(end + 1) + 'T00:00:00Z', granularity: '86400' });
-      requests.push(() => fetchRows(url, signal).then(rows => {
+      requests.push(() => fetchRows(url, signal, onError).then(rows => {
         for (const row of rows) {
           const day = row?.[0] * 1_000 / dayLength;
           // Today's candle is still open. Use its opening price until there is a live quote.
@@ -96,7 +98,7 @@ export async function loadTrendRates(movements, first, today, signal, currency =
     for (const symbol of symbols) {
       const url = new URL('https://api.frankfurter.dev/v2/rates');
       url.search = new URLSearchParams({ from: dateAt(anchor - 7), to: dateAt(end), base: 'USD', quotes: symbol });
-      requests.push(() => fetchRows(url, signal).then(rows => {
+      requests.push(() => fetchRows(url, signal, onError).then(rows => {
         for (const row of rows) {
           if (row?.base !== 'USD' || row.quote !== symbol) continue;
           const day = dayNumber(row.date);

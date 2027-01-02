@@ -40,8 +40,31 @@ const historyAsset = select('history-asset');
 const historyMonth = select('history-month');
 const historyMode = select('history-mode');
 const historyQuery = select('history-query');
-const transactionForm = select('transaction-form');
 const transactionDialog = select('transaction');
+const transactionForm = select('transaction-form');
+
+// iOS can shrink just the visual viewport when the keyboard opens.
+if (window.visualViewport) {
+  const viewport = window.visualViewport;
+  function fitEditors() {
+    for (const editor of [transactionDialog, select('spending-editor')]) {
+      if (!editor.open) continue;
+      editor.style.setProperty('--editor-height', viewport.height + 'px');
+      editor.style.setProperty('--editor-top', viewport.offsetTop + 'px');
+      if (document.activeElement.closest('.editor-fields')) {
+        document.activeElement.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+  viewport.addEventListener('resize', fitEditors);
+  viewport.addEventListener('scroll', fitEditors);
+  for (const editor of [transactionDialog, select('spending-editor')]) {
+    editor.addEventListener('close', () => {
+      editor.style.removeProperty('--editor-height');
+      editor.style.removeProperty('--editor-top');
+    });
+  }
+}
 const transactionAsset = select('transaction-asset');
 const amount = select('amount');
 const purchaseDate = select('purchase-date');
@@ -307,13 +330,15 @@ function renderGoal(portfolio) {
   if (hiddenAmounts) {
     setText('goal-note', '');
     setText('goal-plan', '');
+    setText('goal-quality', '');
     return;
   }
-  const progress = total > target ? formatter.format(total - target) + ' hedefin üzerinde'
+  const progress = missing ? '' : total > target ? formatter.format(total - target) + ' hedefin üzerinde'
     : total === target ? 'Hedefe ulaştın'
-    : available && !missing ? percent.format(Math.min(ratio, .999)) + ' · Kalan ' + formatter.format(target - total) : '';
+    : 'Kalan ' + formatter.format(target - total);
   const quality = missing ? 'Eksik kur' + (available ? ' · Kısmi toplam' : '') : stale ? 'Son alınan fiyatlarla' : '';
-  setText('goal-note', [progress, quality].filter(Boolean).join(' · '));
+  setText('goal-note', progress);
+  setText('goal-quality', quality);
   const date = goal.date;
   if (!date) {
     setText('goal-plan', '');
@@ -326,7 +351,7 @@ function renderGoal(portfolio) {
   const plan = missing ? 'Aylık plan için kur bilgisi eksik'
     : total >= target ? 'Aylık katkı gerekmiyor'
     : date < today ? 'Hedef tarihi geçti'
-    : date === today ? 'Bugün kalan ' + formatter.format(target - total)
+    : date === today ? 'Hedef tarihi bugün'
     : 'Ayda ' + formatter.format(Math.ceil((target - total) * 100 / months) / 100) + ' · ' + months + ' ay';
   setText('goal-plan', displayDate(date) + ' · ' + plan);
 }
@@ -339,7 +364,7 @@ function renderAllocation(portfolio) {
     const amount = formatter.format(value);
     return { code, value, amount, label: asset.name };
   });
-  paintAllocation(rows, formatter.format);
+  paintAllocation(rows, formatter.format, totalCurrency);
   setText('allocation-note', hiddenAmounts ? 'Tutarlar gizli.'
     : missing ? (total ? 'Dağılım, fiyatı bulunan varlıkları gösterir.' : 'Dağılım için piyasa fiyatı bekleniyor.')
     : stale ? 'Son alınan fiyatlarla hesaplandı.' : total ? '' : 'Birikim eklediğinde dağılım burada görünecek.');
@@ -381,7 +406,7 @@ function renderAmounts(animateTotal = false) {
   status.dataset.state = totalMissing || stale ? 'warning' : 'current';
   setText('total-status', totalMissing ? (total > 0 ? 'Kısmi toplam' : 'Kur eksik')
     : stale ? 'Güncel değil' : 'Güncel');
-  setText('valuation', caption);
+  setText('valuation', caption + '. Kâr ve zarar, TL cinsinden alış maliyetine göre hesaplanır.');
   renderGoal(state.goal?.units && state.goal.currency !== totalCurrency ? portfolioValue(state.goal.currency) : portfolio);
   renderAllocation(portfolio);
   purposeUI.render();
@@ -888,6 +913,7 @@ function openTransaction(nextMode, code, record = null, purpose = '') {
   purchasePrice.value = record?.purchase?.source === 'manual' ? editableNumber.format(record.purchase.price) : '';
   setMode(nextMode, code);
   transactionDialog.showModal();
+  transactionForm.querySelector('.editor-fields').scrollTop = 0;
 }
 
 function showDeleteConfirmation(show) {
